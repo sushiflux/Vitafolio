@@ -802,20 +802,93 @@ public sealed class ReleaseWorkflowTests
             Assert.Matches(@"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$", action);
     }
 
-    [Theory]
-    [InlineData("release.yml")]
-    [InlineData("ci.yml")]
-    public void No_image_build_carries_a_provenance_or_an_sbom_attestation(string file)
+    /// <summary>Every workflow file of the repository (a new one is covered without touching the tests).</summary>
+    private static List<string> WorkflowFiles() =>
+        Directory.GetFiles(Path.Combine(ReleaseFiles.Root, ".github", "workflows"))
+            .Where(f => f.EndsWith(".yml", StringComparison.Ordinal) || f.EndsWith(".yaml", StringComparison.Ordinal))
+            .Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
+
+    /// <summary>The steps of all jobs of a workflow, split at every list item on the step level (named or not).</summary>
+    private static List<string> Steps(string workflow) =>
+        Regex.Split(workflow, @"\n(?=      - )").Skip(1).Select(s => s.TrimStart('\n')).ToList();
+
+    /// <summary>The entries of a mapping of a step ("env:" or "with:"), only those directly under that key.</summary>
+    private static Dictionary<string, string> StepMap(string step, string key)
     {
-        // The default provenance attestation embeds the whole GitHub event (with the pusher's e-mail address) in the public image
-        var text = ReleaseFiles.Read(".github", "workflows", file);
-        var builds = Regex.Split(text, @"\n      - name: ").Skip(1).Where(step => step.Contains("docker/build-push-action@", StringComparison.Ordinal)).ToList();
-        Assert.NotEmpty(builds);
-        foreach (var step in builds)
+        var block = Regex.Match(step, $@"(?m)^        {key}:[ \t]*\n(?<body>(?:          [^\n]*(?:\n|$))+)");
+        if (!block.Success) return new Dictionary<string, string>(StringComparer.Ordinal);
+        return Regex.Matches(block.Groups["body"].Value, @"(?m)^          (?<k>[A-Za-z_][\w-]*):[ \t]*(?<v>[^\n]*?)[ \t]*$")
+            .ToDictionary(m => m.Groups["k"].Value, m => m.Groups["v"].Value.Trim('"', '\''), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void No_image_build_lets_the_github_event_out()
+    {
+        // The GitHub event of the run (with the pusher's e-mail address) leaves a build in three ways, each closed per build step:
+        // the provenance attestation in the image (provenance: false, and the SBOM with it), the provenance in buildx's metadata file that
+        // the action prints in its "Metadata" log group (BUILDX_METADATA_PROVENANCE, buildx reads any value other than min, max, disabled
+        // or a false boolean as "min"), and the build record (*.dockerbuild) the job summary exports and uploads as an artifact of the run
+        // (DOCKER_BUILD_SUMMARY, DOCKER_BUILD_RECORD_UPLOAD). Set on the step itself: a step's env wins over job and workflow env.
+        var total = 0;
+        foreach (var file in WorkflowFiles())
         {
-            Assert.Contains("provenance: false", step);
-            Assert.Contains("sbom: false", step);
+            var text = ReleaseFiles.Read(".github", "workflows", file);
+            var builds = Steps(text).Where(step => step.Contains("docker/build-push-action@", StringComparison.Ordinal)).ToList();
+            // One action per step: a step that swallowed another one would hide a build without the settings
+            Assert.Equal(Regex.Matches(text, @"docker/build-push-action@").Count, builds.Sum(step => Regex.Matches(step, @"docker/build-push-action@").Count));
+            Assert.All(builds, step => Assert.Single(Regex.Matches(step, @"(?m)^\s*(?:- )?uses:")));
+            foreach (var step in builds)
+            {
+                var with = StepMap(step, "with");
+                Assert.True(with.TryGetValue("provenance", out var provenance) && provenance == "false", $"{file}: provenance: false is missing in\n{step}");
+                Assert.True(with.TryGetValue("sbom", out var sbom) && sbom == "false", $"{file}: sbom: false is missing in\n{step}");
+                Assert.False(with.ContainsKey("attests"), $"{file}: attests can add a provenance attestation again in\n{step}");
+                var env = StepMap(step, "env");
+                Assert.True(env.TryGetValue("BUILDX_METADATA_PROVENANCE", out var metadata) && metadata == "disabled", $"{file}: env BUILDX_METADATA_PROVENANCE: disabled is missing in\n{step}");
+                Assert.True(env.TryGetValue("DOCKER_BUILD_SUMMARY", out var summary) && summary == "false", $"{file}: env DOCKER_BUILD_SUMMARY: false is missing in\n{step}");
+                Assert.True(env.TryGetValue("DOCKER_BUILD_RECORD_UPLOAD", out var upload) && upload == "false", $"{file}: env DOCKER_BUILD_RECORD_UPLOAD: false is missing in\n{step}");
+            }
+            total += builds.Count;
         }
+        // ci.yml (image check) and release.yml (published image) build an image; if a refactoring moves them the test must notice it
+        Assert.True(total >= 2, $"only {total} docker/build-push-action steps found");
+    }
+
+    [Fact]
+    public void Every_artifact_download_names_what_it_fetches()
+    {
+        // A download without name or pattern fetches every artifact of the run: the image archive and any build record (*.dockerbuild,
+        // no zip, it fails the download and carries the GitHub event)
+        var downloads = 0;
+        foreach (var file in WorkflowFiles())
+        {
+            foreach (var step in Steps(ReleaseFiles.Read(".github", "workflows", file)).Where(s => s.Contains("actions/download-artifact@", StringComparison.Ordinal)))
+            {
+                downloads++;
+                var with = StepMap(step, "with");
+                var named = with.TryGetValue("name", out var name) && name.Length > 0;
+                var patterned = with.TryGetValue("pattern", out var pattern) && pattern.Length > 0 && pattern.Trim('*', '?', ' ').Length > 0;
+                Assert.True(named || patterned, $"{file}: download without name or a real pattern:\n{step}");
+            }
+        }
+        Assert.True(downloads > 0, "no artifact download found");
+
+        // The publishing job takes exactly the notes, the Windows files and the Unraid template, each into the folder the release step reads,
+        // and the platform downloads only run when their job built something (a Windows-only release has no template artifact)
+        var release = ReleaseFiles.Read(".github", "workflows", "release.yml");
+        var publish = Job(release, "publish");
+        var fetched = Steps(publish).Where(s => s.Contains("actions/download-artifact@", StringComparison.Ordinal))
+            .Select(s => (Name: StepMap(s, "with").GetValueOrDefault("name") ?? "", Path: StepMap(s, "with").GetValueOrDefault("path") ?? "", Step: s)).ToList();
+        Assert.Equal(new[] { "release-notes", "unraid-template", "windows-release" }, fetched.Select(d => d.Name).Order(StringComparer.Ordinal));
+        foreach (var (name, path, _) in fetched)
+            Assert.Equal("${{ runner.temp }}/files/" + name, path);
+        Assert.DoesNotContain("docker-image", publish);
+        Assert.Contains("if: ${{ needs.inspect.outputs.builds_windows == 'true' }}", fetched.Single(d => d.Name == "windows-release").Step);
+        Assert.Contains("if: ${{ needs.inspect.outputs.builds_unraid == 'true' }}", fetched.Single(d => d.Name == "unraid-template").Step);
+        Assert.DoesNotContain("if:", fetched.Single(d => d.Name == "release-notes").Step);
+        Assert.Contains("body_path: ${{ runner.temp }}/files/release-notes/release-notes.md", publish);
+        Assert.Contains("${{ runner.temp }}/files/windows-release/*", publish);
+        Assert.Contains("${{ runner.temp }}/files/unraid-template/vitafolio.xml", publish);
     }
 
     private static List<string> Jobs(string release) =>

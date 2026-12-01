@@ -168,8 +168,17 @@ jobs:
 
       # Built without pushing anything; loaded into the runner's Docker so the next step can start it. No provenance and no SBOM attestation
       # in any build of this repository (the default provenance embeds the whole GitHub event, including e-mail addresses).
+      # The same event also travels outside the image, so the env below switches off both other paths (see the top of release.yml):
+      # - BUILDX_METADATA_PROVENANCE: buildx writes provenance into the metadata file, which the action prints in its "Metadata" log group
+      #   (https://docs.docker.com/build/building/variables/#buildx_metadata_provenance; only the exact value "disabled", "false" or "0" turns it off)
+      # - DOCKER_BUILD_SUMMARY / DOCKER_BUILD_RECORD_UPLOAD: the job summary exports the build record (*.dockerbuild, with the provenance)
+      #   and uploads it as an artifact of the run (https://docs.docker.com/build/ci/github-actions/build-summary/)
       - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          BUILDX_METADATA_PROVENANCE: disabled
+          DOCKER_BUILD_SUMMARY: false
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           push: false

@@ -28,6 +28,14 @@ name: Release
 #
 # No provenance and no SBOM attestation on the image ("provenance: false", "sbom: false" in every docker/build-push-action): the default
 # provenance attestation embeds the whole GitHub event, including the pusher's e-mail address, in the public image.
+# The same event also leaves the build in two other ways, both switched off by env on every docker/build-push-action step:
+# - buildx writes provenance into its metadata file and the action prints that file in its "Metadata" log group:
+#   BUILDX_METADATA_PROVENANCE: disabled (https://docs.docker.com/build/building/variables/#buildx_metadata_provenance; buildx falls back
+#   to "min" for any value other than "min", "max", "disabled" or a false boolean)
+# - the job summary exports the build record (<owner>~<repo>~<id>.dockerbuild, holding the same provenance) and uploads it as an artifact of
+#   the run: DOCKER_BUILD_SUMMARY: false and DOCKER_BUILD_RECORD_UPLOAD: false (https://docs.docker.com/build/ci/github-actions/build-summary/,
+#   "Disable job summary" and "Disable build record upload"; the action only exports the record when the summary is on)
+# Every artifact download names the artifact, so nothing the run did not mean to hand on (a build record, the image archive) is fetched.
 on:
   push:
     tags:
@@ -250,9 +258,13 @@ jobs:
 
       # The image is built and loaded into the runner's Docker first and scanned; the job "push" publishes exactly this image and only when the
       # scan passed. linux/amd64 only: the Typst engine ships a native library for linux-x64 and win-x64, not for arm64.
-      # provenance and sbom stay off (see the top of this file).
+      # provenance and sbom stay off, and so do the metadata provenance, the job summary and the build record upload (see the top of this file).
       - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          BUILDX_METADATA_PROVENANCE: disabled
+          DOCKER_BUILD_SUMMARY: false
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           platforms: linux/amd64
@@ -390,10 +402,29 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download the notes and the built files
+      # Only the three artifacts this job attaches, each by name: a download without name or pattern fetches every artifact of the run
+      # (the image archive, any build record, which is no zip and fails the download). With "name", actions/download-artifact v4.3.0 extracts
+      # into "path" itself and fails when the artifact is missing (src/download-artifact.ts at the pinned commit), so each step gets its own
+      # folder and only runs when its job built something.
+      - name: Download the release notes
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          path: ${{ runner.temp }}/files
+          name: release-notes
+          path: ${{ runner.temp }}/files/release-notes
+
+      - name: Download the Windows files
+        if: ${{ needs.inspect.outputs.builds_windows == 'true' }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: windows-release
+          path: ${{ runner.temp }}/files/windows-release
+
+      - name: Download the Unraid template
+        if: ${{ needs.inspect.outputs.builds_unraid == 'true' }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: unraid-template
+          path: ${{ runner.temp }}/files/unraid-template
 
       - name: Create the release as a draft with all files
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
