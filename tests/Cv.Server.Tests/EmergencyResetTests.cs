@@ -93,6 +93,7 @@ public sealed class EmergencyResetTests(ServerFixture server) : IClassFixture<Se
             displayName = "Second Admin",
             password = "second-admin-password-123",
             role = Roles.Admin,
+            reauth = ServerFixture.AdminReauth,
         });
         Assert.Equal(HttpStatusCode.Created, addSecond.StatusCode);
 

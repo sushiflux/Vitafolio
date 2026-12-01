@@ -28,6 +28,8 @@ export const contentDe: GuideContent = {
     finishing: 'Wird gespeichert …',
     stepOf: (current, total) => `Frage ${current} von ${total}`,
     stepFirst: 'Frage 1',
+    // 519 px (32.4 rem) is the tallest question at 1024 px; the rest is room for another font
+    questionRoomRem: 33,
     saveFailed: 'Ihre Antworten konnten nicht gespeichert werden.',
     situation: {
       title: 'Wo stehen Sie gerade?',

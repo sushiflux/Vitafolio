@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { apiCall, apiOk, createUser, MEMBER_PASSWORD, newBrowserContext, openApp, removeUsers } from './support'
+import { ADMIN_REAUTH, apiCall, apiOk, createUser, MEMBER_PASSWORD, newBrowserContext, openApp, removeUsers } from './support'
 
 // The activity log against the real server: the actions of the user tests are written down, the filter finds them, and
 // nobody can edit or delete an entry. Actions are caused through the API (same code as the UI), the log is read in the UI.
@@ -17,10 +17,10 @@ const rowsOf = (page: Page, text: string) => page.getByTestId('activity-table').
 
 test('account actions appear in the log and the action filter finds them', async ({ page, browser }) => {
   const user = await createUser(page, NAME, { displayName: 'Anke Aktiv' })
-  await apiOk(page, 'PATCH', `/api/admin/users/${user.id}`, { role: 'admin' })
+  await apiOk(page, 'PATCH', `/api/admin/users/${user.id}`, { role: 'admin', reauth: ADMIN_REAUTH })
   await apiOk(page, 'PATCH', `/api/admin/users/${user.id}`, { disabled: true })
   await apiOk(page, 'PATCH', `/api/admin/users/${user.id}`, { disabled: false })
-  await apiOk(page, 'POST', `/api/admin/users/${user.id}/password`, { newPassword: 'another long passphrase for anke' })
+  await apiOk(page, 'POST', `/api/admin/users/${user.id}/password`, { newPassword: 'another long passphrase for anke', reauth: ADMIN_REAUTH })
   // A failed sign-in of that account is logged as well.
   const guest = await newBrowserContext(browser)
   expect((await apiCall(guest, 'POST', '/api/auth/login', { username: NAME, password: MEMBER_PASSWORD })).status).toBe(401)

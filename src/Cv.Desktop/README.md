@@ -7,7 +7,7 @@ the same process, only on `127.0.0.1`, and shows the same web UI as the Docker v
 ## How it starts
 
 1. Velopack hook (`VelopackApp.Build().Run()`), then a single-instance check (a second start brings the running window to the front).
-2. `ServerApp.Build` in desktop mode: a random 256-bit token per run, a free local port, data in `%LOCALAPPDATA%\<Company>\<Product>`
+2. `ServerApp.Build` in desktop mode: a random 256-bit token per run, a local port that stays the same for the data folder (remembered in `port.json`, `DesktopPort`; a new free one only when it is taken), data in `%LOCALAPPDATA%\<Company>\<Product>`
    (both from `branding.json`; `DATA_DIR` overrides it). The installer (Velopack, package id = product) owns `%LOCALAPPDATA%\<Product>`
    and deletes it on uninstall and reinstall, so the data never lives there. Data of earlier builds found in that old place (database,
    keys, backups, WebView profile, logs, window.json) is moved once to the new folder at start - only when the new folder does not exist

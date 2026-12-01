@@ -94,7 +94,7 @@ test.describe('the last save when the page is left', () => {
     const created = await apiOk<Letter>(page, 'POST', '/api/cover-letters', { title: 'Weg', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Betreff', salutation: 'Guten Tag', body: 'Text' })
     await recordFetches(page)
     await open(member, '/cover-letters')
-    await page.getByRole('button', { name: 'Weg' }).first().click()
+    await page.getByRole('button', { name: 'Weg', exact: true }).first().click()
     const body = page.getByLabel(t('coverLetters.fields.body'), { exact: true })
     await expect(body).toHaveValue('Text')
     await freezeTimers(page)
@@ -155,7 +155,7 @@ test.describe('the local copy', () => {
     const created = await apiOk<Letter>(page, 'POST', '/api/cover-letters', { title: 'Kopie', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Betreff', salutation: 'Guten Tag', body: 'Text' })
     page.on('dialog', (dialog) => void dialog.accept())
     await open(member, '/cover-letters')
-    await page.getByRole('button', { name: 'Kopie' }).first().click()
+    await page.getByRole('button', { name: 'Kopie', exact: true }).first().click()
     const body = page.getByLabel(t('coverLetters.fields.body'), { exact: true })
     await expect(body).toHaveValue('Text')
     const letterBody = async () => (await apiOk<Letter>(page, 'GET', `/api/cover-letters/${created.id}`)).body
@@ -170,7 +170,7 @@ test.describe('the local copy', () => {
     expect(await draftKeys(page, '.coverLetter.'), 'the local copy survived the reload').toHaveLength(1)
 
     await open(member, '/cover-letters')
-    await page.getByRole('button', { name: 'Kopie' }).first().click()
+    await page.getByRole('button', { name: 'Kopie', exact: true }).first().click()
     await expect.poll(letterBody, { timeout: 20_000, message: 'the restored text reached the server' }).toBe('Nicht speicherbar')
     await expect(page.getByLabel(t('coverLetters.fields.body'), { exact: true })).toHaveValue('Nicht speicherbar')
     await expect.poll(() => draftKeys(page, '.coverLetter.')).toHaveLength(0)

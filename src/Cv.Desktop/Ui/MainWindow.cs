@@ -162,7 +162,7 @@ internal sealed class MainWindow : Form
 
             _loading.Status = Texts.StartingServer;
             _server = await DesktopServer.StartAsync(
-                new DesktopServerOptions(_paths.DataDirectory, _channel, _options.Dev, _options.Dev ? DesktopOptions.DevServerPort : null, _installer), _cts.Token);
+                new DesktopServerOptions(_paths.DataDirectory, _channel, _options.Dev, _options.Dev ? DesktopOptions.DevServerPort : null, _installer, StablePort: !_options.Dev), _cts.Token);
 
             _server.StoppedUnexpectedly += OnServerStoppedUnexpectedly;
 

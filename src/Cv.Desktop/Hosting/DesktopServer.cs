@@ -8,11 +8,12 @@ using Microsoft.Extensions.Hosting;
 namespace Cv.Desktop.Hosting;
 
 /// <summary>What the host passes when it starts the in-process server.</summary>
-internal sealed record DesktopServerOptions(string DataDirectory, string Channel, bool Development, int? FixedPort = null, Cv.Server.Updates.IUpdateInstaller? UpdateInstaller = null);
+internal sealed record DesktopServerOptions(string DataDirectory, string Channel, bool Development, int? FixedPort = null, Cv.Server.Updates.IUpdateInstaller? UpdateInstaller = null, bool StablePort = false);
 
 /// <summary>
 /// The server of the Windows program: <see cref="ServerApp.Build"/> in desktop mode, running inside this process and listening only on
-/// <c>127.0.0.1</c>. Every run has its own random 256-bit token (the cookie the window sets) and, in normal use, a free local port. Stopping
+/// <c>127.0.0.1</c>. Every run has its own random 256-bit token (the cookie the window sets). The port is the one remembered for the data folder
+/// (<see cref="DesktopPort"/>) when <see cref="DesktopServerOptions.StablePort"/> is set, else a free random one. Stopping
 /// it lets the server's hosted services run their shutdown work (the before-shutdown backup).
 /// </summary>
 internal sealed class DesktopServer : IAsyncDisposable
@@ -53,9 +54,11 @@ internal sealed class DesktopServer : IAsyncDisposable
     public static async Task<DesktopServer> StartAsync(DesktopServerOptions options, CancellationToken ct = default)
     {
         const int attempts = 5;
+        // Only the first attempt may use the remembered port; after a failed bind any free port will do
+        var choice = options.FixedPort is null && options.StablePort ? DesktopPort.Choose(options.DataDirectory) : null;
         for (var attempt = 1; ; attempt++)
         {
-            var port = options.FixedPort ?? FreeLoopbackPort();
+            var port = options.FixedPort ?? (attempt == 1 ? choice?.Port : null) ?? FreeLoopbackPort();
             var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             var serverOptions = new ServerAppOptions
             {
@@ -78,6 +81,11 @@ internal sealed class DesktopServer : IAsyncDisposable
                 app = await Task.Run(() => ServerApp.Build(serverOptions, args), ct);
                 await app.StartAsync(ct);
                 DesktopLog.Info($"Server läuft auf http://127.0.0.1:{port} (Datenordner {options.DataDirectory}).");
+                if (choice is not null && DesktopPort.Remember(options.DataDirectory, port, choice.Stored) is var (line, warning))
+                {
+                    if (warning) DesktopLog.Warn(line);
+                    else DesktopLog.Info(line);
+                }
                 return new DesktopServer(app, port, token);
             }
             catch (Exception ex) when (options.FixedPort is null && attempt < attempts && IsAddressInUse(ex))

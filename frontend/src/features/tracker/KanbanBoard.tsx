@@ -24,31 +24,37 @@ export function KanbanBoard({ applications, onSelect, onPreview, onDownload, onD
   const grouped = Object.fromEntries(BOARD_COLUMNS.map((column) => [column, [] as ApplicationListItem[]])) as Record<BoardColumn, ApplicationListItem[]>
   for (const application of applications) grouped[columnOf(application.status)].push(application)
 
+  // The column count follows the width of the board itself (container query, not the window: the sidebar takes a varying share),
+  // always in steps that fill complete rows: 6 in one row, 3 x 2, 2 x 3, 1 x 6. A column is never narrower than 15rem (the longest
+  // heading, "EINGANGSBESTÄTIGUNG", needs about 12rem next to its count badge), so nothing overlaps and nothing is cut.
+  // Thresholds: n columns of 15rem plus (n - 1) gaps of 1rem = 31rem, 47rem, 95rem.
   return (
-    <div className="grid grid-cols-1 gap-4 overflow-x-auto pb-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-      {BOARD_COLUMNS.map((column) => (
-        <section
-          key={column}
-          aria-label={t(`applications.columns.${column}`)}
-          className="flex h-[min(750px,70vh)] min-w-[220px] flex-col rounded-md border border-line bg-surface-2"
-        >
-          <header className="border-b border-line px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold tracking-wider text-ink uppercase">{t(`applications.columns.${column}`)}</h2>
-              <span className="badge badge-neutral" aria-label={t('applications.columnCount', { count: grouped[column].length })}>
-                {grouped[column].length}
-              </span>
-            </div>
-            {column === 'closed' && <p className="mt-1 text-xs text-ink-muted">{t('applications.columns.closedHint')}</p>}
-          </header>
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-4 pb-4 @min-[31rem]:grid-cols-2 @min-[47rem]:grid-cols-3 @min-[95rem]:grid-cols-6">
+        {BOARD_COLUMNS.map((column) => (
+          <section
+            key={column}
+            aria-label={t(`applications.columns.${column}`)}
+            className="flex max-h-[min(750px,70vh)] min-h-48 min-w-0 flex-col rounded-md border border-line bg-surface-2"
+          >
+            <header className="border-b border-line px-3 py-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="min-w-0 text-xs font-semibold tracking-wider break-words text-ink uppercase">{t(`applications.columns.${column}`)}</h2>
+                <span className="badge badge-neutral shrink-0" aria-label={t('applications.columnCount', { count: grouped[column].length })}>
+                  {grouped[column].length}
+                </span>
+              </div>
+              {column === 'closed' && <p className="mt-1 text-xs text-ink-muted">{t('applications.columns.closedHint')}</p>}
+            </header>
 
-          <ul className="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
-            {grouped[column].map((application) => (
-              <KanbanCard key={application.id} application={application} showStatus={column === 'closed'} onSelect={onSelect} onPreview={onPreview} onDownload={onDownload} onDelete={onDelete} />
-            ))}
-          </ul>
-        </section>
-      ))}
+            <ul className="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
+              {grouped[column].map((application) => (
+                <KanbanCard key={application.id} application={application} showStatus={column === 'closed'} onSelect={onSelect} onPreview={onPreview} onDownload={onDownload} onDelete={onDelete} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   )
 }
@@ -78,9 +84,9 @@ function KanbanCard({ application, showStatus, onSelect, onPreview, onDownload, 
         />
       )}
       <div className={`flex items-start justify-between gap-1 ${onDelete ? 'corner-clear min-h-[calc(var(--corner-notch)_-_0.625rem)]' : ''}`}>
-        <h3 className="min-w-0 text-sm font-semibold text-ink">
+        <h3 className="min-w-0 text-sm font-semibold break-words text-ink">
           <button type="button" onClick={() => onSelect(application.id)} className="text-left after:absolute after:inset-0 after:content-['']">
-            <span className="line-clamp-2">{application.jobTitle}</span>
+            {application.jobTitle}
           </button>
         </h3>
         {application.isFollowUpDue && (
@@ -91,12 +97,12 @@ function KanbanCard({ application, showStatus, onSelect, onPreview, onDownload, 
         )}
       </div>
 
-      <p className="mt-0.5 line-clamp-1 text-xs font-medium text-ink-muted">{application.company}</p>
+      <p className="mt-0.5 text-xs font-medium break-words text-ink-muted">{application.company}</p>
 
       {application.location && (
-        <p className="mt-1 flex items-center gap-1 text-xs text-ink-muted">
-          <Icon name="world" size={12} />
-          <span className="truncate">{application.location}</span>
+        <p className="mt-1 flex items-start gap-1 text-xs text-ink-muted">
+          <Icon name="world" size={12} className="mt-0.5 shrink-0" />
+          <span className="min-w-0 break-words">{application.location}</span>
         </p>
       )}
 

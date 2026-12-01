@@ -79,7 +79,8 @@ for (const language of LANGUAGES) {
       await expect(schoolRow).toContainText('Realschulabschluss')
       await expect(schoolRow).toContainText(t('applications.content.reasons.education.below_highest_degree'))
       await expect(block.getByTestId(`content-row-${profile.older.id}`)).toContainText(t('applications.content.reasons.experience.older_than_10_years'))
-      expect(bodies.length).toBeGreaterThan(0)
+      // The first picture is drawn a moment after the page opened
+      await expect.poll(() => bodies.length).toBeGreaterThan(0)
       expect(bodies.every((body) => (body as { applySelection?: boolean }).applySelection === true)).toBe(true)
 
       // Showing it again: saved first, then a new picture
@@ -141,6 +142,8 @@ for (const language of LANGUAGES) {
           await expect(block.getByTestId(`content-row-${profile.school.id}`)).toBeVisible()
         },
         before,
+        // The rows of the list are new; everything that was there before keeps its place and its size
+        { allowAppearing: true },
       )
     })
   })

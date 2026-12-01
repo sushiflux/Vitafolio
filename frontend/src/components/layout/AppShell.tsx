@@ -86,29 +86,30 @@ export function AppShell() {
   return (
     <HelpProvider value={helpActions}>
       <SidebarNavProvider>
-        <div className="flex min-h-screen">
-          <SidebarRailProvider rail={collapsed}>
+        {/* The rail state covers the page as well as the sidebar: the administration shows its tab bar when the sidebar is the slim rail. */}
+        <SidebarRailProvider rail={collapsed}>
+          <div className="flex min-h-screen">
             <Sidebar
               collapsed={collapsed}
               onToggleCollapsed={toggleCollapsed}
               onOpenAiSettings={() => setIsAiSettingsOpen(true)}
               onOpenHandbook={() => openHandbook()}
             />
-          </SidebarRailProvider>
 
-          <main className="min-w-0 flex-1 bg-bg">
-            {/* The page fills the whole width of the window; the one margin on all four sides is a layout token (index.css). */}
-            <div className="w-full p-(--page-gutter)">
-              <Outlet />
-            </div>
-          </main>
+            <main className="min-w-0 flex-1 bg-bg">
+              {/* The page fills the whole width of the window; the one margin on all four sides is a layout token (index.css). */}
+              <div className="w-full p-(--page-gutter)">
+                <Outlet />
+              </div>
+            </main>
 
-          {/* The AI settings hold application data: only for persons (the server refuses an admin). */}
-          {person && <AiSettingsModal open={isAiSettingsOpen} onClose={() => setIsAiSettingsOpen(false)} />}
-          <HandbookViewer open={handbook.open} onClose={() => setHandbook((previous) => ({ ...previous, open: false }))} pageKey={handbook.key} />
-          <LiveHelper helper={helper} onOpenHandbook={() => openHandbook()} />
-          <WhatsNewHost />
-        </div>
+            {/* The AI settings hold application data: only for persons (the server refuses an admin). */}
+            {person && <AiSettingsModal open={isAiSettingsOpen} onClose={() => setIsAiSettingsOpen(false)} />}
+            <HandbookViewer open={handbook.open} onClose={() => setHandbook((previous) => ({ ...previous, open: false }))} pageKey={handbook.key} />
+            <LiveHelper helper={helper} onOpenHandbook={() => openHandbook()} />
+            <WhatsNewHost />
+          </div>
+        </SidebarRailProvider>
       </SidebarNavProvider>
     </HelpProvider>
   )

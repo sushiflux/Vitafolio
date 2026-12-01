@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { LANGUAGES, labelsFor } from './labels'
 import {
+  ADMIN,
   apiCall,
   apiOk,
   createUser,
@@ -203,6 +204,9 @@ test.describe('the role of an account', () => {
       await freeAdminRole.click()
       await expect(freeAdminRole).toHaveAttribute('aria-checked', 'true')
       await dialog.locator('button[type="submit"]').click()
+      // Becoming an administrator is confirmed with the acting administrator's own password
+      await field(page, 'reauthPassword').fill(ADMIN.password)
+      await page.getByTestId('reauth-confirm').click()
       await expect(dialog).toBeHidden()
       await expect.poll(async () => (await findUser(page, WITHOUT_CONTENT))?.role).toBe('admin')
     })

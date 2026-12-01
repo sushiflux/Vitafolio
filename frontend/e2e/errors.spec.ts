@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { editBackup, expectNotTruncated } from './checks'
-import { ADMIN_STATE, confirmStepUp, createUser, downloadBackupBytes, ensureBackup, openApp, openAs, PERSON, PERSON_STATE, removeUsers, savedSessionContext, signedInContext, signIn, SIGNED_OUT } from './support'
+import { ADMIN_STATE, allowClipboard, clipboardText, confirmStepUp, createUser, downloadBackupBytes, ensureBackup, openApp, openAs, PERSON, PERSON_STATE, removeUsers, savedSessionContext, signedInContext, signIn, SIGNED_OUT } from './support'
 
 // Error routes and error messages against the real server: the status screens, and what a failed action shows - a specific,
 // complete (never cut off) and copyable message.
@@ -74,8 +74,8 @@ test.describe('status screens', () => {
 test.describe('a failed action shows a specific, complete and copyable message', () => {
   test.use({ storageState: SIGNED_OUT })
 
-  test('a wrong password: the full message is selectable, and "Kopieren" puts message, code, version and time on the clipboard', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  test('a wrong password: the full message is selectable, and "Kopieren" puts message, code, version and time on the clipboard', async ({ page, context, browserName }) => {
+    await allowClipboard(context, browserName)
     await signIn(page, 'definitely not the password')
     const notice = page.getByTestId('error-notice')
     await expect(notice).toContainText('Benutzername oder Passwort ist falsch.')
@@ -87,11 +87,14 @@ test.describe('a failed action shows a specific, complete and copyable message',
     await expect(notice).toContainText('auth.invalid_credentials')
     await notice.getByTestId('copy-button').click()
     await expect(notice.getByTestId('copy-button')).toContainText('Kopiert')
-    const copied = await page.evaluate(() => navigator.clipboard.readText())
-    expect(copied).toContain('Benutzername oder Passwort ist falsch.')
-    expect(copied).toContain('auth.invalid_credentials')
-    expect(copied).toMatch(/Version: v\d+\.\d+\.\d+/)
-    expect(copied).toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/)
+    // Firefox and WebKit do not let a test read the clipboard: there the "Kopiert" confirmation above is all that can be seen
+    const copied = await clipboardText(page, browserName)
+    if (copied !== null) {
+      expect(copied).toContain('Benutzername oder Passwort ist falsch.')
+      expect(copied).toContain('auth.invalid_credentials')
+      expect(copied).toMatch(/Version: v\d+\.\d+\.\d+/)
+      expect(copied).toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/)
+    }
   })
 
   test('the longest upload refusal is shown completely at the narrowest window (1024 px) in German and English', async ({ browser }) => {

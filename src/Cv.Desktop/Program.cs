@@ -17,7 +17,7 @@ internal static class Program
         // autostart entry happened to start it
         Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 
-        var options = DesktopOptions.Parse(args);
+        var options = DesktopOptions.Parse(args, fromSourceTree: DesktopPaths.FindRepositoryRoot() is not null);
         if (options.Smoke) return Smoke.RunAsync().GetAwaiter().GetResult();
 
         ApplicationConfiguration.Initialize();
@@ -38,6 +38,7 @@ internal static class Program
         var paths = prepared.Paths;
         DesktopLog.Init(paths.LogDirectory);
         if (prepared.LogMessage is not null) DesktopLog.Warn(prepared.LogMessage);
+        if (options.DevRefused) DesktopLog.Warn(DesktopOptions.DevRefusedLog);
         // A test run never opens a window on the owner's main screen: without another screen there is no window, no dialog, only this line
         if (!DevMonitor.TestWindowHasPlace(out var noPlace))
         {

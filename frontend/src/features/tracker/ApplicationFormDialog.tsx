@@ -17,6 +17,7 @@ import { FOLLOW_UP_DAY, emailCheck, isStoredDateValid, isValid, noRule, required
 import { groupDesigns, useDocumentDesigns } from '../documents/useDocumentDesigns'
 import { DEFAULT_FOLLOW_UP_DAYS, EMPTY_APPLICATION_FORM, formFromApplication, toCreatePayload, toUpdatePayload } from './applicationForm'
 import type { ApplicationForm } from './applicationForm'
+import { useAttachmentCategoryLabel } from './attachmentCategories'
 import { CvContentDialog, GUIDE_ROUTE } from './CvContentDialog'
 import { applyAttachmentSuggestion, applyEffective, applySuggestion, EMPTY_SELECTION, isCompleteSelection } from './cvSelection'
 import { applicationDetailKey, useContentSuggestion, useKnownProfileIds, useProfileHiddenSections } from './queries'
@@ -45,6 +46,7 @@ export function ApplicationFormDialog({ open, onClose, coverLetters, application
   const queryClient = useQueryClient()
   const showError = useErrorDialog()
   const designs = useDocumentDesigns()
+  const categoryLabel = useAttachmentCategoryLabel()
   const editing = application !== undefined
   const [initial] = useState<ApplicationForm>(() => (application ? formFromApplication(application) : EMPTY_APPLICATION_FORM))
   const [form, setForm] = useState<ApplicationForm>(initial)
@@ -161,7 +163,7 @@ export function ApplicationFormDialog({ open, onClose, coverLetters, application
       onSubmit={submit}
       title={editing ? t('applications.editTitle') : t('applications.createTitle')}
       icon="briefcase"
-      size="md"
+      size="lg"
       submitLabel={t('applications.actions.save')}
       busy={save.isPending}
       dirty={dirty}
@@ -353,7 +355,7 @@ export function ApplicationFormDialog({ open, onClose, coverLetters, application
                         onChange={(event) => toggleAttachment(attachment.id, event.target.checked)}
                       />
                       <span className="min-w-0 font-medium break-words">{attachment.title}</span>
-                      {attachment.category && <span className="badge badge-neutral">{attachment.category}</span>}
+                      {attachment.category && <span className="badge badge-neutral">{categoryLabel(attachment.category)}</span>}
                     </label>
                     <AttachmentReason entry={suggestedAttachment(attachment.id)} selected={current.attachmentIds.includes(attachment.id)} />
                   </li>

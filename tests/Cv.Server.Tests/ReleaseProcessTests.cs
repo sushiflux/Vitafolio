@@ -613,6 +613,8 @@ public sealed class ReleasePlatformTests : IDisposable
 
     [Theory]
     [InlineData("platform: unraid", "true", "false", "Unraid")]
+    [InlineData("platform: docker", "true", "false", "Docker")]
+    [InlineData("platform: docker, windows-desktop", "true", "true", "Docker, Windows Desktop")]
     [InlineData("platform: windows-desktop", "false", "true", "Windows Desktop")]
     [InlineData("platform: unraid, windows-desktop", "true", "true", "Unraid, Windows Desktop")]
     [InlineData("platform: Unraid,Windows-Desktop", "true", "true", "Unraid, Windows Desktop")]
@@ -732,13 +734,18 @@ public sealed class UnraidTemplateTests
     public void The_container_is_hardened_and_given_time_to_make_its_backup()
     {
         var extra = XDocument.Parse(Render("latest")).Root!.Element("ExtraParams")!.Value;
-        foreach (var flag in new[] { "--cap-drop ALL", "--cap-add CHOWN", "--cap-add DAC_OVERRIDE", "--cap-add FOWNER", "--cap-add SETUID", "--cap-add SETGID", "--security-opt no-new-privileges:true", "--read-only", "--tmpfs /tmp:rw,noexec,nosuid,size=64m", "--restart=unless-stopped" })
+        foreach (var flag in new[] { "--cap-drop ALL", "--cap-add CHOWN", "--cap-add DAC_OVERRIDE", "--cap-add FOWNER", "--cap-add SETUID", "--cap-add SETGID", "--security-opt no-new-privileges:true", "--read-only", "--tmpfs /tmp:rw,noexec,nosuid,size=64m", "--restart=unless-stopped", "--memory=2g", "--memory-swap=2g" })
         {
             Assert.Contains(flag, extra);
         }
         // The app finishes its backup within its 30 seconds shutdown limit; Docker's default of 10 seconds would kill it first
         Assert.Contains("--stop-timeout 40", extra);
-        Assert.Contains("stop_grace_period: 40s", ReleaseFiles.Read("docker-compose.yml"));
+        var compose = ReleaseFiles.Read("docker-compose.yml");
+        Assert.Contains("stop_grace_period: 40s", compose);
+        // A memory limit as a safety net, the same in Compose and the template: one runaway render must not take the host down
+        Assert.Matches(@"(?m)^    mem_limit: 2g$", compose);
+        Assert.Matches(@"(?m)^    memswap_limit: 2g$", compose);
+        Assert.Contains("--memory=2g --memory-swap=2g", compose);
         Assert.True(ServerApp.ShutdownTimeout < TimeSpan.FromSeconds(40));
     }
 
@@ -749,17 +756,29 @@ public sealed class UnraidTemplateTests
         var server = ReleaseFiles.Read("src", "Cv.Server", "Configuration", "ServerSettings.cs") + ReleaseFiles.Read("deploy", "docker-entrypoint.sh");
         var configs = root.Elements("Config").ToList();
         var variables = configs.Where(c => c.Attribute("Type")!.Value == "Variable").Select(c => c.Attribute("Target")!.Value).ToList();
-        Assert.Equal(["PUID", "PGID", "TZ", "ALLOWED_HOSTS", "TRUSTED_PROXIES"], variables);
+        Assert.Equal(["BACKUP_DIR", "PUID", "PGID", "TZ", "ALLOWED_HOSTS", "TRUSTED_PROXIES"], variables);
         foreach (var name in variables.Where(v => v != "TZ")) Assert.Contains(name, server);
         // TZ is read by the .NET runtime itself and the image installs the time zone database (Dockerfile)
         Assert.Contains("zoneinfo", ReleaseFiles.Read("Dockerfile"));
 
         var port = configs.Single(c => c.Attribute("Type")!.Value == "Port");
         Assert.Equal("8080", port.Attribute("Target")!.Value);
-        var data = configs.Single(c => c.Attribute("Type")!.Value == "Path");
-        Assert.Equal("/data", data.Attribute("Target")!.Value);
+        var paths = configs.Where(c => c.Attribute("Type")!.Value == "Path").ToList();
+        Assert.Equal(2, paths.Count);
+        var data = paths.Single(c => c.Attribute("Target")!.Value == "/data");
         // SQLite on the FUSE path /mnt/user can corrupt: the default is a cache or pool path
         Assert.StartsWith("/mnt/cache/", data.Attribute("Default")!.Value);
+        // The backups get a folder of their own like in the Compose file (BACKUP_PATH:/backups with BACKUP_DIR=/backups). The mapping may be emptied;
+        // the entrypoint then keeps the backups in the data folder instead of failing on the read-only root file system
+        var backups = paths.Single(c => c.Attribute("Target")!.Value == "/backups");
+        Assert.Equal("false", backups.Attribute("Required")!.Value);
+        Assert.Equal("rw", backups.Attribute("Mode")!.Value);
+        Assert.False(backups.Attribute("Default")!.Value.StartsWith(data.Attribute("Default")!.Value, StringComparison.Ordinal), "the backups must not lie inside the data folder");
+        Assert.Equal("/backups", configs.Single(c => c.Attribute("Target")!.Value == "BACKUP_DIR").Value);
+        var compose = ReleaseFiles.Read("docker-compose.yml");
+        Assert.Contains("BACKUP_DIR: /backups", compose);
+        Assert.Contains(":/backups", compose);
+        Assert.Contains("backups", root.Element("Overview")!.Value, StringComparison.OrdinalIgnoreCase);
         // The most likely stumbling block: opening the app by a server name instead of an IP address is refused unless the name is allowed
         Assert.Contains("Allowed host names", root.Element("Requires")!.Value);
         Assert.Equal("ALLOWED_HOSTS", configs.Single(c => c.Attribute("Name")!.Value == "Allowed host names").Attribute("Target")!.Value);
@@ -799,25 +818,100 @@ public sealed class ReleaseWorkflowTests
         }
     }
 
+    private static List<string> Jobs(string release) =>
+        Regex.Split(release[release.IndexOf("\njobs:\n", StringComparison.Ordinal)..], @"\n  (?=[a-z_]+:\n)").Skip(1).ToList();
+
+    private static string Job(string release, string name) => Jobs(release).Single(j => j.StartsWith(name + ":", StringComparison.Ordinal));
+
+    private static string Step(string job, string namePrefix) =>
+        Regex.Split(job, @"\n      - name: ").Skip(1).Single(step => step.StartsWith(namePrefix, StringComparison.Ordinal));
+
     [Fact]
     public void The_image_is_built_loaded_scanned_and_only_then_pushed()
     {
         var release = ReleaseFiles.Read(".github", "workflows", "release.yml");
         Assert.DoesNotContain("push: true", release);
-        var build = release.IndexOf("- name: Build the image", StringComparison.Ordinal);
-        var scan = release.IndexOf("aquasecurity/trivy-action@", StringComparison.Ordinal);
-        var version = release.IndexOf("trivy version", StringComparison.Ordinal);
-        var push = release.IndexOf("docker push", StringComparison.Ordinal);
-        Assert.True(build >= 0 && build < scan && scan < push && version > scan, "order: build, scan, log of the database version, push");
-        var buildStep = release[build..scan];
+        var image = Job(release, "image");
+        var push = Job(release, "push");
+        var build = image.IndexOf("- name: Build the image", StringComparison.Ordinal);
+        var scan = image.IndexOf("aquasecurity/trivy-action@", StringComparison.Ordinal);
+        var version = image.IndexOf("trivy version", StringComparison.Ordinal);
+        var save = image.IndexOf("docker save", StringComparison.Ordinal);
+        var upload = image.IndexOf("name: docker-image", StringComparison.Ordinal);
+        Assert.True(build >= 0 && build < scan && scan < version && version < save && save < upload, "order: build, scan, log of the database version, save, upload");
+        // Nothing reaches the registry from the scanning job; the pushing job only pushes what it loaded
+        Assert.DoesNotContain("docker push", image);
+        Assert.Contains("docker push", push);
+        Assert.Matches(@"(?m)^    needs: \[[^\]]*\bimage\b[^\]]*\]", push);
+        var buildStep = Step(image, "Build the image");
         Assert.Contains("load: true", buildStep);
         Assert.Contains("push: false", buildStep);
-        var scanStep = release[scan..push];
+        var scanStep = Step(image, "Scan the image with Trivy");
         Assert.Contains("severity: CRITICAL,HIGH", scanStep);
         Assert.Contains("exit-code: \"1\"", scanStep);
+        Assert.Contains("cache: \"false\"", scanStep);
+        Assert.Contains("scanners: vuln,secret", scanStep);
         Assert.Matches(@"version: v\d+\.\d+\.\d+", scanStep);
         // Whoever reads the log can see which database the verdict rests on
-        Assert.Contains("run: trivy version", scanStep);
+        Assert.Contains("run: trivy version", Step(image, "Log the Trivy version"));
+        // The archive is made only after the scan (a failed scan stops the job before) and kept for a day only
+        Assert.Contains("retention-days: 1", Step(image, "Keep the scanned image"));
+    }
+
+    [Fact]
+    public void The_registry_login_comes_after_the_scan_right_before_the_push()
+    {
+        // Third-party scanner code must not run while the push credential exists: login and push live in a job of their own that runs after the scan job
+        var release = ReleaseFiles.Read(".github", "workflows", "release.yml");
+        Assert.Single(Regex.Matches(release, @"docker/login-action@"));
+        var image = Job(release, "image");
+        var push = Job(release, "push");
+        Assert.DoesNotContain("docker/login-action@", image);
+        Assert.DoesNotContain("secrets.GITHUB_TOKEN", image);
+        var load = push.IndexOf("docker load", StringComparison.Ordinal);
+        var login = push.IndexOf("docker/login-action@", StringComparison.Ordinal);
+        var send = push.IndexOf("docker push", StringComparison.Ordinal);
+        Assert.True(load >= 0 && load < login && login < send, "order in the pushing job: load and check, login, push");
+    }
+
+    [Fact]
+    public void The_job_with_write_access_to_packages_runs_no_scanner_and_the_scanning_job_cannot_write()
+    {
+        var release = ReleaseFiles.Read(".github", "workflows", "release.yml");
+        var jobs = Jobs(release);
+        var writers = jobs.Where(j => Regex.IsMatch(j, @"packages:\s*write")).ToList();
+        Assert.Single(writers);
+        var push = writers.Single();
+        Assert.StartsWith("push:", push);
+        // Only the actions that move the image around: no scanner, no installer of a scanner, nothing that builds
+        Assert.NotEmpty(Uses.Matches(push));
+        foreach (Match m in Uses.Matches(push))
+            Assert.Matches(@"^(?:actions/download-artifact|docker/login-action)@", m.Groups["action"].Value);
+        foreach (var word in new[] { "trivy", "aquasecurity", "setup-", "build-push-action", "checkout" })
+            Assert.DoesNotContain(word, push, StringComparison.OrdinalIgnoreCase);
+
+        // The job that runs the scanner has a read-only token and no registry secret
+        var scanners = jobs.Where(j => j.Contains("aquasecurity/", StringComparison.Ordinal)).ToList();
+        Assert.Single(scanners);
+        var image = scanners.Single();
+        Assert.StartsWith("image:", image);
+        Assert.Matches(@"(?m)^    permissions:\n      contents: read\n(?!      )", image);
+        Assert.DoesNotMatch(@"(?m):\s*write\b", image);
+        Assert.DoesNotContain("secrets.", image);
+
+        // The pushing job publishes exactly what was scanned: the archive checksum and the ID of every tag are compared before the login
+        var check = Step(push, "Load the image and check that it is the scanned one");
+        Assert.Contains("sha256sum --check", check);
+        Assert.Contains("needs.image.outputs.archive_sha256", check);
+        Assert.Contains("needs.image.outputs.image_id", check);
+        Assert.Contains("docker image inspect", check);
+        Assert.Contains("steps.archive.outputs.image_id", image);
+        Assert.Contains("steps.archive.outputs.archive_sha256", image);
+        // The release is only made public when the scan and the push both went through
+        var publish = Job(release, "publish");
+        Assert.Matches(@"(?m)^    needs: \[[^\]]*\bimage\b[^\]]*\bpush\b[^\]]*\]", publish);
+        Assert.Contains("needs.image.result == 'success'", publish);
+        Assert.Contains("needs.push.result == 'success'", publish);
     }
 
     [Fact]
@@ -832,7 +926,7 @@ public sealed class ReleaseWorkflowTests
         Assert.Contains("has no vulnerable packages", licenses);
         Assert.Contains("DOTNET_CLI_UI_LANGUAGE: en", licenses);
         Assert.Contains("npm audit --omit=dev --audit-level=high", licenses);
-        foreach (var job in new[] { "windows:", "docker:" })
+        foreach (var job in new[] { "windows:", "image:", "push:" })
             Assert.Contains("licenses", jobs.Single(j => j.StartsWith(job, StringComparison.Ordinal)));
     }
 
@@ -865,7 +959,7 @@ public sealed class ReleaseWorkflowTests
         Assert.Matches(@"(?m)^  tests:\n(?:    [^\n]*\n)*?    uses: \./\.github/workflows/ci\.yml\n", release);
 
         var jobs = Regex.Split(release[release.IndexOf("\njobs:\n", StringComparison.Ordinal)..], @"\n  (?=[a-z_]+:\n)").Skip(1).ToList();
-        foreach (var name in new[] { "licenses", "windows", "docker", "publish" })
+        foreach (var name in new[] { "licenses", "windows", "image", "push", "publish" })
         {
             var job = jobs.Single(j => j.StartsWith(name + ":", StringComparison.Ordinal));
             var chain = new HashSet<string>();
@@ -948,6 +1042,10 @@ public sealed class ReleaseWorkflowTests
         Assert.Contains($"ARG REPOSITORY={Branding.Repository}", dockerfile);
         Assert.Contains("org.opencontainers.image.source=\"https://github.com/${REPOSITORY}\"", dockerfile);
         Assert.Contains("org.opencontainers.image.vendor=\"${APP_COMPANY}\"", dockerfile);
+        // The base image brings its own description (shown on the package page): the runtime stage sets one of its own
+        var runtime = dockerfile[dockerfile.IndexOf("AS runtime", StringComparison.Ordinal)..];
+        Assert.Matches(@"org\.opencontainers\.image\.description=""[^""]*job applications", runtime);
+        Assert.DoesNotContain("Ubuntu", runtime);
         Assert.Equal("SushiFlux", Branding.Company);
         Assert.Equal("sushiflux/Vitafolio", Branding.Repository);
     }
@@ -998,6 +1096,23 @@ public sealed class EntrypointTempTests : IDisposable
         Assert.Equal("database", File.ReadAllText(Path.Combine(data, "app.db")));
     }
 
+    /// <summary>
+    /// Runs the entrypoint in a shell whose PATH starts with the folder of stand-in commands. The PATH is set inside the shell, after its start: Git's
+    /// sh.exe on Windows puts its own /usr/bin in front of the inherited PATH, so a stand-in for "id" or "setpriv" in an inherited PATH would never win there.
+    /// </summary>
+    private static ProcessStartInfo EntrypointWithFakes(string shell, string bin)
+    {
+        var posix = Regex.Replace(ReleaseFiles.Slashes(bin), "^([A-Za-z]):/", m => "/" + m.Groups[1].Value.ToLowerInvariant() + "/");
+        var script = ReleaseFiles.Slashes(Path.Combine(ReleaseFiles.Root, "deploy", "docker-entrypoint.sh"));
+        var info = new ProcessStartInfo(shell) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        info.ArgumentList.Add("-c");
+        info.ArgumentList.Add("PATH=\"$1:$PATH\"; export PATH; exec sh \"$2\"");
+        info.ArgumentList.Add("entrypoint-test");
+        info.ArgumentList.Add(posix);
+        info.ArgumentList.Add(script);
+        return info;
+    }
+
     // Git's shell may hand a drive path on as /c/...: compare both forms alike
     private static string Normal(string path) => Regex.Replace(path.Replace('\\', '/'), "^/([A-Za-z])/", m => m.Groups[1].Value + ":/").ToLowerInvariant();
 
@@ -1019,6 +1134,97 @@ public sealed class EntrypointTempTests : IDisposable
         Assert.Contains("PUID=0", script);
         Assert.Contains("--no-new-privs", script);
         Assert.Contains("only for Vitafolio's", ReleaseFiles.Read("docker-compose.yml"));
+    }
+
+    // "00" is root as well: setpriv reads it as 0, so a plain string compare with "0" let the app start as root
+    [Theory]
+    [InlineData("00", "100", "PUID=0")]
+    [InlineData("0000", "100", "PUID=0")]
+    [InlineData("99", "00", "PGID=0")]
+    [InlineData("99", "000", "PGID=0")]
+    public void Root_ids_written_with_leading_zeros_are_refused(string puid, string pgid, string expected)
+    {
+        var shell = ReleaseFiles.Shell();
+        Assert.SkipUnless(shell is not null, "no POSIX shell on this machine");
+        var data = Path.Combine(_folder, "data");
+        var bin = Path.Combine(_folder, "bin");
+        Directory.CreateDirectory(data);
+        Directory.CreateDirectory(bin);
+        // Stand-ins: "id -u" says root, so the script takes its root branch; nothing may really change owner, mode or user
+        var fakes = new Dictionary<string, string>
+        {
+            ["id"] = "#!/bin/sh\necho 0\n",
+            ["setpriv"] = "#!/bin/sh\necho SETPRIV-CALLED \"$@\"\n",
+            ["chown"] = "#!/bin/sh\nexit 0\n",
+            ["chmod"] = "#!/bin/sh\nexit 0\n",
+            ["dotnet"] = "#!/bin/sh\necho DOTNET-CALLED\n",
+        };
+        foreach (var (name, content) in fakes)
+        {
+            File.WriteAllText(Path.Combine(bin, name), content);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(Path.Combine(bin, name), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        var info = EntrypointWithFakes(shell!, bin);
+        info.Environment["DATA_DIR"] = ReleaseFiles.Slashes(data);
+        info.Environment["PUID"] = puid;
+        info.Environment["PGID"] = pgid;
+        var run = ReleaseFiles.Start(info);
+
+        Assert.True(run.ExitCode == 1, $"exit {run.ExitCode}: {run.Error}{run.Output}");
+        Assert.Contains(expected, run.Error);
+        Assert.DoesNotContain("SETPRIV-CALLED", run.Output);
+        Assert.DoesNotContain("DOTNET-CALLED", run.Output);
+    }
+
+    [Fact]
+    public void A_backup_folder_that_is_not_mounted_does_not_stop_the_start_and_the_backups_stay_in_the_data_folder()
+    {
+        // The Unraid template names /backups as BACKUP_DIR even when its folder mapping was emptied; the read-only root file system then cannot
+        // create the folder. The start goes on without BACKUP_DIR (the app then uses its own folder inside the data folder).
+        var shell = ReleaseFiles.Shell();
+        Assert.SkipUnless(shell is not null, "no POSIX shell on this machine");
+        var data = Path.Combine(_folder, "data");
+        var bin = Path.Combine(_folder, "bin");
+        Directory.CreateDirectory(data);
+        Directory.CreateDirectory(bin);
+        // A file where a parent folder would have to be: mkdir -p fails there, as it does on a read-only root file system
+        var blocker = Path.Combine(_folder, "blocker");
+        File.WriteAllText(blocker, "x");
+        var fakes = new Dictionary<string, string>
+        {
+            ["id"] = "#!/bin/sh\necho 0\n",
+            ["setpriv"] = "#!/bin/sh\necho \"SETPRIV-CALLED backup=[${BACKUP_DIR:-}]\"\n",
+            ["chown"] = "#!/bin/sh\nexit 0\n",
+            ["chmod"] = "#!/bin/sh\nexit 0\n",
+        };
+        foreach (var (name, content) in fakes)
+        {
+            File.WriteAllText(Path.Combine(bin, name), content);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(Path.Combine(bin, name), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        var info = EntrypointWithFakes(shell!, bin);
+        info.Environment["DATA_DIR"] = ReleaseFiles.Slashes(data);
+        info.Environment["BACKUP_DIR"] = ReleaseFiles.Slashes(blocker) + "/backups";
+        var run = ReleaseFiles.Start(info);
+
+        Assert.True(run.ExitCode == 0, $"exit {run.ExitCode}: {run.Error}{run.Output}");
+        Assert.Contains("SETPRIV-CALLED backup=[]", run.Output);
+        Assert.Contains("nicht eingebunden", run.Error);
+    }
+
+    [Fact]
+    public void The_root_pass_never_chmods_through_a_symbolic_link()
+    {
+        // chmod follows links: a link the app user placed in /data (or in a backup folder) would let the root pass change the mode of any file it
+        // points to, and a dangling link would stop the start (seen on a real container). Every chmod pass must skip links.
+        var script = ReleaseFiles.Read("deploy", "docker-entrypoint.sh");
+        var chmodLines = script.Split('\n').Where(line => line.Contains("-exec chmod", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(chmodLines);
+        Assert.All(chmodLines, line => Assert.Contains("! -type l", line));
+        // chown keeps -h (the link itself, never its target)
+        Assert.All(script.Split('\n').Where(line => line.Contains("-exec chown", StringComparison.Ordinal)), line => Assert.Contains("chown -h", line));
     }
 
     [Fact]
@@ -1253,6 +1459,23 @@ public sealed class StackFilesTests
         Assert.DoesNotMatch(@"\d+\.\d+\.\d+", script);
         Assert.Contains("frontend\\package.json", script);
         Assert.Contains("devDependencies.'@playwright/test'", script);
+    }
+
+    [Fact]
+    public void Frontend_stage_gets_the_script_files_its_typechecked_tests_import()
+    {
+        var dockerfile = ReleaseFiles.Read("Dockerfile");
+        var ignore = ReleaseFiles.Read(".dockerignore");
+        var frontendStage = dockerfile[..dockerfile.IndexOf("AS backend", StringComparison.Ordinal)];
+        foreach (var file in new[] { "handbook-anchors.ts", "license-policy.ts", "license-policy.json" })
+        {
+            Assert.Contains($"!scripts/{file}", ignore);
+            Assert.Contains($"scripts/{file}", frontendStage);
+            Assert.True(File.Exists(Path.Combine(ReleaseFiles.Root, "scripts", file)), file);
+        }
+        // Only those files: the rest of scripts/ stays out of the context and the runtime image never copies from it
+        Assert.Contains("scripts/*", ignore);
+        Assert.DoesNotContain("scripts/", dockerfile[dockerfile.IndexOf("AS runtime", StringComparison.Ordinal)..]);
     }
 
     [Fact]

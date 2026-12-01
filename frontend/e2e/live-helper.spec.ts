@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import type { Member } from './fixtures'
 import { appears, contrastBetween, openAs, setHelperState, useTheme } from './support'
@@ -52,7 +52,7 @@ test.describe('the introduction', () => {
     const { page } = member
     await startAs(member, '/', {})
     await expect(introDialog(page)).toBeVisible({ timeout: 8_000 })
-    await expect(page.getByText('Schritt 1 von 6')).toBeVisible()
+    await expect(page.getByText('Schritt 1 von 6', { exact: true })).toBeVisible()
 
     await page.keyboard.press('Escape')
     await expect(introDialog(page)).toBeHidden()
@@ -77,7 +77,7 @@ test.describe('the introduction', () => {
     const first = await dialog.boundingBox()
     for (let step = 1; step < 6; step++) {
       await page.keyboard.press('ArrowRight')
-      await expect(page.getByText(`Schritt ${step + 1} von 6`)).toBeVisible()
+      await expect(page.getByText(`Schritt ${step + 1} von 6`, { exact: true })).toBeVisible()
       await page.waitForTimeout(300)
       const box = await dialog.boundingBox()
       expect(box, `the frame changed on step ${step + 1}`).toEqual(first)
@@ -85,13 +85,16 @@ test.describe('the introduction', () => {
     await expect(page.getByRole('button', { name: /^Fertig/ })).toBeFocused()
 
     // Tab runs around inside the dialog and never reaches the page behind it
+    const focus = () => dialog.evaluate((element) => ({ inside: element.contains(document.activeElement), on: document.activeElement?.outerHTML.slice(0, 140) ?? 'nothing' }))
     for (let i = 0; i < 14; i++) {
       await page.keyboard.press('Tab')
-      expect(await dialog.evaluate((element) => element.contains(document.activeElement)), `focus left the dialog after ${i + 1} Tab presses`).toBe(true)
+      const now = await focus()
+      expect(now.inside, `focus left the dialog after ${i + 1} Tab presses, on: ${now.on}`).toBe(true)
     }
     for (let i = 0; i < 14; i++) {
       await page.keyboard.press('Shift+Tab')
-      expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
+      const now = await focus()
+      expect(now.inside, `focus left the dialog after ${i + 1} Shift+Tab presses, on: ${now.on}`).toBe(true)
     }
   })
 
@@ -189,12 +192,26 @@ test.describe('the hints', () => {
     await helpButton(page).click()
     await expect(hintCard(page)).toBeVisible()
 
+    // The light and the card move with a spring: read them once they stand still (two equal readings in a row), however slow the browser is
+    const settled = async (locator: Locator) => {
+      let previous = ''
+      const last: { box: Awaited<ReturnType<Locator['boundingBox']>> } = { box: null }
+      await expect
+        .poll(async () => {
+          last.box = await locator.boundingBox()
+          const now = JSON.stringify(last.box)
+          const still = now === previous
+          previous = now
+          return still
+        })
+        .toBe(true)
+      return last.box
+    }
     const check = async (label: string) => {
       for (let step = 0; step < 2; step++) {
-        await page.waitForTimeout(500)
-        const target = await page.locator(step === 0 ? '[data-hint="settings-tabs"]' : '[data-hint="settings-helper"]').boundingBox()
-        const light = await spot(page).boundingBox()
-        const box = await hintCard(page).boundingBox()
+        const target = await settled(page.locator(step === 0 ? '[data-hint="settings-tabs"]' : '[data-hint="settings-helper"]'))
+        const light = await settled(spot(page))
+        const box = await settled(hintCard(page))
         const viewport = page.viewportSize()!
         expect(target && light, label).toBeTruthy()
         // The lit area surrounds the control with a small margin
@@ -300,7 +317,7 @@ test.describe('the hints', () => {
 
       const colors = await hintCard(page).evaluate((card) => {
         const style = (selector: string) => getComputedStyle(card.querySelector(selector)!).color
-        return { background: getComputedStyle(card).backgroundColor, title: style('h2'), text: style('p:nth-of-type(2)'), meta: style('p') }
+        return { background: getComputedStyle(card).backgroundColor, title: style('h2'), text: style('h2 + p'), meta: style('p') }
       })
       for (const [name, color] of Object.entries({ title: colors.title, text: colors.text, meta: colors.meta })) {
         expect(await contrastBetween(page, color, colors.background), `${theme}: ${name} of the card`).toBeGreaterThanOrEqual(4.5)
@@ -311,22 +328,22 @@ test.describe('the hints', () => {
         const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
         return { ink: read('--ink'), bg: read('--bg'), overlay: read('--overlay') }
       })
-      const [r, g, b, alpha = '1'] = overlay.match(/[\d.]+/g)!
+      // The browser may write the token as it likes (rgb with a slash, or eight hex digits): the canvas reads every syntax
       const dimmed = await page.evaluate(
-        ([base, red, green, blue, a]) => {
+        ([base, layer]) => {
           const canvas = document.createElement('canvas')
           canvas.width = canvas.height = 1
           const context = canvas.getContext('2d')!
           context.fillStyle = base!
           context.fillRect(0, 0, 1, 1)
-          context.fillStyle = `rgba(${red}, ${green}, ${blue}, ${a})`
+          context.fillStyle = layer!
           context.fillRect(0, 0, 1, 1)
           const [pr, pg, pb] = context.getImageData(0, 0, 1, 1).data
           return `rgb(${pr}, ${pg}, ${pb})`
         },
-        [bg, r, g, b, alpha] as const,
+        [bg, overlay] as const,
       )
-      expect(await contrastBetween(page, ink, dimmed), `${theme}: ring against the dimmed page`).toBeGreaterThanOrEqual(3)
+      expect(await contrastBetween(page, ink, dimmed), `${theme}: ring ${ink} against the dimmed page ${dimmed} (page ${bg}, overlay ${overlay})`).toBeGreaterThanOrEqual(3)
     })
   }
 })
@@ -366,14 +383,18 @@ test.describe('moving the explanation windows', () => {
     const handle = await page.getByTestId('hint-handle').boundingBox()
     // Grab at the free part of the head (right of the grip, left of the reset), not on a button
     const grab = { x: handle!.x + handle!.width / 2, y: handle!.y + handle!.height / 2 }
+    // Towards the middle of the window: a card at an edge cannot be pulled further out (the window keeps it inside, a test of its own)
+    const viewport = page.viewportSize()!
+    const dx = start!.x + start!.width / 2 > viewport.width / 2 ? -120 : 120
+    const dy = start!.y + start!.height / 2 > viewport.height / 2 ? -90 : 90
     await page.mouse.move(grab.x, grab.y)
     await page.mouse.down()
-    await page.mouse.move(grab.x + 120, grab.y + 90, { steps: 8 })
+    await page.mouse.move(grab.x + dx, grab.y + dy, { steps: 8 })
     await page.mouse.up()
 
     const moved = await hintCard(page).boundingBox()
-    expect(Math.abs(moved!.x - (start!.x + 120))).toBeLessThanOrEqual(2)
-    expect(Math.abs(moved!.y - (start!.y + 90))).toBeLessThanOrEqual(2)
+    expect(Math.abs(moved!.x - (start!.x + dx))).toBeLessThanOrEqual(2)
+    expect(Math.abs(moved!.y - (start!.y + dy))).toBeLessThanOrEqual(2)
     // The light and the page stay where they were, and no text got marked
     expect(await spot(page).boundingBox()).toEqual(light)
     expect(await pageSnapshot(page)).toEqual(before)
@@ -442,16 +463,20 @@ test.describe('moving the explanation windows', () => {
     await page.waitForTimeout(500)
     await grip(page).focus()
     const start = await hintCard(page).boundingBox()
-    await page.keyboard.press('ArrowRight')
-    await page.keyboard.press('ArrowDown')
+    // Towards the middle of the window: a card at an edge cannot be moved further out
+    const viewport = page.viewportSize()!
+    const sx = start!.x + start!.width / 2 > viewport.width / 2 ? -1 : 1
+    const sy = start!.y + start!.height / 2 > viewport.height / 2 ? -1 : 1
+    await page.keyboard.press(sx > 0 ? 'ArrowRight' : 'ArrowLeft')
+    await page.keyboard.press(sy > 0 ? 'ArrowDown' : 'ArrowUp')
     await page.waitForTimeout(150)
     const small = await hintCard(page).boundingBox()
-    expect(Math.round(small!.x - start!.x)).toBe(16)
-    expect(Math.round(small!.y - start!.y)).toBe(16)
-    await page.keyboard.press('Shift+ArrowLeft')
+    expect(Math.round((small!.x - start!.x) * sx)).toBe(16)
+    expect(Math.round((small!.y - start!.y) * sy)).toBe(16)
+    await page.keyboard.press(sx > 0 ? 'Shift+ArrowRight' : 'Shift+ArrowLeft')
     await page.waitForTimeout(150)
     const large = await hintCard(page).boundingBox()
-    expect(Math.round(small!.x - large!.x)).toBe(64)
+    expect(Math.round((large!.x - small!.x) * sx)).toBe(64)
     await expect(grip(page)).toBeFocused()
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab')
@@ -506,10 +531,10 @@ test.describe('moving the explanation windows', () => {
     const moved = await dialog.boundingBox()
     expect(Math.abs(moved!.x - (start!.x - 80))).toBeLessThanOrEqual(2)
     expect(Math.abs(moved!.y - (start!.y + 60))).toBeLessThanOrEqual(2)
-    await expect(page.getByText('Schritt 1 von 6')).toBeVisible()
+    await expect(page.getByText('Schritt 1 von 6', { exact: true })).toBeVisible()
 
     await page.getByRole('button', { name: /^Weiter/ }).click()
-    await expect(page.getByText('Schritt 2 von 6')).toBeVisible()
+    await expect(page.getByText('Schritt 2 von 6', { exact: true })).toBeVisible()
     await page.waitForTimeout(300)
     expect(await dialog.boundingBox()).toEqual(moved)
 
@@ -522,7 +547,7 @@ test.describe('moving the explanation windows', () => {
     await page.keyboard.press('Shift+ArrowDown')
     await page.waitForTimeout(150)
     // The arrow keys on the grip moved the dialog; they did not leave the step
-    await expect(page.getByText('Schritt 2 von 6')).toBeVisible()
+    await expect(page.getByText('Schritt 2 von 6', { exact: true })).toBeVisible()
     inside(await dialog.boundingBox(), page)
     await page.setViewportSize({ width: 1024, height: 560 })
     await page.waitForTimeout(300)

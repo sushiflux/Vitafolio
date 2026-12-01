@@ -14,7 +14,7 @@ import { ABOUT, ADMIN, MEMBER, notesOf, offeredStatus, statusOf, versionOf } fro
 import { renderInApp } from '../../test/render'
 import { AppShell } from './AppShell'
 import { PageHeader } from '../ui/Page'
-import { useSidebarNav } from './SidebarNav'
+import { useSidebarNav, useSidebarRail } from './SidebarNav'
 
 vi.mock('../../api/endpoints', () => ({
   authApi: { logout: vi.fn() },
@@ -77,6 +77,12 @@ function AdminSectionPage() {
   )
 }
 
+/** A page that reads the rail state like the administration does. */
+function RailProbe() {
+  const { rail } = useSidebarRail()
+  return <p data-testid="rail-probe">{rail ? 'rail' : 'wide'}</p>
+}
+
 /** A person (the sidebar of an admin is another one, see "an admin only administers"). Same id as the admin of the fixtures. */
 const PERSON: User = { ...ADMIN, username: 'person', displayName: 'Person', role: 'user' }
 
@@ -87,6 +93,7 @@ function renderShell(options: Parameters<typeof renderInApp>[1] = {}) {
         <Route element={<AppShell />}>
           <Route path="/" element={<p>page</p>} />
           <Route path="/profile" element={<SectionPage />} />
+          <Route path="/rail" element={<RailProbe />} />
           <Route path="/settings" element={<PageHeader title="Einstellungen der Seite" />} />
           <Route path="/admin" element={<AdminSectionPage />} />
         </Route>
@@ -383,6 +390,17 @@ describe('collapsing the sidebar to a rail', () => {
     view.unmount()
     renderShell({ route: '/profile' })
     expect((await screen.findByTestId('sidebar-collapse')).closest('aside')).toHaveAttribute('data-rail', 'true')
+  })
+
+  it('tells the page too that the sidebar is the rail (the administration shows its tab bar then)', async () => {
+    // An earlier test left the choice in memory; the stored value wins over it.
+    localStorage.setItem('cv.sidebarCollapsed', '0')
+    renderShell({ route: '/rail' })
+    expect(await screen.findByTestId('rail-probe')).toHaveTextContent('wide')
+    fireEvent.click(screen.getByTestId('sidebar-collapse'))
+    expect(screen.getByTestId('rail-probe')).toHaveTextContent('rail')
+    fireEvent.click(screen.getByTestId('sidebar-collapse'))
+    expect(screen.getByTestId('rail-probe')).toHaveTextContent('wide')
   })
 })
 

@@ -28,6 +28,8 @@ export const contentEn: GuideContent = {
     finishing: 'Saving …',
     stepOf: (current, total) => `Question ${current} of ${total}`,
     stepFirst: 'Question 1',
+    // 459 px is the tallest question at 1024 px; 30 rem (480 px) holds it with room to spare
+    questionRoomRem: 30,
     saveFailed: 'Your answers could not be saved.',
     situation: {
       title: 'Where are you right now?',

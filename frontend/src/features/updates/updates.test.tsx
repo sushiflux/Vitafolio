@@ -211,6 +211,22 @@ describe('the update slot', () => {
     expect(within(dialog).getByTestId('copy-button')).toBeInTheDocument()
   })
 
+  it('reserves the room of the longest install error in each sentence it can stand in, as invisible copies that are no text of the page', async () => {
+    renderInApp(<UpdateCenter />)
+    const detail = await screen.findByTestId('update-slot-detail')
+    const reserved = [...detail.querySelectorAll('[data-reserved]')].map((node) => node.getAttribute('data-reserved') ?? '')
+    const longest = 'Das beim Beenden vorgemerkte Update wurde nicht installiert, weil die Sicherung vor dem Update nicht fertig wurde.'
+    // The longest German text (updates.on_exit_dropped) in the sentence of a failed download, of a prepared update, behind the check and the offer ...
+    expect(reserved.some((text) => text.startsWith('Das Update konnte nicht geladen werden: ' + longest))).toBe(true)
+    expect(reserved.some((text) => text.startsWith('Die Sicherung vor dem Update ist nicht gelungen, das Update bleibt bereit: ' + longest))).toBe(true)
+    expect(reserved.some((text) => text.startsWith('Zuletzt geprüft: ') && text.includes(longest))).toBe(true)
+    // ... each with the "Details" link that follows it, and not the fixed-channel text, which belongs to the channel switch
+    expect(reserved.every((text) => text.endsWith(' Details'))).toBe(true)
+    expect(reserved.some((text) => text.includes('lässt sich hier nicht ändern'))).toBe(false)
+    // Nothing of it is text a reader, find-in-page or a test can see
+    expect(detail).not.toHaveTextContent('nicht installiert')
+  })
+
   it('says it is up to date with the time of the check, and the search is neutral then', async () => {
     renderInApp(<UpdateCenter />)
     expect(await screen.findByText('Sie nutzen die neueste Version')).toBeInTheDocument()

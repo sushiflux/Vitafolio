@@ -56,6 +56,8 @@ for (const language of ['de', 'en'] as const) {
         () => page.getByRole('dialog').getByRole('radio', { name: 'Administrator' }).click(),
         before,
       )
+      // Back to a normal account: a new administrator would first ask the acting administrator's password in a confirmation
+      await expectNothingMoves(page, 'the role back to a normal account', () => page.getByRole('dialog').getByRole('radio').first().click(), before)
       await expectNothingMoves(
         page,
         'the server answering "username taken" at its field',
@@ -150,6 +152,8 @@ for (const language of ['de', 'en'] as const) {
           await field(page, 'newPassword').fill(MEMBER_PASSWORD)
           await field(page, 'repeatPassword').fill(MEMBER_PASSWORD)
           await page.getByRole('dialog').locator('button[type="submit"]').click()
+          // A new password for another account is confirmed with the acting administrator's own password; the server answers after that
+          await confirmStepUp(page)
           await expect(page.getByRole('dialog').getByTestId('error-notice')).toBeVisible()
         },
         before,

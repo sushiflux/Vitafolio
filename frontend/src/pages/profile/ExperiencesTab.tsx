@@ -201,8 +201,11 @@ export function ExperiencesTab({ profile }: { profile: Profile }) {
               <LiveTextField label={t('profile.experiences.employer')} required value={form.employer} onValueChange={(value) => entry.patch({ employer: value })} check={requiredField} attempted={entry.attempted} />
             </div>
 
-            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+            {/* The employment type has the full row: its example text is long and must not be cut; city and country share the next row. */}
+            {/* gap-y-4: a field without a rule reserves no message room under it, so the rows need their own gap (as in the application form). */}
+            <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
               <LiveTextField
+                className="sm:col-span-2"
                 label={t('profile.experiences.employmentType')}
                 value={form.employmentType}
                 onValueChange={(value) => entry.patch({ employmentType: value })}

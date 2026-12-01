@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { apiCall, apiOk, createUser, enableTotp, field, findUser, MEMBER_PASSWORD, newBrowserContext, openApp, ADMIN, removeUsers, signIn } from './support'
+import { allowClipboard, apiCall, apiOk, clipboardText, createUser, enableTotp, field, findUser, MEMBER_PASSWORD, newBrowserContext, openApp, ADMIN, removeUsers, signIn } from './support'
 
 // App-Administration > Benutzer against the real server: every account action through the UI, the server's refusals as
 // specific, complete and copyable messages, and the list after a reload. Every test uses its own made-up accounts and
@@ -79,6 +79,16 @@ test('change the role and the display name; the role badge and the list follow, 
   await dialog.getByRole('radio', { name: 'Administrator' }).click()
   await expect(dialog.getByText('Verwaltet Konten und die App.')).toBeVisible()
   await dialog.getByRole('button', { name: 'Speichern' }).click()
+  // Becoming an administrator needs the acting administrator's own password: a wrong one is answered in the confirmation, nothing changes.
+  const reauth = page.getByRole('alertdialog')
+  await expect(reauth).toContainText('Bernd Muster wird Administrator')
+  await field(page, 'reauthPassword').fill('not the password of the admin')
+  await reauth.getByTestId('reauth-confirm').click()
+  await expect(reauth.getByText('Passwort oder Code stimmt nicht. Es wurde nichts verändert.')).toBeVisible()
+  expect((await findUser(page, 'e2e-bernd'))?.role).toBe('user')
+  await field(page, 'reauthPassword').fill(ADMIN.password)
+  await reauth.getByTestId('reauth-confirm').click()
+  await expect(reauth).toBeHidden()
   await expect(dialog).toBeHidden()
   await expect(row(page, 'e2e-bernd')).toContainText('Bernd Neu')
   await expect(row(page, 'e2e-bernd')).toContainText('Administrator')
@@ -145,7 +155,10 @@ test('reset two-factor: the badge shows it, the confirmation says what happens, 
   await expect(row(page, 'e2e-dora').getByText('Ein', { exact: true })).toBeVisible()
 
   await row(page, 'e2e-dora').getByRole('button', { name: 'Zwei-Faktor zurücksetzen' }).click()
+  // The confirmation asks for the acting administrator's own password.
+  await field(page, 'reauthPassword').fill(ADMIN.password)
   await confirm.getByRole('button', { name: 'Zwei-Faktor zurücksetzen' }).click()
+  await expect(confirm).toBeHidden()
   await expect(row(page, 'e2e-dora').getByText('Aus', { exact: true })).toBeVisible()
   // Nothing to reset any more: the action is disabled.
   await expect(row(page, 'e2e-dora').getByRole('button', { name: 'Zwei-Faktor zurücksetzen' })).toBeDisabled()
@@ -175,6 +188,12 @@ test('set a new password: live hints in the dialog, the new password works and t
   await field(page, 'newPassword').fill(fresh)
   await field(page, 'repeatPassword').fill(fresh)
   await dialog.getByRole('button', { name: 'Passwort setzen' }).click()
+  // Confirmed with the acting administrator's own password.
+  const reauth = page.getByRole('alertdialog')
+  await expect(reauth).toContainText('Das Passwort von Emil Test wird ersetzt')
+  await field(page, 'reauthPassword').fill(ADMIN.password)
+  await reauth.getByTestId('reauth-confirm').click()
+  await expect(reauth).toBeHidden()
   await expect(dialog).toBeHidden()
 
   const guest = await newBrowserContext(browser)
@@ -203,9 +222,22 @@ test('delete an account: the confirmation says it cannot be undone, cancelling k
   await expect(row(page, 'e2e-frieda')).toHaveCount(0)
   expect(await findUser(page, 'e2e-frieda')).toBeUndefined()
 
-  // The own account cannot be deleted: the action is disabled and says why.
-  await expect(page.getByTestId(`delete-${ADMIN.username}`)).toBeDisabled()
-  await expect(page.getByTestId(`delete-${ADMIN.username}`)).toHaveAttribute('title', 'Das eigene Konto kann nicht gelöscht werden')
+  // The own account cannot be deleted, nor get a new password or a 2FA reset here: each action is locked and says why in the own tooltip.
+  // After the reload Firefox reports the first pointer move into the page with the element that lay under the old pointer position as its
+  // origin but never says the pointer left it, so no "pointer entered" reaches the first control hovered. One move over a neutral spot first
+  // gives the page the pointer's real position, as the mouse of a person already did.
+  await page.getByRole('heading', { level: 1 }).hover()
+  for (const [action, reason] of [
+    ['delete', 'Das eigene Konto kann nicht gelöscht werden'],
+    ['password', 'Ihr eigenes Passwort ändern Sie unter „Mein Konto“, dort mit dem aktuellen Passwort.'],
+    ['reset-2fa', 'Ihre eigene Zwei-Faktor-Anmeldung verwalten Sie unter „Mein Konto“.'],
+  ] as const) {
+    const locked = page.getByTestId(`${action}-${ADMIN.username}`)
+    await expect(locked).toBeDisabled()
+    await expect(locked).toHaveAttribute('aria-description', reason)
+    await locked.hover()
+    await expect(page.getByTestId('own-tip')).toHaveText(reason)
+  }
 })
 
 test('the last administrator is protected: demoting or disabling yourself is answered with a specific, complete, copyable message', async ({ page }) => {
@@ -256,8 +288,8 @@ test('with a second administrator the own account is still protected: demoting o
   expect((await findUser(page, ADMIN.username))?.role).toBe('admin')
 })
 
-test('a failed action opens a complete error dialog with a Copy button (an account that is already gone)', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test('a failed action opens a complete error dialog with a Copy button (an account that is already gone)', async ({ page, context, browserName }) => {
+  await allowClipboard(context, browserName)
   await createUser(page, 'e2e-gustav', { displayName: 'Gustav Test' })
   await openUsers(page)
   // Somebody else deletes the account first; the list on this page is stale.
@@ -275,10 +307,13 @@ test('a failed action opens a complete error dialog with a Copy button (an accou
   // The copy button puts the complete text (message, code, version) on the clipboard.
   await dialog.getByTestId('copy-button').click()
   await expect(dialog.getByTestId('copy-button')).toContainText('Kopiert')
-  const copied = await page.evaluate(() => navigator.clipboard.readText())
-  expect(copied).toContain('Dieses Konto gibt es nicht.')
-  expect(copied).toContain('user.not_found')
-  expect(copied).toMatch(/v\d+\.\d+\.\d+/)
+  const copied = await clipboardText(page, browserName)
+  // Firefox and WebKit do not let a test read the clipboard: there the "Kopiert" confirmation above is all that can be seen
+  if (copied !== null) {
+    expect(copied).toContain('Dieses Konto gibt es nicht.')
+    expect(copied).toContain('user.not_found')
+    expect(copied).toMatch(/v\d+\.\d+\.\d+/)
+  }
 
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()

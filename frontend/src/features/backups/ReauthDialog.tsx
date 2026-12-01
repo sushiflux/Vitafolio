@@ -46,16 +46,18 @@ export interface ReauthDialogProps {
   askPassword: boolean
   /** The account has two-factor authentication: the current code is asked as well. */
   askCode: boolean
+  /** Why the password is asked; the backup actions' text ("affects the data of all accounts") when not given. */
+  passwordHint?: string
   /** Runs the action; a failure must be thrown so the dialog can show the server's answer. */
   onConfirm: (credentials: Reauth) => Promise<void>
 }
 
 /**
  * The app's own confirmation for the actions that expose or replace everybody's data (download, upload, restore of a
- * backup): says what happens, asks for the admin's current password (and 2FA code) and shows the server's
+ * backup) or hand out a sign-in (admin account actions, see pages/admin/useStepUp): says what happens, asks for the admin's current password (and 2FA code) and shows the server's
  * answer - a wrong password, a refusal - inside the dialog, in reserved room so nothing moves.
  */
-export function ReauthDialog({ open, onClose, title, icon, tone = 'default', children, confirmLabel, askPassword, askCode, onConfirm }: ReauthDialogProps) {
+export function ReauthDialog({ open, onClose, title, icon, tone = 'default', children, confirmLabel, askPassword, askCode, passwordHint, onConfirm }: ReauthDialogProps) {
   const { t } = useTranslation()
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -120,7 +122,7 @@ export function ReauthDialog({ open, onClose, title, icon, tone = 'default', chi
             onValueChange={setPassword}
             check={required('rules.password.required')}
             attempted={attempted}
-            hint={t('backups.reauth.passwordHint')}
+            hint={passwordHint ?? t('backups.reauth.passwordHint')}
           />
         )}
         {askCode && (

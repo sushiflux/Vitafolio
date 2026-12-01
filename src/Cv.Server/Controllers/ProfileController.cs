@@ -155,7 +155,7 @@ public sealed class ProfileController(
     public async Task<IActionResult> GetPhoto(CancellationToken ct)
     {
         var profile = await GetOrCreateProfileAsync(ct);
-        var fullPath = files.Resolve(Storage.DataArea.Photos, profile.PhotoPath);
+        var fullPath = files.Resolve(Storage.DataArea.Photos, profile.PhotoPath, profile.UserId);
         if (fullPath is null)
         {
             return NotFound();
@@ -235,7 +235,7 @@ public sealed class ProfileController(
             profile.PhotoPath = null;
             profile.UpdatedAt = time.GetUtcNow().UtcDateTime;
             await db.SaveChangesAsync(ct);
-            files.Delete(Storage.DataArea.Photos, previous);
+            files.Delete(Storage.DataArea.Photos, previous, profile.UserId);
         }
 
         return NoContent();
@@ -1008,7 +1008,7 @@ public sealed class ProfileController(
     {
         var profile = await GetOrCreateProfileAsync(ct);
         var opts = options ?? new Documents.CvRenderOptions(null, null, null, null, null, null);
-        var photoPath = files.Resolve(Storage.DataArea.Photos, profile.PhotoPath);
+        var photoPath = files.Resolve(Storage.DataArea.Photos, profile.PhotoPath, profile.UserId);
         var profileData = ProfileForDocument(profile, opts);
         var pdfBytes = await renderGate.RunAsync(() => renderer.RenderPdf(profileData, opts, photoPath), ct);
         return File(pdfBytes, "application/pdf");
@@ -1020,7 +1020,7 @@ public sealed class ProfileController(
     {
         var profile = await GetOrCreateProfileAsync(ct);
         var opts = options ?? new Documents.CvRenderOptions(null, null, null, null, null, null);
-        var photoPath = files.Resolve(Storage.DataArea.Photos, profile.PhotoPath);
+        var photoPath = files.Resolve(Storage.DataArea.Photos, profile.PhotoPath, profile.UserId);
         var profileData = ProfileForDocument(profile, opts);
         var pdfBytes = await renderGate.RunAsync(() => renderer.RenderPdf(profileData, opts, photoPath), ct);
 
@@ -1059,7 +1059,7 @@ public sealed class ProfileController(
     {
         var profile = await GetOrCreateProfileAsync(ct);
         var opts = options ?? new Documents.CoverSheetOptions(null, null, null, null, null, null, null, null);
-        var photoPath = files.Resolve(Storage.DataArea.Photos, profile.PhotoPath);
+        var photoPath = files.Resolve(Storage.DataArea.Photos, profile.PhotoPath, profile.UserId);
         var profileData = ProfileResponse.From(profile);
         var pdfBytes = await renderGate.RunAsync(() => renderer.RenderCoverSheetPdf(profileData, opts, photoPath), ct);
         return File(pdfBytes, "application/pdf");
@@ -1071,7 +1071,7 @@ public sealed class ProfileController(
     {
         var profile = await GetOrCreateProfileAsync(ct);
         var opts = options ?? new Documents.CoverSheetOptions(null, null, null, null, null, null, null, null);
-        var photoPath = files.Resolve(Storage.DataArea.Photos, profile.PhotoPath);
+        var photoPath = files.Resolve(Storage.DataArea.Photos, profile.PhotoPath, profile.UserId);
         var profileData = ProfileResponse.From(profile);
         var pdfBytes = await renderGate.RunAsync(() => renderer.RenderCoverSheetPdf(profileData, opts, photoPath), ct);
 

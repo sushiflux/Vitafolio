@@ -11,8 +11,11 @@ import { contrastBetween, createUser, field, openApp, PERSON, PERSON_STATE, remo
 const THEMES = ['light', 'dark'] as const
 const MARKER = 'e2e-contrast-marker'
 
-async function useColorScheme(page: Page, theme: (typeof THEMES)[number]) {
+async function chooseTheme(page: Page, theme: (typeof THEMES)[number]) {
+  // The saved sessions of the suite already hold a stored choice (the system only decides a browser's very first start), so the theme is set
+  // the way the app reads it; the media setting is kept as well for the pages of a window that has never chosen.
   await page.emulateMedia({ colorScheme: theme })
+  await page.addInitScript((value) => localStorage.setItem('cv.theme', value), theme)
 }
 
 /** Measures the whole page and fails with every piece of text that is too faint, naming text, colours and ratio. */
@@ -31,7 +34,7 @@ for (const theme of THEMES) {
     test.use({ storageState: SIGNED_OUT })
 
     test('sign-in page, a failed sign-in and the 404 screen', async ({ page }) => {
-      await useColorScheme(page, theme)
+      await chooseTheme(page, theme)
       await page.goto('/login')
       // The app asks the server what to show first: measure only once the form is there (otherwise the page is still empty)
       await expect(field(page, 'username')).toBeVisible()
@@ -47,7 +50,7 @@ for (const theme of THEMES) {
     })
 
     test('form fields and the focus ring are visible as UI parts (3:1)', async ({ page }) => {
-      await useColorScheme(page, theme)
+      await chooseTheme(page, theme)
       await page.goto('/login')
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
       await waitForCalmPage(page)
@@ -80,7 +83,7 @@ for (const theme of THEMES) {
     test.use({ storageState: PERSON_STATE })
 
     test('overview and settings', async ({ page }) => {
-      await useColorScheme(page, theme)
+      await chooseTheme(page, theme)
       await openApp(page, '/', PERSON)
       await expectReadable(page, theme, 'overview')
       await openApp(page, '/settings?tab=appearance', PERSON)
@@ -98,7 +101,7 @@ for (const theme of THEMES) {
     })
 
     test('the administrator\'s own account page ("Mein Konto")', async ({ page }) => {
-      await useColorScheme(page, theme)
+      await chooseTheme(page, theme)
       await openApp(page, '/settings?tab=appearance')
       await expectReadable(page, theme, 'my account: appearance')
       await openApp(page, '/settings?tab=security')
@@ -107,7 +110,7 @@ for (const theme of THEMES) {
     })
 
     test('administration: users, the create dialog and the delete confirmation', async ({ page }) => {
-      await useColorScheme(page, theme)
+      await chooseTheme(page, theme)
       await createUser(page, MARKER, { displayName: 'Kai Kontrast' })
       await openApp(page, '/admin?tab=users')
       await expect(page.getByTestId('users-table')).toBeVisible()
@@ -124,7 +127,7 @@ for (const theme of THEMES) {
     })
 
     test('administration: settings and activity log', async ({ page }) => {
-      await useColorScheme(page, theme)
+      await chooseTheme(page, theme)
       await openApp(page, '/admin?tab=settings')
       await expect(page.getByTestId('admin-settings')).toBeVisible()
       await expectReadable(page, theme, 'instance settings with the toggles')
@@ -134,7 +137,7 @@ for (const theme of THEMES) {
     })
 
     test('administration: backups with schedule, preview, notices and the step-up dialog', async ({ page }) => {
-      await useColorScheme(page, theme)
+      await chooseTheme(page, theme)
       await createUser(page, MARKER, { displayName: 'Kai Kontrast' })
       await openApp(page, '/admin?tab=backups')
       await expect(page.getByTestId('week-preview')).toBeVisible()
@@ -173,7 +176,7 @@ test('the scan itself works: faint text and a faint text on a gradient are caugh
   expect(clean.findings).toEqual([])
   // Make the intro text almost invisible: the scan has to name it.
   await page.evaluate(() => {
-    const intro = document.querySelector('h1 + p') as HTMLElement
+    const intro = document.querySelector('main p.text-ink-muted') as HTMLElement
     intro.style.color = '#d8d8d8'
     intro.style.backgroundImage = 'linear-gradient(90deg, #ffffff, #fafafa)'
   })

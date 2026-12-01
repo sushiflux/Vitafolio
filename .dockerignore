@@ -32,7 +32,11 @@ frontend/playwright-report/
 # Not part of the server image
 src/Cv.Desktop/
 tests/
-scripts/
+# Of the scripts only the files the frontend unit tests import (typechecked by npm run build) enter the context
+scripts/*
+!scripts/handbook-anchors.ts
+!scripts/license-policy.ts
+!scripts/license-policy.json
 
 # Of the documents only the built manuals go into the image: the sources stay out, the HTML and PDF files come along as soon as they exist
 docs/*

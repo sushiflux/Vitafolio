@@ -88,7 +88,9 @@ test.describe('personal data', () => {
 
   test('the nine sections are in the sidebar, keep the active one in the address, also after a reload, and work with the keyboard', async ({ member }) => {
     const { page, t } = member
-    await open(member, '/profile')
+    // A page before the profile: Firefox has no history entry to go back to for a window that opened the profile first
+    await open(member, '/')
+    await page.goto('/profile')
     // No tab bar on the page; the sections are the sub-pages of the profile's row in the one tree of the sidebar
     await expect(page.getByRole('tablist')).toHaveCount(0)
     const main = page.getByRole('navigation', { name: t('nav.label') })
@@ -329,7 +331,8 @@ test.describe('losing typed input', () => {
   test('the browser\'s back button is asked about too, and "stay" puts the address back', async ({ member }) => {
     const { page, t } = member
     await open(member, '/')
-    await page.getByRole('link', { name: t('nav.profile') }).click()
+    // The sidebar entry (the overview has a card of the same name)
+    await page.getByRole('navigation', { name: t('nav.label') }).getByRole('link', { name: t('nav.profile'), exact: true }).click()
     await expect(page).toHaveURL(/\/profile/)
     await failSaving(page)
     await fieldOf(member, 'profile.personal.firstName').fill('Zurueck')

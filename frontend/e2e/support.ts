@@ -167,6 +167,19 @@ export async function useTheme(page: Page, theme: 'light' | 'dark') {
   await page.addInitScript((value) => localStorage.setItem('cv.theme', value), theme)
 }
 
+/**
+ * Lets the pages of a window read and write the clipboard. Only Chromium has these permissions to grant (Firefox and WebKit refuse the
+ * names); there a test cannot read what the page copied, see {@link clipboardText}.
+ */
+export async function allowClipboard(context: BrowserContext, browserName: string): Promise<void> {
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+}
+
+/** What the page put on the clipboard, or null in a browser that does not let a test read it (Firefox, WebKit). */
+export async function clipboardText(page: Page, browserName: string): Promise<string | null> {
+  return browserName === 'chromium' ? page.evaluate(() => navigator.clipboard.readText()) : null
+}
+
 /** WCAG 2.x contrast ratio between two CSS colours, computed in the page (any colour syntax, via a canvas). */
 export async function contrastBetween(page: Page, foreground: string, background: string): Promise<number> {
   return page.evaluate(
@@ -216,26 +229,60 @@ export async function layoutSnapshot(page: Page): Promise<Record<string, string>
     const snapshot: Record<string, string> = { 'page width': String(document.documentElement.clientWidth) }
     const seen: Record<string, number> = {}
     const round = (value: number) => Math.round(value * 10) / 10
+    // How far the page and every area around the element (a window that scrolls inside itself) is scrolled: a position counts in the content, so
+    // scrolling something into view never looks like a layout change.
+    const scrolledBy = (element: Element) => {
+      let total = 0
+      for (let node = element.parentElement; node; node = node.parentElement) total += node.scrollTop
+      return total
+    }
     for (const element of document.querySelectorAll('section, h1, h2, label, input, select, textarea, button, a[href]')) {
       const box = element.getBoundingClientRect()
       if (box.width === 0 && box.height === 0) continue
+      // A control that is only there for screen readers and keyboards (a hidden file input, the radio inside a card) is 1 x 1 pixel and not seen.
+      if (box.width <= 1 && box.height <= 1) continue
       // The brand panel and the sidebar stick to the window: they would only look "moved" when the page scrolls.
       if (element.closest('aside')) continue
       // Messages are what is supposed to appear: their own parts are not part of "the rest of the page".
       if (element.closest('[role="alert"], [role="status"], [role="note"]')) continue
       const tag = element.tagName.toLowerCase()
-      seen[tag] = (seen[tag] ?? 0) + 1
       // A card is named by its heading, a field by its name: their text contains what appears and disappears.
       const label = tag === 'section' ? element.querySelector('h1, h2')?.textContent : tag === 'textarea' ? '' : element.textContent
       const name = element.getAttribute('name') ?? label?.trim().slice(0, 24) ?? ''
-      snapshot[`${tag}#${seen[tag]} ${name}`] = `x ${round(box.x)}, y ${round(box.y + window.scrollY)}, ${round(box.width)} x ${round(box.height)}`
+      // Counted per tag and name, so an element that appears (a row in a list) does not renumber the others
+      const kind = `${tag} ${name}`
+      seen[kind] = (seen[kind] ?? 0) + 1
+      snapshot[`${tag}#${seen[kind]} ${name}`] = `x ${round(box.x)}, y ${round(box.y + scrolledBy(element))}, ${round(box.width)} x ${round(box.height)}`
     }
     return snapshot
   })
 }
 
-/** The layout once the entrance animation is over: the same snapshot twice in a row, 150 ms apart. */
+/**
+ * Waits until every open dialog has finished its entrance (and exit) animation: the panel is scaled and shifted while it comes in, so a
+ * measurement taken earlier sees buttons a fraction of a pixel too small. The panel's own `transform` belongs to that animation (a dragged
+ * dialog moves through the separate `translate` property), so "none" means it has arrived. Two equal snapshots in a row are not enough
+ * for this: a browser that paints the first frames late shows the same half-way picture twice.
+ */
+async function waitForDialogsAtRest(page: Page): Promise<void> {
+  await page
+    .waitForFunction(
+      () =>
+        [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].every((panel) => {
+          const transform = getComputedStyle(panel).transform
+          return transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)'
+        }),
+      undefined,
+      { timeout: 5_000 },
+    )
+    .catch(() => {
+      throw new Error('A dialog never came to rest (its entrance animation did not finish within 5 s).')
+    })
+}
+
+/** The layout once the entrance animation is over: the same snapshot twice in a row, 150 ms apart, with every dialog at rest. */
 export async function settledLayout(page: Page): Promise<Record<string, string>> {
+  await waitForDialogsAtRest(page)
   let previous = await layoutSnapshot(page)
   for (let attempt = 0; attempt < 20; attempt++) {
     await page.waitForTimeout(150)
@@ -246,12 +293,23 @@ export async function settledLayout(page: Page): Promise<Record<string, string>>
   throw new Error('The layout never settled (still moving after 3 s).')
 }
 
-/** Nothing may move when a message appears or disappears: runs `act` and asserts the layout is what it was before. */
-export async function expectNothingMoves(page: Page, what: string, act: () => Promise<void>, expectedBefore?: Record<string, string>) {
+/**
+ * Nothing may move when a message appears or disappears: runs `act` and asserts the layout is what it was before. With
+ * `allowAppearing`, controls that were not on the page before may be there afterwards (the rows of a list that fills in a room kept free
+ * for it): everything that was there before still has to be exactly where and as big as it was.
+ */
+export async function expectNothingMoves(
+  page: Page,
+  what: string,
+  act: () => Promise<void>,
+  expectedBefore?: Record<string, string>,
+  options: { allowAppearing?: boolean } = {},
+) {
   const before = expectedBefore ?? (await settledLayout(page))
   await act()
   const after = await settledLayout(page)
-  expect(after, `layout changed: ${what}`).toEqual(before)
+  const compared = options.allowAppearing ? Object.fromEntries(Object.keys(before).map((key) => [key, after[key]])) : after
+  expect(compared, `layout changed: ${what}`).toEqual(before)
 }
 
 // ---- test accounts and direct API calls ----------------------------------------------------------------------------------------
@@ -294,17 +352,27 @@ export interface ListedUser {
   hasContent: boolean
 }
 
-/** Creates an account through the admin API (the caller is signed in as an administrator). */
+/**
+ * The step-up of the shared administrator, as the account actions of the admin API expect it (creating an admin, making an account one,
+ * setting a password, resetting 2FA): nested as `reauth`, because those bodies have a `password` of their own.
+ */
+export const ADMIN_REAUTH = { password: ADMIN.password }
+
+/**
+ * Creates an account through the admin API (the caller is signed in as an administrator). A new administrator needs the caller's step-up:
+ * `adminPassword` is the caller's password (the shared administrator's by default).
+ */
 export async function createUser(
   who: Requester,
   username: string,
-  options: { role?: 'admin' | 'user'; displayName?: string; password?: string } = {},
+  options: { role?: 'admin' | 'user'; displayName?: string; password?: string; adminPassword?: string } = {},
 ): Promise<ListedUser> {
   return apiOk<ListedUser>(who, 'POST', '/api/admin/users', {
     username,
     displayName: options.displayName ?? username,
     password: options.password ?? MEMBER_PASSWORD,
     role: options.role ?? 'user',
+    reauth: { password: options.adminPassword ?? ADMIN.password },
   })
 }
 

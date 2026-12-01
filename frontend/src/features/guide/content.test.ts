@@ -135,6 +135,18 @@ describe('both languages', () => {
   })
 })
 
+describe('the room of a question', () => {
+  it.each(LANGUAGES)('is set for the tallest question in %s (the card must be as tall in every step)', (_name, content) => {
+    // 30 rem was the room before the question "anything to explain" (the one with the most cards) overflowed it in German
+    expect(content.wizard.questionRoomRem).toBeGreaterThanOrEqual(30)
+    expect(Number.isFinite(content.wizard.questionRoomRem)).toBe(true)
+  })
+
+  it('is taller in German, whose texts wrap more', () => {
+    expect(contentDe.wizard.questionRoomRem).toBeGreaterThan(contentEn.wizard.questionRoomRem)
+  })
+})
+
 describe('the pension insurance history', () => {
   it('is said to apply to Germany only, in both languages', () => {
     expect(contentDe.items['find.drv'].text).toMatch(/Nur für Deutschland/)

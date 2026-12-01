@@ -73,6 +73,23 @@ describe('AttachmentsModal', () => {
     await waitFor(() => expect(attachmentsApi.upload).toHaveBeenCalledWith(file, 'Diplom 2020', 'Abschluss'))
   })
 
+  it('shows a long file name whole in a place of fixed height, under the buttons, so the buttons never move', async () => {
+    renderModal()
+    await screen.findByText('Arbeitszeugnis Tech GmbH')
+    const place = screen.getByTestId('attachment-file-name')
+    const buttons = screen.getByRole('button', { name: 'Dokument speichern' }).parentElement!
+    // The place is not inside the row of the buttons and has the same fixed height before and after a file is chosen
+    expect(buttons.contains(place)).toBe(false)
+    const height = place.className.match(/\bh-\d+\b/)?.[0]
+    expect(height).toBeDefined()
+
+    const name = `${'ein-sehr-langer-dateiname-'.repeat(8)}.pdf`
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['%PDF'], name, { type: 'application/pdf' })] } })
+    expect(place).toHaveTextContent(name)
+    expect(place.className).toContain(height!)
+    expect(place.className).not.toMatch(/truncate|line-clamp|text-ellipsis/)
+  })
+
   it('does not let a document be saved before a file is chosen', async () => {
     renderModal()
     await screen.findByText('Arbeitszeugnis Tech GmbH')

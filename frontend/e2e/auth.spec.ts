@@ -1,16 +1,22 @@
 import { expect, test } from '@playwright/test'
-import { ADMIN, field, openApp, PERSON, signIn, signInComplete, SIGNED_OUT, signOut } from './support'
+import { ADMIN, apiOk, field, openApp, PERSON, signIn, signInComplete, SIGNED_OUT, signOut } from './support'
 
 test.describe('signing in and out (own browser, the saved session stays untouched)', () => {
   test.use({ storageState: SIGNED_OUT })
 
   test('sign in, see the version, sign out, and the app is closed again', async ({ page }) => {
+    // The running version is shown in the readable form: five segments, the channel symbol in parentheses behind them for everything but a
+    // release, e.g. "v2026.11.12.13.557 (</>)" in the development environment (see scripts/version-display.sh). The sign-in page names it
+    // below the card, and "Über" names the same one once signed in (the app itself has no footer).
+    await page.goto('/login')
+    const onSignIn = page.getByTestId('version')
+    await expect(onSignIn).toHaveText(/^v\d{4}\.\d+\.\d+(\.\d+\.\d+)?( \(\S+\))?$/)
+    const version = (await onSignIn.textContent())!.trim()
     await signInComplete(page)
     // An admin account only administers: signing in lands on the administration.
     await expect(page).toHaveURL(/\/admin(\?.*)?$/)
-    // The running version is shown in the readable form: five segments, the channel symbol in parentheses behind them for everything but a
-    // release, e.g. "v2026.11.12.13.557 (</>)" in the development environment (see scripts/version-display.sh).
-    await expect(page.getByTestId('version').first()).toHaveText(/^v\d{4}\.\d+\.\d+(\.\d+\.\d+)?( \(\S+\))?$/)
+    await page.getByTestId('open-about').click()
+    await expect(page.getByTestId('about-version')).toHaveText(version)
     await signOut(page)
     await page.goto('/settings')
     await expect(page).toHaveURL(/\/login$/)
@@ -58,6 +64,7 @@ test('the theme switch applies at once and survives a reload (the administrator 
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.getByRole('radio', { name: 'System' })).toHaveCount(0)
-  // Back to the default, so the administrator's account is left as it was
-  await page.getByRole('radio', { name: 'Hell' }).click()
+  // Back to what the account had before (the server's default is "system", which the interface turns into the system's own look once):
+  // clicking "Hell" would leave a saved choice behind that wins over the system for every later test of the administrator.
+  await apiOk(page, 'PUT', '/api/account/preferences', { theme: 'system' })
 })

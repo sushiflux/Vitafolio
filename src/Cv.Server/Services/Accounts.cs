@@ -25,10 +25,7 @@ public sealed class Accounts(AppDbContext db, IPasswordHasher<User> hasher, Time
         errors.ThrowIfAny();
 
         var normalized = Normalize(username!);
-        if (await db.Users.AnyAsync(u => u.NormalizedUsername == normalized, ct))
-        {
-            throw ApiException.Field("username", "user.username_taken", "This username is already taken.", StatusCodes.Status409Conflict);
-        }
+        await EnsureUsernameFreeAsync(username!, ct);
         var now = time.GetUtcNow().UtcDateTime;
         var user = new User
         {
@@ -43,6 +40,16 @@ public sealed class Accounts(AppDbContext db, IPasswordHasher<User> hasher, Time
         user.PasswordHash = hasher.HashPassword(user, password!);
         db.Users.Add(user);
         return user;
+    }
+
+    /// <summary>The username (case does not matter) is not used by another account yet; otherwise 409 at the field.</summary>
+    public async Task EnsureUsernameFreeAsync(string username, CancellationToken ct)
+    {
+        var normalized = Normalize(username);
+        if (await db.Users.AnyAsync(u => u.NormalizedUsername == normalized, ct))
+        {
+            throw ApiException.Field("username", "user.username_taken", "This username is already taken.", StatusCodes.Status409Conflict);
+        }
     }
 
     /// <summary>True when the password matches; upgrades an outdated hash format on the way (not saved yet).</summary>

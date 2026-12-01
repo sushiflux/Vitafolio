@@ -17,7 +17,7 @@ interface Created {
 interface StoredApplication {
   id: string
   jobTitle: string
-  cvSelection: unknown
+  cvSelection: { experiences?: object; educations?: object; certificates?: object; hiddenSections?: string[] | null } | null
 }
 
 /** Invented profile entries; returns their ids so the fixed suggestion can name them. */
@@ -126,7 +126,8 @@ for (const language of LANGUAGES) {
       await expect(details.getByTestId('cv-adjusted')).toContainText(expected)
       const stored = (await apiOk<StoredApplication[]>(page, 'GET', '/api/applications')).find((entry) => entry.jobTitle === 'Teamleiterin IT')!
       const saved = await apiOk<StoredApplication>(page, 'GET', `/api/applications/${stored.id}`)
-      expect(saved.cvSelection).toEqual({
+      // The server stores the canonical form: a group without entries is left out (no hidden sections is null, not an empty list)
+      expect({ ...saved.cvSelection, hiddenSections: saved.cvSelection?.hiddenSections ?? [] }).toEqual({
         experiences: { [profile.older.id]: 'short' },
         educations: { [profile.school.id]: 'short' },
         certificates: { [profile.certificate.id]: 'hidden' },
@@ -151,7 +152,7 @@ for (const language of LANGUAGES) {
       await page.route('**/api/applications/content-suggestion', (route) => route.fulfill({ json: suggestionFor(profile) }))
       await apiOk(page, 'POST', '/api/applications', { jobTitle: 'Entwicklerin', company: 'Muster GmbH', status: 'draft' })
       await open(member)
-      await page.getByRole('button', { name: 'Entwicklerin' }).first().click()
+      await page.getByRole('button', { name: 'Entwicklerin', exact: true }).first().click()
       const details = page.getByRole('dialog', { name: 'Entwicklerin – Muster GmbH' })
       await details.getByRole('button', { name: t('applications.actions.edit') }).click()
       const edit = page.getByRole('dialog', { name: t('applications.editTitle') })
@@ -191,7 +192,7 @@ for (const language of LANGUAGES) {
       const { page, t } = member
       await apiOk(page, 'POST', '/api/applications', { jobTitle: 'Entwicklerin', company: 'Muster GmbH', status: 'draft' })
       await open(member)
-      await page.getByRole('button', { name: 'Entwicklerin' }).first().click()
+      await page.getByRole('button', { name: 'Entwicklerin', exact: true }).first().click()
       const details = page.getByRole('dialog', { name: 'Entwicklerin – Muster GmbH' })
       await expect(details.getByTestId('cv-adjusted')).toHaveCount(0)
       await details.getByRole('tab', { name: new RegExp(t('applications.dossier.title')) }).click()
@@ -227,7 +228,7 @@ for (const language of LANGUAGES) {
 
       await form.getByRole('button', { name: t('applications.content.open') }).click()
       const content = page.getByRole('dialog', { name: t('applications.content.title') })
-      await expect(content.getByTestId('checklist-cv').getByText(t('applications.content.checklist.states.ok'))).toBeVisible()
+      await expect(content.getByTestId('checklist-cv').getByText(t('applications.content.checklist.states.ok'), { exact: true })).toBeVisible()
       const before = await settledLayout(page)
       await expectNothingMoves(
         page,

@@ -11,10 +11,14 @@ import { AlertSlot } from '../../components/ui/AlertSlot'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { LiveTextField } from '../../components/ui/LiveTextField'
+import { MessageSlot } from '../../components/ui/MessageSlot'
 import { Segmented } from '../../components/ui/Segmented'
 import { Toggle } from '../../components/ui/Toggle'
 import { displayNameCheck, isValid, passwordCheck, repeatCheck } from '../../validation/rules'
 import { useServerErrors } from '../../validation/useServerErrors'
+import { useStepUp } from './useStepUp'
+
+const ROLES: readonly Role[] = ['user', 'admin']
 
 /**
  * The role of an account. "Admin" is locked (visible, with the reason in the tooltip) for an account that already has application
@@ -34,7 +38,10 @@ function RoleChoice({ value, onChange, adminLocked = false }: { value: Role; onC
           { value: 'admin', label: t('roles.admin'), icon: 'userShield', disabled: adminLocked, ...(adminLocked ? { reason: t('admin.users.roleLocked') } : {}) },
         ]}
       />
-      <p className="mt-1.5 text-[0.8125rem] text-ink-muted">{t(`admin.users.roleHint.${value}`)}</p>
+      {/* The hint differs in length per role: the slot keeps the room of the longer one, so choosing a role moves nothing below it. */}
+      <div className="mt-1.5">
+        <MessageSlot message={t(`admin.users.roleHint.${value}`)} reserve={ROLES.map((role) => t(`admin.users.roleHint.${role}`))} />
+      </div>
     </div>
   )
 }
@@ -47,25 +54,40 @@ interface DialogBase {
   onClose: () => void
 }
 
-/** A new account: username, display name, password and role. */
+/** A new account: username, display name, password and role. A new administrator needs the acting admin's step-up. */
 export function CreateUserDialog({ open, onClose, onCreated }: DialogBase & { onCreated: () => void }) {
   const { t } = useTranslation()
   const [role, setRole] = useState<Role>('user')
+  const stepUp = useStepUp()
   return (
-    <Dialog open={open} onClose={onClose} title={t('admin.users.createTitle')} icon="userPlus" size="md" closeOnBackdrop={false}>
-      <AccountForm
-        submitLabel={t('admin.users.createAction')}
-        answerCodes={[]}
-        onCancel={onClose}
-        onSubmit={async (account) => {
-          await adminApi.createUser({ ...account, role })
-          onCreated()
-          onClose()
-        }}
-      >
-        <RoleChoice value={role} onChange={setRole} />
-      </AccountForm>
-    </Dialog>
+    <>
+      <Dialog open={open} onClose={onClose} title={t('admin.users.createTitle')} icon="userPlus" size="md" closeOnBackdrop={false}>
+        <AccountForm
+          submitLabel={t('admin.users.createAction')}
+          answerCodes={[]}
+          onCancel={onClose}
+          onSubmit={async (account) => {
+            if (role === 'admin') {
+              const done = await stepUp.confirm({
+                title: t('admin.users.stepUp.createTitle'),
+                icon: 'userShield',
+                text: t('admin.users.stepUp.createText', { name: account.displayName, username: account.username }),
+                confirmLabel: t('admin.users.createAction'),
+                run: (reauth) => adminApi.createUser({ ...account, role }, reauth),
+              })
+              if (!done) return
+            } else {
+              await adminApi.createUser({ ...account, role })
+            }
+            onCreated()
+            onClose()
+          }}
+        >
+          <RoleChoice value={role} onChange={setRole} />
+        </AccountForm>
+      </Dialog>
+      {stepUp.node}
+    </>
   )
 }
 
@@ -80,6 +102,7 @@ export function EditUserDialog({ open, onClose, user, self, onSaved }: DialogBas
   const [busy, setBusy] = useState(false)
   const server = useServerErrors(['displayName'])
   const rule = displayNameCheck(bootstrap.rules.displayName)
+  const stepUp = useStepUp()
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -88,7 +111,20 @@ export function EditUserDialog({ open, onClose, user, self, onSaved }: DialogBas
     server.setError(null)
     setBusy(true)
     try {
-      await adminApi.updateUser(user.id, { displayName: displayName.trim(), role, disabled })
+      const changes = { displayName: displayName.trim(), role, disabled }
+      // Making an account an administrator needs the acting admin's step-up; every other change does not
+      if (role === 'admin' && user.role !== 'admin') {
+        const done = await stepUp.confirm({
+          title: t('admin.users.stepUp.promoteTitle'),
+          icon: 'userShield',
+          text: t('admin.users.stepUp.promoteText', { name: user.displayName }),
+          confirmLabel: t('common.save'),
+          run: (reauth) => adminApi.updateUser(user.id, changes, reauth),
+        })
+        if (!done) return
+      } else {
+        await adminApi.updateUser(user.id, changes)
+      }
       onSaved()
       onClose()
     } catch (error) {
@@ -99,55 +135,58 @@ export function EditUserDialog({ open, onClose, user, self, onSaved }: DialogBas
   }
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title={t('admin.users.editTitle', { username: user.username })}
-      icon="pencil"
-      closeOnBackdrop={false}
-      footer={
-        <>
-          <Button onClick={onClose} disabled={busy}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" form="edit-user-form" variant="confirm" busy={busy}>
-            {t('common.save')}
-          </Button>
-        </>
-      }
-    >
-      <form id="edit-user-form" onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
-        <LiveTextField
-          label={t('fields.displayName')}
-          name="displayName"
-          data-autofocus
-          maxLength={bootstrap.rules.displayName.maxLength}
-          value={displayName}
-          onValueChange={(value) => {
-            setDisplayName(value)
-            server.edited('displayName')
-          }}
-          check={rule}
-          attempted={attempted}
-          serverError={server.fields.displayName}
-        />
-        <RoleChoice value={role} onChange={setRole} adminLocked={user.hasContent && user.role !== 'admin'} />
-        <Toggle checked={!disabled} onChange={(active) => setDisabled(!active)} label={t('admin.users.accountActive')} description={t('admin.users.accountActiveHint')} />
-        {self && <p className="text-[0.8125rem] text-ink-muted">{t('admin.users.selfNote')}</p>}
-        <AlertSlot
-          reserve={reserveFor(t, EDIT_ANSWERS)}
-          error={server.hasGeneralError ? server.error : null}
-          errorTitle={t('admin.users.saveFailed')}
-          normalCodes={EDIT_ANSWERS}
-          grow="up"
-          onDismiss={() => server.setError(null)}
-        />
-      </form>
-    </Dialog>
+    <>
+      <Dialog
+        open={open}
+        onClose={onClose}
+        title={t('admin.users.editTitle', { username: user.username })}
+        icon="pencil"
+        closeOnBackdrop={false}
+        footer={
+          <>
+            <Button onClick={onClose} disabled={busy}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" form="edit-user-form" variant="confirm" busy={busy}>
+              {t('common.save')}
+            </Button>
+          </>
+        }
+      >
+        <form id="edit-user-form" onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
+          <LiveTextField
+            label={t('fields.displayName')}
+            name="displayName"
+            data-autofocus
+            maxLength={bootstrap.rules.displayName.maxLength}
+            value={displayName}
+            onValueChange={(value) => {
+              setDisplayName(value)
+              server.edited('displayName')
+            }}
+            check={rule}
+            attempted={attempted}
+            serverError={server.fields.displayName}
+          />
+          <RoleChoice value={role} onChange={setRole} adminLocked={user.hasContent && user.role !== 'admin'} />
+          <Toggle checked={!disabled} onChange={(active) => setDisabled(!active)} label={t('admin.users.accountActive')} description={t('admin.users.accountActiveHint')} />
+          {self && <p className="text-[0.8125rem] text-ink-muted">{t('admin.users.selfNote')}</p>}
+          <AlertSlot
+            reserve={reserveFor(t, EDIT_ANSWERS)}
+            error={server.hasGeneralError ? server.error : null}
+            errorTitle={t('admin.users.saveFailed')}
+            normalCodes={EDIT_ANSWERS}
+            grow="up"
+            onDismiss={() => server.setError(null)}
+          />
+        </form>
+      </Dialog>
+      {stepUp.node}
+    </>
   )
 }
 
-/** A new password for somebody else's account (the admin never sees the old one). */
+/** A new password for somebody else's account (the admin never sees the old one); needs the acting admin's step-up. */
 export function SetPasswordDialog({ open, onClose, user }: DialogBase & { user: AdminUser }) {
   const { t } = useTranslation()
   const { bootstrap } = useAppState()
@@ -157,6 +196,7 @@ export function SetPasswordDialog({ open, onClose, user }: DialogBase & { user: 
   const [attempted, setAttempted] = useState(false)
   const [busy, setBusy] = useState(false)
   const server = useServerErrors(['newPassword'])
+  const stepUp = useStepUp()
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -165,8 +205,14 @@ export function SetPasswordDialog({ open, onClose, user }: DialogBase & { user: 
     server.setError(null)
     setBusy(true)
     try {
-      await adminApi.setPassword(user.id, { newPassword: password })
-      onClose()
+      const done = await stepUp.confirm({
+        title: t('admin.users.stepUp.passwordTitle'),
+        icon: 'key',
+        text: t('admin.users.stepUp.passwordText', { name: user.displayName }),
+        confirmLabel: t('admin.users.passwordAction'),
+        run: (reauth) => adminApi.setPassword(user.id, { newPassword: password }, reauth),
+      })
+      if (done) onClose()
     } catch (error) {
       server.setError(error)
     } finally {
@@ -175,41 +221,44 @@ export function SetPasswordDialog({ open, onClose, user }: DialogBase & { user: 
   }
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title={t('admin.users.passwordTitle', { name: user.displayName })}
-      icon="key"
-      closeOnBackdrop={false}
-      footer={
-        <>
-          <Button onClick={onClose} disabled={busy}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" form="set-password-form" variant="confirm" busy={busy}>
-            {t('admin.users.passwordAction')}
-          </Button>
-        </>
-      }
-    >
-      <p className="mb-4 text-sm text-ink-muted">{t('admin.users.passwordText')}</p>
-      <form id="set-password-form" onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-3">
-        <NewPasswordFields
-          password={password}
-          repeat={repeat}
-          onPassword={(value) => {
-            setPassword(value)
-            server.edited('newPassword')
-          }}
-          onRepeat={setRepeat}
-          policy={policy}
-          attempted={attempted}
-          serverError={server.fields.newPassword}
-          names={{ password: 'newPassword', repeat: 'repeatPassword' }}
-        />
-        {/* Only rare failures are possible here (account gone, too many attempts): nothing is reserved, they are laid over. */}
-        <AlertSlot error={server.hasGeneralError ? server.error : null} grow="up" onDismiss={() => server.setError(null)} />
-      </form>
-    </Dialog>
+    <>
+      <Dialog
+        open={open}
+        onClose={onClose}
+        title={t('admin.users.passwordTitle', { name: user.displayName })}
+        icon="key"
+        closeOnBackdrop={false}
+        footer={
+          <>
+            <Button onClick={onClose} disabled={busy}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" form="set-password-form" variant="confirm" busy={busy}>
+              {t('admin.users.passwordAction')}
+            </Button>
+          </>
+        }
+      >
+        <p className="mb-4 text-sm text-ink-muted">{t('admin.users.passwordText')}</p>
+        <form id="set-password-form" onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-3">
+          <NewPasswordFields
+            password={password}
+            repeat={repeat}
+            onPassword={(value) => {
+              setPassword(value)
+              server.edited('newPassword')
+            }}
+            onRepeat={setRepeat}
+            policy={policy}
+            attempted={attempted}
+            serverError={server.fields.newPassword}
+            names={{ password: 'newPassword', repeat: 'repeatPassword' }}
+          />
+          {/* Only rare failures are possible here (account gone, too many attempts): nothing is reserved, they are laid over. */}
+          <AlertSlot error={server.hasGeneralError ? server.error : null} grow="up" onDismiss={() => server.setError(null)} />
+        </form>
+      </Dialog>
+      {stepUp.node}
+    </>
   )
 }

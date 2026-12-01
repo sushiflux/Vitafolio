@@ -107,8 +107,8 @@ export function GuideWizard({ initial, onCancel, onSaved }: GuideWizardProps) {
       </div>
 
       <form onSubmit={submit} noValidate>
-        {/* The room of the question is fixed, sized for the fullest one: the buttons below never move between steps. */}
-        <div className="min-h-[30rem]">
+        {/* The room of the question is fixed, sized for the fullest one of the language (content.wizard.questionRoomRem): the buttons below never move between steps. */}
+        <div style={{ minHeight: `${content.wizard.questionRoomRem}rem` }} data-testid="guide-room">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={step}
@@ -126,7 +126,14 @@ export function GuideWizard({ initial, onCancel, onSaved }: GuideWizardProps) {
             {content.wizard.back}
           </Button>
           <Button type="submit" variant="confirm" icon={last ? 'check' : 'chevronRight'} disabled={!done} busy={save.isPending} data-testid="guide-next">
-            {last ? content.wizard.finish : content.wizard.next}
+            {/* "Next" and "Create plan" share one grid cell with invisible copies of both, so the button has the width of the longer
+                label on every step and keeps its place at the right edge. */}
+            <span className="grid">
+              {[content.wizard.next, content.wizard.finish].map((text) => (
+                <span key={text} aria-hidden="true" data-reserved={text} className="invisible col-start-1 row-start-1 after:content-[attr(data-reserved)]" />
+              ))}
+              <span className="col-start-1 row-start-1">{last ? content.wizard.finish : content.wizard.next}</span>
+            </span>
           </Button>
         </div>
       </form>

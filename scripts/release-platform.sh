@@ -1,6 +1,6 @@
 #!/bin/sh
 # Which targets a tag builds. The platform is not part of the tag name; it is one line "platform: <list>" in the message of the annotated tag
-# (lower-case ids unraid, windows-desktop, comma separated, "all"). No such line means all targets.
+# (lower-case ids docker, unraid, windows-desktop, comma separated, "all"). No such line means all targets.
 #
 #   sh scripts/release-platform.sh <tag> [git-directory]
 #
@@ -40,6 +40,11 @@ for id in $platform; do
             builds_unraid=true
             name="Unraid"
             ;;
+        # Docker and Unraid run the same image; the image job also renders the Unraid template, so both ids select it
+        docker)
+            builds_unraid=true
+            name="Docker"
+            ;;
         windows-desktop|windows)
             builds_windows=true
             name="Windows Desktop"
@@ -49,7 +54,7 @@ for id in $platform; do
             ;;
         *)
             IFS=$old_ifs
-            echo "error: unknown platform '$id' in the message of tag $tag (allowed: unraid, windows-desktop, all)." >&2
+            echo "error: unknown platform '$id' in the message of tag $tag (allowed: docker, unraid, windows-desktop, all)." >&2
             exit 1
             ;;
     esac

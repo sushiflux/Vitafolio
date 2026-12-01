@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 import type { Member } from './fixtures'
-import { apiOk, openAs } from './support'
+import { allowClipboard, apiOk, clipboardText, openAs } from './support'
 
 // The AI helpers over copy and paste (no account, no key): the prompt is prepared and copied, the answer pasted, checked and taken
 // over. The entry points are the short profile, the bullet points of a position and the letter's translation. Every test has an
@@ -9,14 +9,12 @@ import { apiOk, openAs } from './support'
 const DISPLAY_NAME = 'Erika Mustermann'
 const open = (member: Member, path: string) => openAs(member.page, DISPLAY_NAME, path)
 
-const clipboardText = (member: Member) => member.page.evaluate(() => navigator.clipboard.readText())
-
 test.describe('copy and paste', () => {
-  test('short profile: the prompt is copied (without the real name), the pasted answer is checked, shown and taken over into the field', async ({ member }) => {
+  test('short profile: the prompt is copied (without the real name), the pasted answer is checked, shown and taken over into the field', async ({ member, browserName }) => {
     const { page, t, context } = member
     await apiOk(page, 'PUT', '/api/profile', { firstName: 'Zyxwvut', lastName: 'Qrstuvw', email: 'zyxwvut@example.com' })
     await open(member, '/profile')
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await allowClipboard(context, browserName)
     await page.getByRole('button', { name: t('ai.entry.summary') }).click()
     const dialog = page.getByRole('dialog', { name: t('ai.tasks.summary') })
     // No service is set up: copy and paste is the only way, so there is no choice to make
@@ -24,10 +22,13 @@ test.describe('copy and paste', () => {
 
     await dialog.getByRole('button', { name: t('ai.assistant.copyPrompt') }).click()
     await expect(dialog.getByText(t('ai.assistant.promptCopied'))).toBeVisible()
-    const prompt = await clipboardText(member)
-    expect(prompt, 'the prompt names the answer format').toContain('shortSummary')
-    expect(prompt, 'the real name stays on this computer').not.toContain('Zyxwvut')
-    expect(prompt).not.toContain('Qrstuvw')
+    const prompt = await clipboardText(page, browserName)
+    // Firefox and WebKit do not let a test read the clipboard: there the confirmation above is all that can be seen
+    if (prompt !== null) {
+      expect(prompt, 'the prompt names the answer format').toContain('shortSummary')
+      expect(prompt, 'the real name stays on this computer').not.toContain('Zyxwvut')
+      expect(prompt).not.toContain('Qrstuvw')
+    }
 
     // Nothing to evaluate yet: the button waits for an answer
     const evaluate = dialog.getByRole('button', { name: t('ai.assistant.parseAnswer') })
@@ -97,7 +98,7 @@ test.describe('copy and paste', () => {
     const { page, t } = member
     await apiOk(page, 'POST', '/api/cover-letters', { title: 'Übersetzen', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Betreff', salutation: 'Guten Tag', body: 'Sehr geehrte Damen und Herren' })
     await open(member, '/cover-letters')
-    await page.getByRole('button', { name: 'Übersetzen' }).first().click()
+    await page.getByRole('button', { name: 'Übersetzen', exact: true }).first().click()
     await page.getByTestId('letter-ai-translate').click()
     const dialog = page.getByRole('dialog', { name: t('ai.tasks.translate') })
     await expect(dialog.getByLabel(t('ai.assistant.translateInput'), { exact: true })).toHaveValue('Sehr geehrte Damen und Herren')

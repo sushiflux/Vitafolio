@@ -270,7 +270,7 @@
   .btn-icon.btn-sm {
     width: 2rem;
   }
-  .btn-icon:hover:not(:disabled) {
+  .btn-icon:hover:not(:disabled, [aria-disabled='true']) {
     background: transparent;
     color: var(--ink);
     text-decoration: none;

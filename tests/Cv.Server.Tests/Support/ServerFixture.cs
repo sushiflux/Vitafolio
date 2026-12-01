@@ -139,10 +139,20 @@ public class ServerFixture : IAsyncLifetime
         return client;
     }
 
-    /// <summary>Creates an account through the admin API and returns a client signed in as it.</summary>
-    public async Task<(TestClient Client, string Id)> UserAsync(TestClient admin, string username, string role = "user", string password = "user-password-123")
+    /// <summary>
+    /// The step-up of the fixture's first admin, nested as the account actions of the admin API expect it (creating an admin, making an
+    /// account one, setting a password, resetting 2FA).
+    /// </summary>
+    public static object AdminReauth => new { password = AdminPassword };
+
+    /// <summary>
+    /// Creates an account through the admin API and returns a client signed in as it. <paramref name="adminPassword"/> is the password of
+    /// <paramref name="admin"/> for the step-up a new admin account needs.
+    /// </summary>
+    public async Task<(TestClient Client, string Id)> UserAsync(TestClient admin, string username, string role = "user", string password = "user-password-123",
+        string adminPassword = AdminPassword)
     {
-        var created = await admin.PostAsync("/api/admin/users", new { username, displayName = username, password, role });
+        var created = await admin.PostAsync("/api/admin/users", new { username, displayName = username, password, role, reauth = new { password = adminPassword } });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var id = (await created.JsonAsync()).GetProperty("id").GetString()!;
         var client = Client();

@@ -256,9 +256,7 @@
     "selected": "({{chosen}} von {{total}} ausgewählt)",
     "selectRow": "{{name}} auswählen",
     "columns": {
-      "select": "Auswahl",
-      "fileName": "Dateiname",
-      "version": "Stand"
+      "select": "Auswahl"
     },
     "preview": "Ansehen",
     "previewRow": "Ansehen: {{name}}",
@@ -1391,19 +1389,29 @@
       "selfNote": "Das ist Ihr eigenes Konto: Sie können sich weder sperren noch Ihre Administrator-Rolle abgeben.",
       "saveFailed": "Das Konto konnte nicht gespeichert werden:",
       "setPassword": "Neues Passwort setzen",
+      "setPasswordSelf": "Ihr eigenes Passwort ändern Sie unter „Mein Konto“, dort mit dem aktuellen Passwort.",
       "passwordTitle": "Neues Passwort für {{name}}",
       "passwordText": "Das alte Passwort bleibt Ihnen unbekannt. Geben Sie der Person das neue Passwort auf sicherem Weg weiter.",
       "passwordAction": "Passwort setzen",
       "resetAction": "Zwei-Faktor zurücksetzen",
+      "resetSelf": "Ihre eigene Zwei-Faktor-Anmeldung verwalten Sie unter „Mein Konto“.",
       "resetTitle": "Zwei-Faktor zurücksetzen?",
       "resetText": "Für {{name}} wird die Zwei-Faktor-Anmeldung ausgeschaltet. Sie kann sie danach neu einrichten.",
-      "resetFailed": "Zwei-Faktor konnte nicht zurückgesetzt werden:",
       "deleteTitle": "Konto löschen?",
       "deleteText": "Das Konto {{name}} ({{username}}) wird mit allen Daten gelöscht. Das lässt sich nicht rückgängig machen.",
       "deleteSelf": "Das eigene Konto kann nicht gelöscht werden",
       "deleteFailed": "Das Konto konnte nicht gelöscht werden:",
       "loadFailed": "Die Benutzer konnten nicht geladen werden:",
-      "roleLocked": "Dieses Konto hat eigene Bewerbungsdaten und kann deshalb kein Administrator werden."
+      "roleLocked": "Dieses Konto hat eigene Bewerbungsdaten und kann deshalb kein Administrator werden.",
+      "stepUp": {
+        "passwordHint": "Zur Sicherheit: Diese Aktion vergibt eine Anmeldung oder Administrator-Rechte.",
+        "createTitle": "Neuen Administrator bestätigen",
+        "createText": "{{name}} ({{username}}) wird Administrator und kann damit Konten, Einstellungen und Sicherungen verwalten.",
+        "promoteTitle": "Zum Administrator machen",
+        "promoteText": "{{name}} wird Administrator und kann damit Konten, Einstellungen und Sicherungen verwalten.",
+        "passwordTitle": "Neues Passwort bestätigen",
+        "passwordText": "Das Passwort von {{name}} wird ersetzt, und alle Geräte der Person werden abgemeldet."
+      }
     },
     "settings": {
       "accessTitle": "Zugang",
@@ -1678,7 +1686,10 @@
         "missing": "Die Anfrage wurde aus Sicherheitsgründen abgelehnt. Bitte laden Sie die Seite neu."
       },
       "request": {
-        "invalid": "Die Anfrage konnte nicht gelesen werden."
+        "invalid": "Die Anfrage konnte nicht gelesen werden.",
+        "unsupported_media_type": "Die Anfrage hat ein Format, das der Server nicht liest. Er erwartet JSON.",
+        "not_acceptable": "Der Server kann nicht im verlangten Format antworten. Er antwortet nur mit JSON.",
+        "rejected": "Der Server hat die Anfrage abgelehnt (Status {{status}})."
       },
       "server": {
         "error": "Auf dem Server ist ein Fehler aufgetreten. Mit der Fehler-ID in den technischen Details lässt er sich im Protokoll finden."
@@ -1750,6 +1761,8 @@
         "self_demote": "Sie können sich Ihre eigene Administrator-Rolle nicht nehmen.",
         "self_disable": "Sie können Ihr eigenes Konto nicht sperren.",
         "self_delete": "Sie können Ihr eigenes Konto nicht löschen.",
+        "self_password": "Ihr eigenes Passwort können Sie hier nicht setzen. Ändern Sie es unter „Mein Konto“, dort mit dem aktuellen Passwort.",
+        "self_reset_2fa": "Ihre eigene Zwei-Faktor-Anmeldung können Sie hier nicht zurücksetzen. Verwalten Sie sie unter „Mein Konto“.",
         "not_found": "Dieses Konto gibt es nicht.",
         "role_has_content": "Dieses Konto hat eigene Bewerbungsdaten und kann deshalb kein Administrator-Konto werden."
       },
@@ -1837,7 +1850,10 @@
         "unsupported_task": "Diese KI-Aufgabe ist unbekannt."
       },
       "attachment": {
-        "not_found": "Eine der gewählten Anlagen gibt es nicht (mehr). Prüfen Sie die Auswahl der Anlagen und speichern Sie noch einmal."
+        "not_found": "Eine der gewählten Anlagen gibt es nicht (mehr). Prüfen Sie die Auswahl der Anlagen und speichern Sie noch einmal.",
+        "too_much_data": "Die Anlage „{{title}}“ wird nicht eingebunden: Die PDF-Datei enthält so stark gepackte Daten, dass sie entpackt mehr als {{maxMegabytes}} MB ergeben würden. Entfernen Sie die Anlage aus dieser Bewerbung, speichern Sie die Datei neu (zum Beispiel über „Als PDF drucken“) und laden Sie sie erneut hoch.",
+        "image_too_large": "Die Anlage „{{title}}“ wird nicht eingebunden: Sie enthält ein Bild mit {{megapixels}} Megapixeln, erlaubt sind höchstens {{maxMegapixels}}. Entfernen Sie die Anlage aus dieser Bewerbung und laden Sie sie mit geringerer Auflösung erneut hoch.",
+        "encrypted": "Die Anlage „{{title}}“ wird nicht eingebunden: Die PDF-Datei ist verschlüsselt (zum Beispiel gegen Bearbeiten geschützt), deshalb lässt sich ihr entpackter Umfang nur abschätzen. Die Abschätzung ergibt mehr als {{maxMegabytes}} MB, oder die Daten sind mehrfach gepackt und lassen sich gar nicht abschätzen. Entfernen Sie die Anlage aus dieser Bewerbung, speichern Sie die Datei ohne Schutz neu (zum Beispiel über „Als PDF drucken“) und laden Sie sie erneut hoch."
       },
       "coverLetter": {
         "not_found": "Das gewählte Anschreiben gibt es nicht (mehr). Wählen Sie ein anderes Anschreiben oder keines aus."
@@ -1866,6 +1882,9 @@
         "unreadable_pdf": "Diese PDF-Datei lässt sich nicht lesen. Sie ist beschädigt oder mit einem Passwort geschützt.",
         "too_many_pages": "Diese PDF-Datei hat {{pages}} Seiten. Erlaubt sind höchstens {{max}} Seiten je Anlage.",
         "not_renderable": "Diese Datei lässt sich nicht in eine Bewerbungsmappe einbinden. Bitte speichern Sie sie neu (zum Beispiel über „Als PDF drucken“) und laden Sie sie erneut hoch.",
+        "pdf_too_much_data": "Diese PDF-Datei enthält so stark gepackte Daten, dass sie entpackt mehr als {{maxMegabytes}} MB ergeben würden. Bitte speichern Sie sie neu (zum Beispiel über „Als PDF drucken“) und laden Sie sie erneut hoch.",
+        "pdf_image_too_large": "Diese PDF-Datei enthält ein Bild mit {{megapixels}} Megapixeln, erlaubt sind höchstens {{maxMegapixels}}. Bitte speichern oder scannen Sie sie mit geringerer Auflösung neu und laden Sie sie erneut hoch.",
+        "pdf_encrypted": "Diese PDF-Datei ist verschlüsselt (zum Beispiel gegen Bearbeiten geschützt), deshalb lässt sich ihr entpackter Umfang nur abschätzen. Die Abschätzung ergibt mehr als {{maxMegabytes}} MB, oder die Daten sind mehrfach gepackt und lassen sich gar nicht abschätzen. Bitte speichern Sie sie ohne Schutz neu (zum Beispiel über „Als PDF drucken“) und laden Sie sie erneut hoch.",
         "quota_exceeded": "Der Speicherplatz für Anlagen dieses Kontos ist aufgebraucht (höchstens {{quotaMegabytes}} MB). Bitte zuerst eine Anlage löschen."
       },
       "updates": {

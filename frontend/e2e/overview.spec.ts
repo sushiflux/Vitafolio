@@ -58,7 +58,8 @@ test.describe('with applications', () => {
     const details = page.getByRole('dialog', { name: 'Teamleiterin IT – Beta AG' })
     await expect(details).toBeVisible()
     await details.getByLabel(t('applications.fields.status')).selectOption('interview')
-    await details.getByRole('button', { name: t('common.close') }).click()
+    // The red X of the window (its footer has a second "Close")
+    await details.locator('[data-corner-action="close"]').click()
     await expect(page.getByRole('region', { name: t('applications.columns.interview') }).getByText('Teamleiterin IT')).toBeVisible()
   })
 
@@ -193,7 +194,7 @@ for (const theme of ['light', 'dark'] as const) {
         await createApplication(member, { jobTitle: `Stelle ${status}`, company: `Firma ${status}`, status, followUpAt: status === 'applied' ? '2026-10-01T00:00:00Z' : null })
       }
       await open(member)
-      await expect(page.getByRole('button', { name: 'Stelle interview' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Stelle interview', exact: true })).toBeVisible()
       await scan('dashboard with applications')
     })
   })

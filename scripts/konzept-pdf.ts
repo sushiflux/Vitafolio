@@ -73,6 +73,8 @@ const CALLOUTS: Record<string, [string, string]> = {
 
 // Images are embedded as data URIs (page.setContent has no base URL); PNG width read from the IHDR header
 const MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+// CSS px (96 per inch): A4 page height 297 mm minus the page margins (22 + 20 mm) and about 20 mm for caption and spacing = 235 mm
+const MAX_FIGURE_HEIGHT = 880;
 const embedImage = (href: string, title: string | null) => {
   if (/^(https?:|data:)/i.test(href)) return { src: href, style: '' };
   const file = resolve(dirname(source), decodeURI(href));
@@ -80,7 +82,12 @@ const embedImage = (href: string, title: string | null) => {
   const data = readFileSync(file);
   const ext = extname(file).toLowerCase();
   const scale = title && /\b1x\b/i.test(title) ? 1 : 2;
-  const width = ext === '.png' && data.length > 24 ? data.readUInt32BE(16) / scale : 0;
+  const png = ext === '.png' && data.length > 24;
+  const naturalWidth = png ? data.readUInt32BE(16) / scale : 0;
+  const naturalHeight = png ? data.readUInt32BE(20) / scale : 0;
+  // A figure never grows taller than one page can hold (A4 content height minus caption and spacing), otherwise the print
+  // splits it across two pages; a tall screenshot is scaled down as a whole instead
+  const width = naturalHeight > MAX_FIGURE_HEIGHT ? Math.floor((naturalWidth * MAX_FIGURE_HEIGHT) / naturalHeight) : naturalWidth;
   return {
     src: `data:${MIME[ext] ?? 'application/octet-stream'};base64,${data.toString('base64')}`,
     style: width ? ` style="width: ${width}px"` : '',

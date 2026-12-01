@@ -86,6 +86,24 @@ describe('first visit', () => {
     expect(screen.queryByTestId('guide-block-sensitive')).not.toBeInTheDocument()
   })
 
+  it('keeps the room of the question as high as the tallest question of the language, on every step', async () => {
+    vi.spyOn(profileApi, 'getGuideAnswers').mockResolvedValue(null)
+    const user = userEvent.setup()
+    renderGuide()
+    await user.click(await screen.findByTestId('guide-start'))
+    await question()
+    expect(screen.getByTestId('guide-room').style.minHeight).toBe('33rem')
+    // The button keeps the width of the longer of "Weiter" and "Plan erstellen" on every step (invisible copies, no text of the page)
+    const next = screen.getByTestId('guide-next')
+    expect([...next.querySelectorAll('[data-reserved]')].map((node) => node.getAttribute('data-reserved'))).toEqual(['Weiter', 'Plan erstellen'])
+    expect(next).toHaveTextContent('Weiter')
+    expect(next).not.toHaveTextContent('Plan erstellen')
+    await choose(user, 'Schule gerade abgeschlossen')
+    await user.click(screen.getByTestId('guide-next'))
+    await waitFor(() => expect(screen.getByTestId('guide-question')).toHaveTextContent('Gibt es etwas zu erklären?'))
+    expect(screen.getByTestId('guide-room').style.minHeight).toBe('33rem')
+  })
+
   it('goes back to the start screen when cancelled', async () => {
     vi.spyOn(profileApi, 'getGuideAnswers').mockResolvedValue(null)
     const user = userEvent.setup()
@@ -339,6 +357,9 @@ describe('in English', () => {
       expect(await screen.findByText('Your application plan')).toBeInTheDocument()
       expect(screen.getByTestId('guide-item-region.usTerm')).toHaveTextContent('resume')
       expect(screen.getByRole('button', { name: 'Change answers' })).toBeInTheDocument()
+      // The room of a question is the one of the English texts
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Change answers' }))
+      expect((await screen.findByTestId('guide-room')).style.minHeight).toBe('30rem')
     } finally {
       await i18n.changeLanguage('de')
     }

@@ -26,11 +26,19 @@ public sealed record TotpEnableRequest(string? Code, string? CurrentPassword = n
 
 public sealed record TwoFactorDisableRequest(string? Password, string? Code);
 
-public sealed record CreateUserRequest(string? Username, string? DisplayName, string? Password, string? Role);
+/// <summary>
+/// The step-up of the acting admin (password, and the 2FA code when that admin has 2FA) for account actions that hand out a password or
+/// admin rights; nested, because these bodies already carry a <c>password</c> of their own (see AdminUsersController).
+/// </summary>
+public sealed record ReauthRequest(string? Password, string? Code);
 
-public sealed record UpdateUserRequest(string? DisplayName, string? Role, bool? Disabled);
+public sealed record CreateUserRequest(string? Username, string? DisplayName, string? Password, string? Role, ReauthRequest? Reauth = null);
 
-public sealed record SetPasswordRequest(string? NewPassword);
+public sealed record UpdateUserRequest(string? DisplayName, string? Role, bool? Disabled, ReauthRequest? Reauth = null);
+
+public sealed record SetPasswordRequest(string? NewPassword, ReauthRequest? Reauth = null);
+
+public sealed record ResetTwoFactorRequest(ReauthRequest? Reauth = null);
 
 public sealed record EmergencyResetConfirmRequest(string? Code, string? NewPassword);
 

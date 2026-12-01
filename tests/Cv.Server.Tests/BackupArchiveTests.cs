@@ -475,6 +475,38 @@ public sealed class BackupArchiveTests(ServerFixture server) : IClassFixture<Ser
     }
 
     [Fact]
+    public async Task A_path_pointing_at_another_accounts_file_is_treated_as_missing_and_never_deletes_it()
+    {
+        var admin = await server.AdminAsync();
+        var thief = await CreateAccountWithFilesAsync(admin, "fremd" + Guid.NewGuid().ToString("N")[..8]);
+        var victim = await CreateAccountWithFilesAsync(admin, "opfer" + Guid.NewGuid().ToString("N")[..8]);
+        string victimPhoto, victimSignature;
+        using (var scope = server.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var victimId = Guid.Parse(victim.Id);
+            victimPhoto = (await db.Profiles.SingleAsync(p => p.UserId == victimId, Ct)).PhotoPath!;
+            victimSignature = (await db.CoverLetters.SingleAsync(c => c.UserId == victimId, Ct)).SignaturePath!;
+        }
+        // Inside the right area folder, so only the owner rule can catch it (what a crafted backup could do)
+        Assert.StartsWith("photos/" + victim.Id, victimPhoto, StringComparison.OrdinalIgnoreCase);
+        var id = $"'{thief.Id.ToUpperInvariant()}', '{thief.Id}'";
+        Sql($"UPDATE profiles SET \"PhotoPath\" = '{victimPhoto}' WHERE \"UserId\" IN ({id})");
+        Sql($"UPDATE cover_letters SET \"SignaturePath\" = '{victimSignature}' WHERE \"UserId\" IN ({id})");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await thief.Client.GetAsync("/api/profile/photo")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await thief.Client.PostAsync($"/api/cover-letters/{thief.LetterId}/preview/pdf", new { })).StatusCode);
+        // A new photo replaces the row's value, deleting the photo and the letter remove theirs: none of it touches the other account's files
+        await Created(await UploadFile(thief.Client, "/api/profile/photo", "photo", Png, "neu.png", "image/png"), HttpStatusCode.OK);
+        Sql($"UPDATE profiles SET \"PhotoPath\" = '{victimPhoto}' WHERE \"UserId\" IN ({id})");
+        Assert.Equal(HttpStatusCode.NoContent, (await thief.Client.DeleteAsync("/api/profile/photo")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await thief.Client.DeleteAsync($"/api/cover-letters/{thief.LetterId}")).StatusCode);
+        Assert.True(File.Exists(Path.Combine(server.DataDir, victimPhoto)));
+        Assert.True(File.Exists(Path.Combine(server.DataDir, victimSignature)));
+        Assert.Equal(HttpStatusCode.OK, (await victim.Client.GetAsync("/api/profile/photo")).StatusCode);
+    }
+
+    [Fact]
     public async Task A_crafted_path_inside_a_restored_backup_stays_harmless()
     {
         var admin = await server.AdminAsync();
@@ -711,6 +743,47 @@ public sealed class DataFilesTests : IDisposable
     [InlineData("photos")]
     [InlineData("photosx/a.png")]
     public void A_stored_path_has_to_be_inside_its_own_folder(string stored) => Assert.Null(PathRules.Confine(_root, DataAreas.PhotosFolder, stored));
+
+    private static readonly Guid Anna = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid Bernd = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+    [Theory]
+    [InlineData(DataArea.Attachments, "attachments/11111111111111111111111111111111/a.pdf", true)]
+    [InlineData(DataArea.Attachments, "attachments/11111111111111111111111111111111/sub/a.pdf", true)]
+    [InlineData(DataArea.Attachments, "attachments/11111111-1111-1111-1111-111111111111/a.pdf", false)]
+    [InlineData(DataArea.Attachments, "attachments/a.pdf", false)]
+    [InlineData(DataArea.Photos, "photos/11111111-1111-1111-1111-111111111111-0f0f.png", true)]
+    [InlineData(DataArea.Photos, "photos/11111111-1111-1111-1111-111111111111.png", true)]
+    [InlineData(DataArea.Photos, "photos/11111111-1111-1111-1111-111111111111", false)]
+    [InlineData(DataArea.Photos, "photos/11111111111111111111111111111111-x.png", false)]
+    [InlineData(DataArea.Signatures, "signatures/11111111-1111-1111-1111-111111111111_9_8.png", true)]
+    [InlineData(DataArea.Applications, "applications/11111111-1111-1111-1111-111111111111_9_8.pdf", true)]
+    [InlineData(DataArea.Applications, "photos/11111111-1111-1111-1111-111111111111_9_8.pdf", false)]
+    [InlineData(DataArea.Photos, "photos/sub/11111111-1111-1111-1111-111111111111.png", false)]
+    public void The_owner_is_read_from_the_stored_name(DataArea area, string stored, bool isAnnas) =>
+        Assert.Equal(isAnnas ? Anna : (Guid?)null, PathRules.OwnerOf(area, stored));
+
+    [Fact]
+    public async Task A_file_of_another_account_resolves_to_nothing_and_is_never_deleted_for_this_one()
+    {
+        var files = Files();
+        var ct = TestContext.Current.CancellationToken;
+        var bernds = await files.SaveAsync(DataArea.Attachments, $"{Bernd:N}/b.pdf", "b"u8.ToArray(), null, _ => Task.CompletedTask, ct);
+        Assert.NotNull(files.Resolve(DataArea.Attachments, bernds, Bernd));
+        Assert.Null(files.Resolve(DataArea.Attachments, bernds, Anna));
+        files.Delete(DataArea.Attachments, bernds, Anna);
+        Assert.NotNull(files.Resolve(DataArea.Attachments, bernds, Bernd));
+
+        // A row of Anna's that names Bernd's photo as the one to replace: Anna's new photo is saved, Bernd's stays
+        var berndsPhoto = await files.SaveAsync(DataArea.Photos, $"{Bernd}-1.png", "b"u8.ToArray(), null, _ => Task.CompletedTask, ct);
+        var annas = await files.SaveAsync(DataArea.Photos, $"{Anna}-2.png", "a"u8.ToArray(), berndsPhoto, _ => Task.CompletedTask, ct);
+        Assert.NotNull(files.Resolve(DataArea.Photos, berndsPhoto, Bernd));
+        Assert.NotNull(files.Resolve(DataArea.Photos, annas, Anna));
+        // Her own earlier photo is replaced as before
+        var annasNext = await files.SaveAsync(DataArea.Photos, $"{Anna}-3.png", "a"u8.ToArray(), annas, _ => Task.CompletedTask, ct);
+        Assert.Null(files.Resolve(DataArea.Photos, annas, Anna));
+        Assert.NotNull(files.Resolve(DataArea.Photos, annasNext, Anna));
+    }
 
     [Fact]
     public async Task A_failing_commit_removes_the_new_file_and_keeps_the_old_one()

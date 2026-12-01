@@ -13,9 +13,11 @@ public static class SecurityMiddleware
     /// the page created itself from a response of its own API, and the manual is shown in an <c>&lt;iframe&gt;</c> that loads
     /// <see cref="ManualPath"/> from the server itself, so frames may load <c>blob:</c> and the own origin (and nothing else);
     /// <c>object-src</c> stays <c>'none'</c>. The manual page itself gets <see cref="ManualContentSecurityPolicy"/>.
+    /// No <c>data:</c> anywhere: the build emits every asset as a file of its own (Vite <c>assetsInlineLimit: 0</c>), the fonts are files,
+    /// the QR code is drawn as SVG; images may come from the own origin and from <c>blob:</c> URLs the page made itself.
     /// </summary>
     public const string ContentSecurityPolicy =
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; " +
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; " +
         "connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     /// <summary>The address of the manual as HTML; the one answer that may be framed (by this app only).</summary>

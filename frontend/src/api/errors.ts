@@ -3,7 +3,7 @@ import { ApiError } from './client'
 import type { FieldProblem } from './types'
 
 /** Server codes that share the text of another one (the maintenance gate answers with the plain code and a specific one). */
-const CODE_ALIASES: Record<string, string> = { maintenance: 'maintenance.busy' }
+export const CODE_ALIASES: Record<string, string> = { maintenance: 'maintenance.busy' }
 
 /** Translated text for a stable error code, or undefined when this language has none (the caller then falls back). */
 function codeText(t: TFunction, code: string | undefined, params: Record<string, string | number | boolean> = {}): string | undefined {

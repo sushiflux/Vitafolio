@@ -206,6 +206,8 @@ describe('AiAssistantModal reserved room', () => {
     // The label of the other state is in the button as invisible, hidden text, so its width is the longer one
     const hidden = Array.from(button.querySelectorAll('[aria-hidden="true"].invisible')).map((node) => node.textContent)
     expect(hidden).toContain('Kopiert')
+    // The candidates are set in the heavier weight of the two states (the "copied" button is a confirm button), so the button is as wide in both
+    for (const candidate of button.querySelectorAll('[aria-hidden="true"].invisible')) expect(candidate).toHaveClass('font-semibold')
     // Both answers (confirmation and failure) are reserved invisibly in the one place of the notice
     const reserved = Array.from(document.querySelectorAll('[data-reserved]')).map((node) => node.getAttribute('data-reserved'))
     expect(reserved).toEqual(expect.arrayContaining([expect.stringMatching(/kopiert/i), expect.stringMatching(/Zwischenablage/)]))

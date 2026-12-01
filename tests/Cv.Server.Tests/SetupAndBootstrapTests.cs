@@ -125,6 +125,24 @@ public sealed class SetupAndBootstrapTests(ServerFixture server) : IClassFixture
         Assert.Equal(new[] { "'self'" }, directives["connect-src"]);
     }
 
+    [Theory]
+    [InlineData("/api/auth/me")]
+    [InlineData("/api/health")]
+    [InlineData("/")]
+    [InlineData("/some/client/route")]
+    public async Task Content_security_policy_allows_no_data_urls(string path)
+    {
+        // The UI loads no data: URL at all (assets and fonts are files, the QR code is SVG): data: in img-src or font-src would only widen
+        // what an injected style or markup could load.
+        var response = await server.Client().GetAsync(path);
+        var policy = response.Headers.GetValues("Content-Security-Policy").Single();
+        Assert.DoesNotContain("data:", policy);
+        var directives = policy.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .ToDictionary(directive => directive.Split(' ')[0], directive => directive.Split(' ').Skip(1).ToArray());
+        Assert.Equal(new[] { "'self'", "blob:" }, directives["img-src"]);
+        Assert.Equal(new[] { "'self'" }, directives["font-src"]);
+    }
+
     [Fact]
     public async Task Csrf_header_is_required_on_state_changing_requests()
     {

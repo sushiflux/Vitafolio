@@ -2,7 +2,7 @@ import { test as plain } from '@playwright/test'
 import { expect, test } from './fixtures'
 import type { Member } from './fixtures'
 import { LANGUAGES, dateIn } from './labels'
-import { apiOk, expectNothingMoves, failPuts, openApp, openAs, settledLayout } from './support'
+import { allowClipboard, apiOk, expectNothingMoves, failPuts, openApp, openAs, settledLayout } from './support'
 
 // "Nothing moves" for the forms and dialogs of the profile, the documents, the tracker and the AI helpers: when a live hint, a
 // server answer, a notice or a mark appears, changes or goes away, nothing around it moves, grows or shrinks - in German and in
@@ -202,7 +202,7 @@ for (const language of LANGUAGES) {
       const { page, t } = member
       await apiOk(page, 'POST', '/api/cover-letters', { title: 'Layout', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Betreff', salutation: 'Guten Tag', body: 'Text' })
       await open(member, '/cover-letters')
-      await page.getByRole('button', { name: 'Layout' }).first().click()
+      await page.getByRole('button', { name: 'Layout', exact: true }).first().click()
       const field = (key: string) => page.getByLabel(t(key), { exact: true })
       await expect(field('coverLetters.fields.subject')).toBeVisible()
       const before = await settledLayout(page)
@@ -297,7 +297,7 @@ for (const language of LANGUAGES) {
       const { page, t } = member
       await apiOk(page, 'POST', '/api/applications', { jobTitle: 'Entwicklerin', company: 'Muster GmbH', status: 'draft' })
       await open(member, '/applications')
-      await page.getByRole('button', { name: 'Entwicklerin' }).first().click()
+      await page.getByRole('button', { name: 'Entwicklerin', exact: true }).first().click()
       const details = page.getByRole('dialog', { name: 'Entwicklerin – Muster GmbH' })
       await details.getByRole('tab', { name: new RegExp(t('applications.timeline.title')) }).click()
       const title = details.getByLabel(t('applications.timeline.eventTitle'), { exact: true })
@@ -329,7 +329,7 @@ for (const language of LANGUAGES) {
       const created = await apiOk<{ id: string }>(page, 'POST', '/api/applications', { jobTitle: 'Entwicklerin', company: 'Muster GmbH', status: 'draft' })
       await apiOk(page, 'POST', `/api/applications/${created.id}/dossier/archive`)
       await open(member, '/applications')
-      await page.getByRole('button', { name: 'Entwicklerin' }).first().click()
+      await page.getByRole('button', { name: 'Entwicklerin', exact: true }).first().click()
       const details = page.getByRole('dialog', { name: 'Entwicklerin – Muster GmbH' })
       await details.getByRole('tab', { name: new RegExp(t('applications.dossier.title')) }).click()
       await details.getByRole('button', { name: t('applications.dossier.preview') }).click()
@@ -369,7 +369,7 @@ for (const language of LANGUAGES) {
       )
     })
 
-    test('attachments: a very long file name is cut inside its line and pushes nothing', async ({ member }) => {
+    test('attachments: a very long file name wraps inside its own space and pushes nothing', async ({ member }) => {
       const { page, t } = member
       await open(member, '/applications')
       await page.getByRole('button', { name: t('applications.attachments.manage') }).click()
@@ -393,9 +393,9 @@ for (const language of LANGUAGES) {
 
     // ---- the AI helpers ------------------------------------------------------------------------------------------------------------
 
-    test('the AI assistant: the copy confirmation appearing moves nothing', async ({ member }) => {
+    test('the AI assistant: the copy confirmation appearing moves nothing', async ({ member, browserName }) => {
       const { page, t, context } = member
-      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+      await allowClipboard(context, browserName)
       await open(member, '/profile')
       await page.getByRole('button', { name: t('ai.entry.summary') }).click()
       const dialog = page.getByRole('dialog', { name: t('ai.tasks.summary') })
@@ -412,9 +412,9 @@ for (const language of LANGUAGES) {
       )
     })
 
-    test('the AI assistant: the refusal of a pasted answer and the result move nothing', async ({ member }) => {
+    test('the AI assistant: the refusal of a pasted answer and the result move nothing', async ({ member, browserName }) => {
       const { page, t, context } = member
-      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+      await allowClipboard(context, browserName)
       await open(member, '/profile')
       await page.getByRole('button', { name: t('ai.entry.summary') }).click()
       const dialog = page.getByRole('dialog', { name: t('ai.tasks.summary') })

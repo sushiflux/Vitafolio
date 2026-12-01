@@ -184,7 +184,7 @@ public sealed class CoverLetterController(
         var signature = letter.SignaturePath;
         db.CoverLetters.Remove(letter);
         await db.SaveChangesAsync(ct);
-        files.Delete(Storage.DataArea.Signatures, signature);
+        files.Delete(Storage.DataArea.Signatures, signature, userId);
         return NoContent();
     }
 
@@ -245,7 +245,7 @@ public sealed class CoverLetterController(
         letter.SignaturePath = null;
         letter.UpdatedAt = time.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(ct);
-        files.Delete(Storage.DataArea.Signatures, signature);
+        files.Delete(Storage.DataArea.Signatures, signature, userId);
 
         return Ok(CoverLetterDto.From(letter));
     }
@@ -261,7 +261,7 @@ public sealed class CoverLetterController(
         var dto = CoverLetterDto.From(letter);
         var effectiveOptions = EffectiveOptions(letter, options);
 
-        var signaturePath = files.Resolve(Storage.DataArea.Signatures, letter.SignaturePath);
+        var signaturePath = files.Resolve(Storage.DataArea.Signatures, letter.SignaturePath, letter.UserId);
         byte[] pdfBytes = await renderGate.RunAsync(() => renderer.RenderCoverLetterPdf(dto, effectiveOptions, signaturePath), ct);
         return File(pdfBytes, "application/pdf");
     }
@@ -277,7 +277,7 @@ public sealed class CoverLetterController(
         var dto = CoverLetterDto.From(letter);
         var effectiveOptions = EffectiveOptions(letter, options);
 
-        var signaturePath = files.Resolve(Storage.DataArea.Signatures, letter.SignaturePath);
+        var signaturePath = files.Resolve(Storage.DataArea.Signatures, letter.SignaturePath, letter.UserId);
         byte[] pdfBytes = await renderGate.RunAsync(() => renderer.RenderCoverLetterPdf(dto, effectiveOptions, signaturePath), ct);
 
         var safeCompany = SanitizeFileNamePart(letter.RecipientCompany);

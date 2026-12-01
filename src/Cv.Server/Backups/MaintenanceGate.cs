@@ -25,7 +25,24 @@ public sealed class MaintenanceGate
 
     internal void Leave() => Interlocked.Decrement(ref _inFlight);
 
-    internal void Close() => _active = true;
+    /// <summary>
+    /// Counts the request first and only then looks at the gate, so no request can slip between the check and the count: either the restore's
+    /// wait (<see cref="Close"/>, then <see cref="InFlight"/>) sees it, or the request sees the closed gate and is refused (and not counted).
+    /// </summary>
+    internal bool TryEnter()
+    {
+        Interlocked.Increment(ref _inFlight);
+        if (!_active) return true;
+        Interlocked.Decrement(ref _inFlight);
+        return false;
+    }
+
+    internal void Close()
+    {
+        _active = true;
+        // Full fence: the restore reads InFlight only after the closed gate is visible to every request thread
+        Thread.MemoryBarrier();
+    }
 
     internal void Open() => _active = false;
 }
@@ -40,14 +57,18 @@ public static class MaintenanceMiddleware
             return;
         }
         var gate = context.RequestServices.GetRequiredService<MaintenanceGate>();
-        if (gate.Active && !context.Request.Path.StartsWithSegments("/api/health") && !context.Request.Path.StartsWithSegments("/api/version"))
+        if (context.Request.Path.StartsWithSegments("/api/health") || context.Request.Path.StartsWithSegments("/api/version"))
+        {
+            // Never blocked (they touch no data); counted like every other request
+            gate.Enter();
+        }
+        else if (!gate.TryEnter())
         {
             context.Response.Headers.RetryAfter = "5";
             await ApiProblem.WriteAsync(context, StatusCodes.Status503ServiceUnavailable, "maintenance",
                 "A backup is being restored. Please try again in a few seconds.");
             return;
         }
-        gate.Enter();
         try
         {
             await next();

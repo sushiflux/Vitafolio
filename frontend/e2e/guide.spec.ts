@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import type { Member } from './fixtures'
 import { contentDe } from '../src/features/guide/content.de'
@@ -18,6 +19,13 @@ interface Answers {
   plan: string
   explain: string[]
   region: string
+}
+
+/** Chooses a card the way a person does: a click on the card (its radio button or checkbox is hidden inside it), then the choice is checked. */
+async function choose(page: Page, role: 'radio' | 'checkbox', name: string | RegExp) {
+  const input = page.getByRole(role, { name })
+  await page.locator('label', { has: input }).click()
+  await expect(input).toBeChecked()
 }
 
 const saved = (member: Member) => apiOk<Answers | null>(member.page, 'GET', '/api/profile/guide-answers')
@@ -46,13 +54,13 @@ test.describe('guide', () => {
     await expect(page.getByTestId('guide-question')).toBeFocused()
     await expect(page.getByTestId('guide-next')).toBeDisabled()
 
-    await page.getByRole('radio', { name: new RegExp(c.wizard.situation.options.school.label) }).check()
+    await choose(page, 'radio', new RegExp(c.wizard.situation.options.school.label))
     await page.getByTestId('guide-next').click()
     await expect(page.getByTestId('guide-question')).toHaveText(c.wizard.explain.title)
-    await page.getByRole('checkbox', { name: new RegExp(c.wizard.explain.options.none.label) }).check()
+    await choose(page, 'checkbox', new RegExp(c.wizard.explain.options.none.label))
     await page.getByTestId('guide-next').click()
     await expect(page.getByTestId('guide-question')).toHaveText(c.wizard.region.title)
-    await page.getByRole('radio', { name: new RegExp(c.wizard.region.options.de.label) }).check()
+    await choose(page, 'radio', new RegExp(c.wizard.region.options.de.label))
     await page.getByTestId('guide-next').click()
 
     await expect(page.getByTestId('guide-plan')).toBeVisible()
@@ -69,13 +77,13 @@ test.describe('guide', () => {
   test('somebody with years in a job who changes career gets the advice for exactly that', async ({ member }) => {
     const { page } = member
     await open(member, '/guide?view=wizard')
-    await page.getByRole('radio', { name: new RegExp(c.wizard.situation.options.working.label) }).check()
+    await choose(page, 'radio', new RegExp(c.wizard.situation.options.working.label))
     await expect(page.getByTestId('guide-step-label')).toHaveText(c.wizard.stepOf(1, 5))
     await page.getByTestId('guide-next').click()
 
     // Years: a quick choice fills the field, typing picks the matching choice, a wrong value is reported at once.
     const years = page.locator('input[name="years"]')
-    await page.getByRole('radio', { name: c.wizard.years.choices.from2 }).check()
+    await choose(page, 'radio', c.wizard.years.choices.from2)
     await expect(years).toHaveValue('3')
     await years.fill('')
     await years.pressSequentially('2')
@@ -87,12 +95,12 @@ test.describe('guide', () => {
     await expect(page.getByText(c.wizard.years.invalid)).toBeHidden()
     await page.getByTestId('guide-next').click()
 
-    await page.getByRole('radio', { name: new RegExp(c.wizard.plan.options.new_field.label) }).check()
+    await choose(page, 'radio', new RegExp(c.wizard.plan.options.new_field.label))
     await page.getByTestId('guide-next').click()
-    await page.getByRole('checkbox', { name: new RegExp(c.wizard.explain.options.gap.label) }).check()
-    await page.getByRole('checkbox', { name: new RegExp(c.wizard.explain.options.dropped_out.label) }).check()
+    await choose(page, 'checkbox', new RegExp(c.wizard.explain.options.gap.label))
+    await choose(page, 'checkbox', new RegExp(c.wizard.explain.options.dropped_out.label))
     await page.getByTestId('guide-next').click()
-    await page.getByRole('radio', { name: new RegExp(c.wizard.region.options.us.label) }).check()
+    await choose(page, 'radio', new RegExp(c.wizard.region.options.us.label))
     await page.getByTestId('guide-next').click()
 
     await expect(page.getByTestId('guide-plan')).toBeVisible()
@@ -105,7 +113,7 @@ test.describe('guide', () => {
     await expect(page.getByTestId('guide-block-region')).toBeVisible()
     await expect(page.getByTestId('guide-item-find.drv')).toHaveCount(0)
     // A rule of thumb says so in words.
-    await expect(page.getByTestId('guide-item-trim.some').getByText(c.kinds.ruleOfThumb)).toBeVisible()
+    await expect(page.getByTestId('guide-item-trim.some').getByText(c.kinds.ruleOfThumb, { exact: true })).toBeVisible()
 
     // Change the answers: the wizard starts with them, and the plan follows the new ones.
     await page.getByTestId('guide-change').click()
@@ -119,9 +127,15 @@ test.describe('guide', () => {
     await open(member, '/guide?view=wizard')
     const card = page.getByTestId('guide-wizard')
     const next = page.getByTestId('guide-next')
-    const frame = async () => ({ card: (await card.boundingBox())!, next: (await next.boundingBox())! })
+    // Positions in the page, not in the window: choosing a card may scroll the page, and that is no move
+    const pageBox = (locator: Locator) =>
+      locator.evaluate((element) => {
+        const rect = element.getBoundingClientRect()
+        return { x: rect.x + window.scrollX, y: rect.y + window.scrollY, width: rect.width, height: rect.height }
+      })
+    const frame = async () => ({ card: await pageBox(card), next: await pageBox(next) })
 
-    await page.getByRole('radio', { name: new RegExp(c.wizard.situation.options.working.label) }).check()
+    await choose(page, 'radio', new RegExp(c.wizard.situation.options.working.label))
     const first = await frame()
     await next.click()
     await expect(page.getByTestId('guide-question')).toHaveText(c.wizard.years.title.working)
@@ -139,11 +153,11 @@ test.describe('guide', () => {
     await next.click()
     await expect(page.getByTestId('guide-question')).toHaveText(c.wizard.plan.title)
     const plan = await frame()
-    await page.getByRole('radio', { name: new RegExp(c.wizard.plan.options.same_field.label) }).check()
+    await choose(page, 'radio', new RegExp(c.wizard.plan.options.same_field.label))
     await next.click()
     await expect(page.getByTestId('guide-question')).toHaveText(c.wizard.explain.title)
     const explain = await frame()
-    await page.getByRole('checkbox', { name: new RegExp(c.wizard.explain.options.none.label) }).check()
+    await choose(page, 'checkbox', new RegExp(c.wizard.explain.options.none.label))
     await next.click()
     await expect(page.getByTestId('guide-question')).toHaveText(c.wizard.region.title)
     const region = await frame()

@@ -41,7 +41,7 @@ services:
     # The root file system is read-only; only /tmp (tmpfs), /data (volume) and /backups (host folder) are writable.
     # Equivalent docker run flags (Unraid: "Extra Parameters" of the container):
     #   --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID
-    #   --security-opt no-new-privileges:true --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m
+    #   --security-opt no-new-privileges:true --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --memory=2g --memory-swap=2g
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -55,6 +55,11 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
+    # Memory limit as a safety net: a single render (a huge or crafted PDF) must never take the whole host down. Measured: about 110 MB idle and
+    # below 300 MB after many dossier and CV renders with a 100-page attachment, so 2 GB leaves a wide margin and only stops a runaway. The kernel
+    # then stops the container and "restart: unless-stopped" starts it again. memswap_limit equal to mem_limit keeps it out of swap.
+    mem_limit: 2g
+    memswap_limit: 2g
     stop_grace_period: 40s
     restart: unless-stopped
 

@@ -159,8 +159,8 @@ public sealed class AttachmentsController(
             {
                 Id = id,
                 UserId = userId,
-                Title = !string.IsNullOrWhiteSpace(title) ? title.Trim() : Path.GetFileNameWithoutExtension(file.FileName),
-                FileName = Path.GetFileName(file.FileName),
+                Title = !string.IsNullOrWhiteSpace(title) ? title.Trim() : Truncate(Path.GetFileNameWithoutExtension(file.FileName), MaxTitle),
+                FileName = DownloadName(file.FileName, ext),
                 Category = category?.Trim(),
                 ContentType = contentType,
                 SizeBytes = file.Length,
@@ -184,6 +184,18 @@ public sealed class AttachmentsController(
         }
     }
 
+    /// <summary>
+    /// The name the file is downloaded under: the uploaded name with the extension of the type the content really has. A PNG uploaded as
+    /// "page.html" would otherwise be saved by the browser as an HTML file and run as one when opened from the downloads folder.
+    /// </summary>
+    internal static string DownloadName(string? uploadedName, string ext)
+    {
+        var stem = Path.GetFileNameWithoutExtension(Path.GetFileName(uploadedName ?? "")).Trim();
+        return Truncate(stem.Length > 0 ? stem : "file", MaxFileName - ext.Length) + ext;
+    }
+
+    private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
+
     private async Task EnsureEmbeddableAsync(byte[] bytes, string ext, string contentType, CancellationToken ct)
     {
         var folder = Path.Combine(Path.GetTempPath(), "cv-attachment-check-" + Guid.NewGuid().ToString("N"));
@@ -202,6 +214,19 @@ public sealed class AttachmentsController(
                         new Dictionary<string, object?> { ["pages"] = check.Pages, ["max"] = Documents.PdfInfo.MaxPages });
                 case Documents.AttachmentCheckResult.NotRenderable:
                     throw ApiException.BadRequest("file.not_renderable", "The file cannot be included in an application dossier.");
+                case Documents.AttachmentCheckResult.TooMuchData:
+                    throw new ApiException(StatusCodes.Status400BadRequest, "file.pdf_too_much_data", "The PDF file would unpack to more data than allowed.",
+                        new Dictionary<string, object?> { ["maxMegabytes"] = Documents.PdfBudget.MaxUnpackedBytes / (1024 * 1024) });
+                case Documents.AttachmentCheckResult.ImageTooLarge:
+                    throw new ApiException(StatusCodes.Status400BadRequest, "file.pdf_image_too_large", "An image in the PDF file has too many pixels.",
+                        new Dictionary<string, object?>
+                        {
+                            ["megapixels"] = Documents.TypstRenderer.Megapixels(check.ImagePixels),
+                            ["maxMegapixels"] = Documents.PdfBudget.MaxImagePixels / 1_000_000,
+                        });
+                case Documents.AttachmentCheckResult.Encrypted:
+                    throw new ApiException(StatusCodes.Status400BadRequest, "file.pdf_encrypted", "The PDF file is encrypted and its estimated unpacked size exceeds the limit, or it is packed more than once.",
+                        new Dictionary<string, object?> { ["maxMegabytes"] = Documents.PdfBudget.MaxUnpackedBytes / (1024 * 1024) });
             }
         }
         finally
@@ -218,7 +243,7 @@ public sealed class AttachmentsController(
         var attachment = await db.Attachments.FirstOrDefaultAsync(a => a.Id == id && a.UserId == userId, ct);
         if (attachment is null) return NotFound();
 
-        var fullPath = files.Resolve(Storage.DataArea.Attachments, attachment.StoragePath);
+        var fullPath = files.Resolve(Storage.DataArea.Attachments, attachment.StoragePath, attachment.UserId);
         if (fullPath is null) return NotFound();
 
         var bytes = await System.IO.File.ReadAllBytesAsync(fullPath, ct);
@@ -264,7 +289,7 @@ public sealed class AttachmentsController(
         var stored = attachment.StoragePath;
         db.Attachments.Remove(attachment);
         await db.SaveChangesAsync(ct);
-        files.Delete(Storage.DataArea.Attachments, stored);
+        files.Delete(Storage.DataArea.Attachments, stored, userId);
 
         return NoContent();
     }

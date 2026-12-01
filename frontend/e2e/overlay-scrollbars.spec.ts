@@ -24,6 +24,8 @@ async function addFiller(page: Page, target: 'page' | 'nav', height = 4000) {
       filler.id = id as string
       filler.setAttribute('aria-hidden', 'true')
       filler.style.height = `${size}px`
+      // The list is a column that may shrink its children: the filler must keep its height to make the list scroll
+      filler.style.flexShrink = '0'
       host.appendChild(filler)
     },
     [target, height, FILLER] as const,
@@ -70,6 +72,13 @@ async function thumbOf(page: Page, which: 'page' | 'nav'): Promise<ThumbState | 
     }
     return null
   }, which)
+}
+
+/** True when a transition (as "property | durations", or only the durations) cannot move anything: no property, or every duration at most 0.01 ms. */
+function noMotion(transition: string): boolean {
+  const [property, durations] = transition.includes('|') ? transition.split('|').map((part) => part.trim()) : ['', transition.trim()]
+  if (property === 'none') return true
+  return (durations ?? '').split(',').every((part) => parseFloat(part) <= 0.00001 + 1e-9)
 }
 
 /** Scrolls the area under the pointer with the mouse wheel, as a user does. */
@@ -217,10 +226,11 @@ test.describe('overlay scrollbars at the narrowest window (1024 px)', () => {
     const grabX = thumb.x + thumb.width - 8
     const grabY = thumb.y + thumb.height / 2
     await page.mouse.move(grabX, grabY)
+    const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 100) ?? 'nothing', { x: grabX, y: grabY })
     await page.mouse.down()
     await page.mouse.move(grabX, grabY + 60, { steps: 5 })
     await page.mouse.up()
-    expect((await widths()).navScroll, 'dragging the list thumb scrolled the list').toBeGreaterThan(start + 60)
+    expect((await widths()).navScroll, `dragging the list thumb scrolled the list (thumb ${JSON.stringify(thumb)}, under the pointer: ${under})`).toBeGreaterThan(start + 60)
   })
 
   test('with reduced motion the thumb has no transition at all; otherwise it fades', async ({ page }) => {
@@ -232,10 +242,12 @@ test.describe('overlay scrollbars at the narrowest window (1024 px)', () => {
     expect(animated.transition, 'the thumb fades with motion allowed').toContain('opacity')
     expect(animated.transition).not.toMatch(/\| 0s$/)
 
+    // No motion: nothing is animated any more. The thumb's own rule turns the transition off ("none"); the general reduced-motion rule of
+    // the app additionally cuts every duration to 0.01 ms, so a duration counts as none when it is at most that.
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await expect.poll(async () => (await thumbOf(page, 'page'))?.transition).toMatch(/\| 0s(, 0s)*$/)
+    await expect.poll(async () => noMotion((await thumbOf(page, 'page'))?.transition ?? ''), { message: 'the thumb stops fading' }).toBe(true)
     const reduced = (await thumbOf(page, 'page'))!
-    expect(reduced.barTransition, 'no transition on the bar either').toMatch(/^0s(, 0s)*$/)
+    expect(noMotion(reduced.barTransition), 'no transition on the bar either').toBe(true)
 
     // Without fading the thumb is gone the moment it is hidden: no half-transparent frames
     await wheelOver(page, 600, 350, 10)

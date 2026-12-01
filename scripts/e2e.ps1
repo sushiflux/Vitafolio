@@ -1,6 +1,7 @@
 <#
   Runs the standing end-to-end suite (frontend\e2e, Playwright) against a FRESH test server. Windows PowerShell 5.1 compatible,
-  console output is German and ASCII-only.   Aufruf:  .\scripts\e2e.ps1 [-SkipBuild] [-HandbookCapture] [Playwright-Argumente...]   oder  npm run test:e2e
+  console output is German and ASCII-only.   Aufruf:  .\scripts\e2e.ps1 [-SkipBuild] [-HandbookCapture] [-Browsers firefox,webkit] [Playwright-Argumente...]   oder  npm run test:e2e
+  -Browsers adds Firefox and/or WebKit as projects of their own (the default run is Chromium only); pick them with --project=firefox.
 
   What happens:
     1. frontend: "npm run build" (the built UI becomes the server's web root) and the server is built (Release).
@@ -16,6 +17,7 @@
 param(
     [switch]$SkipBuild,
     [switch]$HandbookCapture,
+    [string[]]$Browsers = @(),
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$PlaywrightArgs = @()
 )
 
@@ -140,6 +142,7 @@ try {
     Write-Step 'Starte die Testsuite...'
     $env:PLAYWRIGHT_BASE_URL = "http://127.0.0.1:$serverPort"
     $env:PLAYWRIGHT_WS_ENDPOINT = "ws://127.0.0.1:$browserPort/"
+    if ($Browsers.Count -gt 0) { $env:CV_E2E_BROWSERS = ($Browsers -join ',') }
     $testArguments = @('exec', '--', 'playwright', 'test') + $PlaywrightArgs
     if ($HandbookCapture) {
         # Only the screenshot project runs (the spec is inactive without HANDBOOK_CAPTURE=1); it writes into docs\handbuch\<lang>\bilder
@@ -160,7 +163,7 @@ catch {
 }
 finally {
     Write-Step 'Raeume auf...'
-    Remove-Item Env:PLAYWRIGHT_BASE_URL, Env:PLAYWRIGHT_WS_ENDPOINT, Env:CV_SETUP_TOKEN, Env:HANDBOOK_CAPTURE -ErrorAction SilentlyContinue
+    Remove-Item Env:PLAYWRIGHT_BASE_URL, Env:PLAYWRIGHT_WS_ENDPOINT, Env:CV_SETUP_TOKEN, Env:HANDBOOK_CAPTURE, Env:CV_E2E_BROWSERS -ErrorAction SilentlyContinue
     $null = Invoke-Native 'docker' @('rm', '-f', $containerName) -AllowFail -Quiet
     Stop-OwnService $serviceName 'den Testserver'
     for ($i = 0; $i -lt 10 -and (Test-Path -LiteralPath $tempRoot); $i++) {

@@ -73,7 +73,8 @@ test.describe('PDF preview under the content security policy', () => {
   test('the server sends exactly the policy the preview depends on', async ({ page }) => {
     const response = await page.goto('/login')
     const csp = response!.headers()['content-security-policy']!
-    expect(csp).toContain('frame-src blob:')
+    // The own origin may be framed as well (the in-app manual is a frame of the server itself); nothing else but blob: documents
+    expect(csp).toContain("frame-src 'self' blob:")
     expect(csp).toContain("object-src 'none'")
   })
 
@@ -91,6 +92,8 @@ test.describe('PDF preview under the content security policy', () => {
   })
 
   test('the browser shows the PDF in the frame: the viewer loads, no violation (Chromium with PDF viewer)', async ({ browser }) => {
+    // The viewer is a part of Chromium; Firefox and WebKit show a PDF their own way (the policy is proven for them by the test above)
+    test.skip(browser.browserType().name() !== 'chromium', 'the PDF viewer of Chromium')
     const { context, page, violations, messages } = await openPreview(browser)
     // The document in the frame is a PDF, and Chromium's own viewer (an extension frame) is loaded inside it
     await expect

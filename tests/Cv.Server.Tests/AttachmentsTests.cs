@@ -3,7 +3,10 @@
 
 using System.Net;
 using System.Net.Http.Headers;
+using Cv.Server.Data;
 using Cv.Server.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Cv.Server.Tests;
 
@@ -116,5 +119,58 @@ public sealed class AttachmentsTests(ServerFixture server) : IClassFixture<Serve
         Assert.Equal("application/pdf", previewRes.Content.Headers.ContentType?.MediaType);
         var pdfBytes = await previewRes.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
         Assert.True(pdfBytes.Length > 100);
+    }
+
+    [Fact]
+    public async Task An_attachment_path_pointing_at_another_accounts_file_is_treated_as_missing_and_never_deletes_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var admin = await server.AdminAsync();
+        var (victim, _) = await server.UserAsync(admin, "attach-victim");
+        var (thief, _) = await server.UserAsync(admin, "attach-thief");
+        var victimId = Guid.Parse((await (await Upload(victim, DocumentSamples.Pdf(), "zeugnis.pdf", "Zeugnis des Opfers")).JsonAsync()).GetProperty("id").GetString()!);
+        var thiefId = Guid.Parse((await (await Upload(thief, DocumentSamples.Pdf(), "eigen.pdf", "Eigene Anlage")).JsonAsync()).GetProperty("id").GetString()!);
+
+        // Inside the attachments folder, so only the owner rule can catch it (what a crafted backup could do)
+        string victimPath;
+        using (var scope = server.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            victimPath = (await db.Attachments.SingleAsync(a => a.Id == victimId, ct)).StoragePath;
+            var stolen = await db.Attachments.SingleAsync(a => a.Id == thiefId, ct);
+            stolen.StoragePath = victimPath;
+            await db.SaveChangesAsync(ct);
+        }
+        Assert.StartsWith("attachments/", victimPath, StringComparison.Ordinal);
+        var victimFile = Path.Combine(server.DataDir, victimPath);
+
+        // Download: like a missing file
+        Assert.Equal(HttpStatusCode.NotFound, (await thief.GetAsync($"/api/attachments/{thiefId}/file")).StatusCode);
+
+        // Dossier: the attachment is reported as not included (note page, no snapshot), the other account's file is not embedded
+        var app = await (await thief.PostAsync("/api/applications", new { jobTitle = "Lead", company = "Firma", attachmentIds = new[] { thiefId } })).JsonAsync();
+        var appId = app.GetProperty("id").GetString();
+        var preview = await thief.GetAsync($"/api/applications/{appId}/dossier/preview");
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        Assert.Contains("konnte nicht eingebunden werden", PdfText.All(await preview.Content.ReadAsByteArrayAsync(ct)));
+        var sent = await (await thief.PostAsync($"/api/applications/{appId}/status", new { status = "applied" })).JsonAsync();
+        Assert.Equal("archive.attachments_unavailable", sent.GetProperty("archiveWarning").GetString());
+
+        // Deleting the row removes the row only; the victim keeps the file and can still download it
+        Assert.Equal(HttpStatusCode.NoContent, (await thief.DeleteAsync($"/api/attachments/{thiefId}")).StatusCode);
+        Assert.True(File.Exists(victimFile));
+        Assert.Equal(HttpStatusCode.OK, (await victim.GetAsync($"/api/attachments/{victimId}/file")).StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage> Upload(TestClient client, byte[] content, string name, string title)
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(content);
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        form.Add(file, "file", name);
+        form.Add(new StringContent(title), "title");
+        var response = await client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/attachments") { Content = form });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return response;
     }
 }

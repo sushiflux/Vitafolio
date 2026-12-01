@@ -207,8 +207,6 @@ export function ApplicationsExport() {
               <th scope="col">{t('applications.fields.company')}</th>
               <th scope="col">{t('applications.fields.jobTitle')}</th>
               <th scope="col">{t('applications.fields.status')}</th>
-              <th scope="col">{t('export.columns.fileName')}</th>
-              <th scope="col">{t('export.columns.version')}</th>
               <th scope="col" className="text-right">
                 {t('common.actions')}
               </th>
@@ -248,6 +246,16 @@ interface ExportRowProps {
   onDownload: () => void
 }
 
+/** File name with break opportunities after "_" only, so the extension stays with its name (adds no text for readers or tests). */
+function breakableFileName(name: string) {
+  return name.split(/(?<=_)/).map((part, index) => (
+    <span key={index}>
+      {index > 0 && <wbr />}
+      {part}
+    </span>
+  ))
+}
+
 function ExportRow({ application, checked, onToggle, busy, locked, onPreview, onDownload }: ExportRowProps) {
   const { t } = useTranslation()
   const name = `${application.company} – ${application.jobTitle}`
@@ -263,18 +271,21 @@ function ExportRow({ application, checked, onToggle, busy, locked, onPreview, on
         />
       </td>
       <td className="font-semibold text-ink">{application.company}</td>
-      <td>{application.jobTitle}</td>
       <td>
-        <StatusBadge status={application.status} />
-      </td>
-      <td className="font-mono text-xs break-all text-ink-muted" data-testid="export-file-name">
-        {application.dossierFileName || '–'}
+        <div>{application.jobTitle}</div>
+        {/* File name as a secondary line: breaks only after "_", mid-word only if one part is wider than the cell. */}
+        <div className="mt-0.5 font-mono text-xs text-ink-muted [overflow-wrap:anywhere]" data-testid="export-file-name">
+          {application.dossierFileName ? breakableFileName(application.dossierFileName) : '–'}
+        </div>
       </td>
       <td>
-        {/* Which state the PDF shows: the one filed when the application was sent, or today's. */}
-        <span className={`badge ${application.hasArchivedPdf ? 'badge-info' : 'badge-neutral'}`}>
-          {application.hasArchivedPdf ? t('applications.dossier.sourceArchivedBadge') : t('applications.dossier.sourceCurrentBadge')}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge status={application.status} />
+          {/* Which state the PDF shows: the one filed when the application was sent, or today's. */}
+          <span className={`badge ${application.hasArchivedPdf ? 'badge-info' : 'badge-neutral'}`}>
+            {application.hasArchivedPdf ? t('applications.dossier.sourceArchivedBadge') : t('applications.dossier.sourceCurrentBadge')}
+          </span>
+        </div>
       </td>
       <td>
         <div className="flex items-center justify-end gap-1.5">

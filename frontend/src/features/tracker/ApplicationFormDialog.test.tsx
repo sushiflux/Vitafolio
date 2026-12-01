@@ -81,6 +81,25 @@ beforeEach(() => {
   vi.mocked(applicationsApi.create).mockResolvedValue(saved)
 })
 
+describe('ApplicationFormDialog: the category of an attachment', () => {
+  it('shows the translated label in the German UI, not the stored word', async () => {
+    renderForm()
+    expect(await screen.findByText('Arbeitszeugnis')).toHaveClass('badge')
+    expect(screen.queryByText('Zeugnis')).not.toBeInTheDocument()
+  })
+
+  it('shows the English label in the English UI, not the stored German word', async () => {
+    await i18n.changeLanguage('en')
+    try {
+      renderForm()
+      expect(await screen.findByText('Employment reference')).toHaveClass('badge')
+      expect(screen.queryByText('Zeugnis')).not.toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+})
+
 describe('ApplicationFormDialog: the suggestion for a new application', () => {
   it('puts the new application together from the suggestion, says so in the form before anything is saved, and saves it', async () => {
     const user = userEvent.setup()

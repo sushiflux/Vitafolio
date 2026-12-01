@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { contrastBetween, openApp, PERSON, PERSON_STATE, SIGNED_OUT, token, useTheme } from './support'
+import { apiOk, contrastBetween, openApp, PERSON, PERSON_STATE, SIGNED_OUT, token, useTheme } from './support'
 
 // WCAG 2.x on the main token pairs, computed from the real rendered values in BOTH themes (4.5:1 for text, 3:1 for UI
 // parts). The full pair list lives in the unit test of the token file; this one proves it for what the browser renders.
@@ -46,8 +46,8 @@ for (const theme of ['light', 'dark'] as const) {
       const background = await page.evaluate(() => getComputedStyle(document.querySelector('main')!).backgroundColor)
       const text = await page.locator('main section h2').first().evaluate((element) => getComputedStyle(element).color)
       expect(await contrastBetween(page, text, background), `${shown} theme`).toBeGreaterThanOrEqual(4.5)
-      // Back to the default (the app has the two themes light and dark only; the account is left as it was found)
-      await page.getByRole('radio', { name: 'Hell' }).click()
+      // Back to what the account had (the server's default "system"): a saved light or dark would win over the browser's setting in every later test
+      await apiOk(page, 'PUT', '/api/account/preferences', { theme: 'system' })
     })
   })
 
@@ -59,6 +59,6 @@ for (const theme of ['light', 'dark'] as const) {
     const background = await page.evaluate(() => getComputedStyle(document.querySelector('main')!).backgroundColor)
     const text = await page.locator('main h1').first().evaluate((element) => getComputedStyle(element).color)
     expect(await contrastBetween(page, text, background), `${theme} theme`).toBeGreaterThanOrEqual(4.5)
-    await page.getByRole('radio', { name: 'Hell' }).click()
+    await apiOk(page, 'PUT', '/api/account/preferences', { theme: 'system' })
   })
 }

@@ -30,6 +30,9 @@ puid="${PUID:-99}"
 pgid="${PGID:-100}"
 case "$puid" in ''|*[!0-9]*) echo "PUID muss eine Zahl sein (ist: '$puid')." >&2; exit 1 ;; esac
 case "$pgid" in ''|*[!0-9]*) echo "PGID muss eine Zahl sein (ist: '$pgid')." >&2; exit 1 ;; esac
+# Leading zeros are dropped, so "00" is recognised as root below and setpriv gets the same plain number the checks saw
+puid="${puid#"${puid%%[!0]*}"}"; puid="${puid:-0}"
+pgid="${pgid#"${pgid%%[!0]*}"}"; pgid="${pgid:-0}"
 if [ "$pgid" = "0" ]; then
     echo "PGID=0 (root-Gruppe) ist nicht erlaubt: die Anwendung laeuft nie mit Root-Rechten. Bitte eine normale Gruppen-ID setzen (Unraid: 100)." >&2
     exit 1
@@ -40,9 +43,15 @@ if [ "$puid" = "0" ]; then
 fi
 
 mkdir -p "$data_dir"
-# The backup folder may be mounted separately (BACKUP_DIR); it gets the same owner
+# The backup folder may be mounted separately (BACKUP_DIR); it gets the same owner. A template that sets BACKUP_DIR but whose folder mapping was
+# left empty (Unraid) has nothing mounted there, and the read-only root file system refuses to create it: the start must not fail for that,
+# the backups then go to their default place inside the data folder.
 backup_dir="${BACKUP_DIR:-}"
-if [ -n "$backup_dir" ]; then mkdir -p "$backup_dir"; fi
+if [ -n "$backup_dir" ] && ! mkdir -p "$backup_dir" 2>/dev/null; then
+    echo "Hinweis: Der Sicherungsordner $backup_dir ist nicht eingebunden; die Sicherungen liegen im Datenordner ($data_dir/backups)." >&2
+    unset BACKUP_DIR
+    backup_dir=""
+fi
 
 # The temp folder exists before the ownership pass below, so it is handed to the app user together with the rest of the data folder
 use_data_temp
@@ -50,15 +59,17 @@ use_data_temp
 # Hands a path (and, with "tree", everything below it) to the app user and closes it to group and others.
 # Only what does not belong to the user yet is chowned - a full chown on every start would be slow on a big folder; data written by
 # earlier versions may be readable by group and others, so only what is not private yet gets chmod.
+# Symbolic links are never chmodded: chmod follows a link, so a link the app user placed in the folder would make this root pass change
+# the mode of whatever it points to (and a dangling link would stop the start). chown -h changes only the link itself.
 fix_owner() {
     depth="$1"
     path="$2"
     if [ "$depth" = "tree" ]; then
         find "$path" \( ! -user "$puid" -o ! -group "$pgid" \) -exec chown -h "$puid:$pgid" {} +
-        find "$path" -perm /077 -exec chmod go-rwx {} +
+        find "$path" ! -type l -perm /077 -exec chmod go-rwx {} +
     else
         find "$path" -maxdepth 0 \( ! -user "$puid" -o ! -group "$pgid" \) -exec chown -h "$puid:$pgid" {} +
-        find "$path" -maxdepth 0 -perm /077 -exec chmod go-rwx {} +
+        find "$path" -maxdepth 0 ! -type l -perm /077 -exec chmod go-rwx {} +
     fi
 }
 

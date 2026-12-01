@@ -10,8 +10,11 @@ namespace Cv.Server.Controllers;
 
 /// <summary>
 /// Account management for admins (both modes). Rules: there is always at least one enabled admin; an admin cannot demote,
-/// disable or delete themselves; an account that owns application data cannot become an admin. Admins manage accounts only - they never
+/// disable or delete themselves, and cannot set their own password or reset their own two-factor authentication here (that needs
+/// "My account" and the current password, see <see cref="IsSelf"/>); an account that owns application data cannot become an admin. Admins manage accounts only - they never
 /// see other users' application data. The legacy owner of the Windows program is not listed and cannot be changed here.
+/// Every action that hands out a password or admin rights needs the step-up of the acting admin (<see cref="StepUp"/>), see
+/// <see cref="VerifyStepUpAsync"/>.
 /// </summary>
 [ApiController]
 [Route("api/admin/users")]
@@ -23,6 +26,7 @@ public sealed class AdminUsersController(
     TwoFactorService twoFactor,
     ActivityLogger activity,
     Storage.DataFiles files,
+    StepUp stepUp,
     TimeProvider time) : ControllerBase
 {
     [HttpGet]
@@ -43,6 +47,12 @@ public sealed class AdminUsersController(
         InputRules.Password(errors, "password", body.Password);
         InputRules.OneOf(errors, "role", body.Role, Roles.Admin, Roles.User);
         errors.ThrowIfAny();
+        if (body.Role == Roles.Admin)
+        {
+            // A taken name is answered before the step-up, so a used 2FA code is not wasted on it
+            await accounts.EnsureUsernameFreeAsync(body.Username!, ct);
+            await VerifyStepUpAsync(body.Reauth, "user.create_admin", ct);
+        }
         var user = await accounts.CreateAsync(body.Username, body.DisplayName, body.Password, body.Role!, ct);
         activity.Record(HttpContext, "user.created", user.Username, new { role = user.Role });
         await db.SaveChangesAsync(ct);
@@ -52,23 +62,38 @@ public sealed class AdminUsersController(
     [HttpPatch("{id:guid}")]
     public async Task<AdminUserDto> Update(Guid id, [FromBody] UpdateUserRequest body, CancellationToken ct)
     {
-        await using var _ = await AdminChangeGate.EnterAsync(ct);
-        // SQLite transactions start IMMEDIATE (write lock), so nothing can be saved between the content check and the role change. A
-        // content request of that account that authenticated just before the change could still save afterwards; that rare case is
-        // corrected at the next start (AdminContentCleanup)
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var result = await UpdateCoreAsync(id, body, ct);
-        await transaction.CommitAsync(ct);
-        return result;
-    }
-
-    private async Task<AdminUserDto> UpdateCoreAsync(Guid id, UpdateUserRequest body, CancellationToken ct)
-    {
         var errors = new FieldErrors();
         if (body.DisplayName is not null) InputRules.DisplayName(errors, "displayName", body.DisplayName);
         if (body.Role is not null) InputRules.OneOf(errors, "role", body.Role, Roles.Admin, Roles.User);
         errors.ThrowIfAny();
 
+        // Becoming an admin needs the step-up; outside the gate and the transaction, so a failed attempt stays in the activity log. The
+        // refusal for an account with application data comes first, so a 2FA code is not used up for an answer known beforehand.
+        var verified = false;
+        if (body.Role == Roles.Admin)
+        {
+            var current = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id && !u.IsLocalOwner, ct)
+                ?? throw ApiException.NotFound("user.not_found", "This account does not exist.");
+            if (current.Role != Roles.Admin)
+            {
+                if (await accounts.HasContentAsync(id, ct)) throw RoleHasContent();
+                await VerifyStepUpAsync(body.Reauth, "user.promote", ct);
+                verified = true;
+            }
+        }
+
+        await using var _ = await AdminChangeGate.EnterAsync(ct);
+        // SQLite transactions start IMMEDIATE (write lock), so nothing can be saved between the content check and the role change. A
+        // content request of that account that authenticated just before the change could still save afterwards; that rare case is
+        // corrected at the next start (AdminContentCleanup)
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var result = await UpdateCoreAsync(id, body, verified, ct);
+        await transaction.CommitAsync(ct);
+        return result;
+    }
+
+    private async Task<AdminUserDto> UpdateCoreAsync(Guid id, UpdateUserRequest body, bool stepUpVerified, CancellationToken ct)
+    {
         var user = await FindAsync(id, ct);
         var self = user.Id == User.RequiredUserId();
         var losesAdmin = user.Role == Roles.Admin && !user.Disabled
@@ -86,8 +111,12 @@ public sealed class AdminUsersController(
         var hasContent = await accounts.HasContentAsync(user.Id, ct);
         if (body.Role == Roles.Admin && user.Role != Roles.Admin && hasContent)
         {
-            throw ApiException.Conflict("user.role_has_content",
-                "This account has application data of its own and therefore cannot become an admin account.");
+            throw RoleHasContent();
+        }
+        // The account was demoted by somebody else between the check above and the gate: it is a promotion after all
+        if (body.Role == Roles.Admin && user.Role != Roles.Admin && !stepUpVerified)
+        {
+            throw new ApiException(StatusCodes.Status403Forbidden, "auth.reauth_failed", "Confirm this change with your password.");
         }
 
         if (body.DisplayName is not null && body.DisplayName.Trim() != user.DisplayName)
@@ -123,9 +152,14 @@ public sealed class AdminUsersController(
     }
 
     [HttpPost("{id:guid}/reset-2fa")]
-    public async Task<AdminUserDto> ResetTwoFactor(Guid id, CancellationToken ct)
+    public async Task<AdminUserDto> ResetTwoFactor(Guid id, [FromBody] ResetTwoFactorRequest body, CancellationToken ct)
     {
         var user = await FindAsync(id, ct);
+        if (IsSelf(user))
+        {
+            throw ApiException.Conflict("user.self_reset_2fa", "You cannot reset your own two-factor authentication here; use \"My account\".");
+        }
+        await VerifyStepUpAsync(body.Reauth, "user.reset_2fa", ct);
         await twoFactor.DisableAsync(user, ct);
         activity.Record(HttpContext, "twofactor.reset", user.Username);
         await db.SaveChangesAsync(ct);
@@ -140,11 +174,16 @@ public sealed class AdminUsersController(
         errors.ThrowIfAny();
 
         var user = await FindAsync(id, ct);
+        if (IsSelf(user))
+        {
+            throw ApiException.Conflict("user.self_password",
+                "You cannot set your own password here; change it under \"My account\" with your current password.");
+        }
+        await VerifyStepUpAsync(body.Reauth, "user.set_password", ct);
         accounts.SetPassword(user, body.NewPassword!);
         activity.Record(HttpContext, "user.password_set", user.Username);
         await db.SaveChangesAsync(ct);
-        var self = user.Id == User.RequiredUserId();
-        await sessions.RevokeAllAsync(user.Id, "password_set", self ? User.SessionId() : null, ct);
+        await sessions.RevokeAllAsync(user.Id, "password_set", null, ct);
         return NoContent();
     }
 
@@ -171,6 +210,26 @@ public sealed class AdminUsersController(
         files.DeleteAllOfUser(user.Id);
         return NoContent();
     }
+
+    /// <summary>
+    /// The admin actions that replace credentials skip every check of the old ones. That is right for somebody else's account but not
+    /// for the own one: password and two-factor code are exactly what the step-up (<see cref="StepUp"/>) asks before backups, restores
+    /// and weakening settings, so with only a stolen session, resetting the own 2FA and then setting an own password would satisfy it.
+    /// The own account goes through "My account", which asks for the current password.
+    /// </summary>
+    private bool IsSelf(User user) => user.Id == User.RequiredUserId();
+
+    /// <summary>
+    /// Creating an admin, making an account one, setting a password and resetting 2FA all end with an account whose sign-in the acting
+    /// admin knows or chooses. With only a stolen admin session that would be a way around the step-up of backups and settings (sign in
+    /// as that account, whose password is known). So these actions ask the acting admin's own password (and 2FA code) first, like the
+    /// backup actions. Call it before anything is added to the context: the step-up saves the context (a re-hashed password).
+    /// </summary>
+    private Task VerifyStepUpAsync(ReauthRequest? reauth, string action, CancellationToken ct) =>
+        stepUp.VerifyAsync(HttpContext, reauth?.Password, reauth?.Code, action, ct);
+
+    private static ApiException RoleHasContent() => ApiException.Conflict("user.role_has_content",
+        "This account has application data of its own and therefore cannot become an admin account.");
 
     /// <summary>
     /// Inside the gate: the acting admin may have lost the role a moment ago through a concurrent request (the authorization ran before).

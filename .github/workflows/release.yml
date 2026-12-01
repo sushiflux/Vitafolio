@@ -17,11 +17,12 @@ name: Release
 # settings of the package, give this repository write access before the first Beta/Nightly/Release run, otherwise the push is refused.
 # Only the owner of the package can do this in the browser.
 #
-# Which targets are built is one line in the message of the annotated tag: "platform: unraid", "platform: windows-desktop" or "platform: all"
+# Which targets are built is one line in the message of the annotated tag: "platform: docker" (or "unraid", the same image), "platform: windows-desktop" or "platform: all"
 # (no line = all). The platform is never part of the tag name or of the release title.
 #
 # Order: facts and notes and the tests (ci.yml, called as a job; nothing below runs unless they passed) -> licence check and scan for known
-# vulnerabilities in the dependencies -> Windows installer -> Docker image (built, scanned with Trivy, and only then pushed; the moving tags
+# vulnerabilities in the dependencies -> Windows installer -> Docker image (job "image": built and scanned with Trivy, read-only token; job "push": the
+# only one with write access to the registry, runs no scanner, loads the scanned image and pushes it; the moving tags
 # latest/beta/nightly only move when everything before was green) -> one release is created as a draft with all files, checked, and only then
 # made public.
 #
@@ -211,35 +212,38 @@ jobs:
           path: artifacts/windows/*
           if-no-files-found: error
 
-  docker:
-    name: Build and push the Docker image
+  # Two jobs on purpose. "image" runs third-party scanner code (Trivy and the actions that install it) and has no write permission at all;
+  # "push" holds the only token that can write packages and runs no scanner and no other third-party code (only the login, download and
+  # artifact actions of GitHub and Docker). The scanned image travels between them as an archive, and "push" checks that it got exactly
+  # the image that was scanned before it logs in.
+  image:
+    name: Build and scan the Docker image
     needs: [inspect, tests, licenses, windows]
     # Only after the Windows installer (when it is built at all) went through: the moving tags must not move for a half-finished release
     if: ${{ !cancelled() && needs.inspect.outputs.builds_unraid == 'true' && needs.tests.result == 'success' && needs.licenses.result == 'success' && (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
     runs-on: ubuntu-latest
+    # Read only: the token of this job cannot write anything, also not to the scanner code that sees it (the trivy-action hands github.token to
+    # setup-trivy, which needs a token to check out the public Trivy repository; an empty "token-setup-trivy" would fail there)
     permissions:
       contents: read
-      packages: write
+    outputs:
+      image_id: ${{ steps.archive.outputs.image_id }}
+      archive_sha256: ${{ steps.archive.outputs.archive_sha256 }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Log in to GHCR
-        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Read the build date
         id: date
         run: echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
-      # The image is built and loaded into the runner's Docker first, scanned, and pushed only when the scan passed: what is scanned is exactly
-      # what is published. linux/amd64 only: the Typst engine ships a native library for linux-x64 and win-x64, not for arm64.
+      # The image is built and loaded into the runner's Docker first and scanned; the job "push" publishes exactly this image and only when the
+      # scan passed. linux/amd64 only: the Typst engine ships a native library for linux-x64 and win-x64, not for arm64.
       # provenance and sbom stay off (see the top of this file).
       - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -281,14 +285,33 @@ jobs:
         if: ${{ !cancelled() }}
         run: trivy version
 
-      - name: Push the scanned image
+      # Only a scanned image is archived (this step is not reached when the scan failed). The fingerprints of the image (its ID) and of the archive
+      # go to the job "push", which compares both before it publishes anything.
+      - name: Save the scanned image
+        id: archive
         env:
           DOCKER_TAGS: ${{ needs.inspect.outputs.docker_tags }}
         run: |
-          IFS=','
-          for reference in $DOCKER_TAGS; do
-            docker push "$reference"
+          mkdir -p "$RUNNER_TEMP/image"
+          IFS=',' read -r -a references <<< "$DOCKER_TAGS"
+          image_id="$(docker image inspect --format '{{.Id}}' "${references[0]}")"
+          for reference in "${references[@]}"; do
+            [ "$(docker image inspect --format '{{.Id}}' "$reference")" = "$image_id" ] || { echo "::error::$reference is not the image that was built."; exit 1; }
           done
+          docker save --output "$RUNNER_TEMP/image/image.tar" "${references[@]}"
+          archive_sha256="$(sha256sum "$RUNNER_TEMP/image/image.tar" | cut -d ' ' -f 1)"
+          echo "image_id=$image_id"
+          echo "archive_sha256=$archive_sha256"
+          echo "image_id=$image_id" >> "$GITHUB_OUTPUT"
+          echo "archive_sha256=$archive_sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the scanned image for the push
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: docker-image
+          path: ${{ runner.temp }}/image/image.tar
+          retention-days: 1
+          if-no-files-found: error
 
       - name: Render the Unraid template
         env:
@@ -304,10 +327,59 @@ jobs:
           path: ${{ runner.temp }}/unraid/vitafolio.xml
           if-no-files-found: error
 
+  # The only job with write access to the registry. It runs no scanner and no other third-party code: it loads the archive of the job "image",
+  # checks that it is the scanned image, logs in and pushes the version tag and the moving tags.
+  push:
+    name: Push the scanned Docker image
+    needs: [inspect, tests, licenses, windows, image]
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.inspect.outputs.builds_unraid == 'true' && needs.tests.result == 'success' && needs.licenses.result == 'success' && (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Download the scanned image
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: docker-image
+          path: ${{ runner.temp }}/image
+
+      # The archive must be the one that was scanned: its checksum and, after loading, the ID of every tag are compared with what the job "image" reported
+      - name: Load the image and check that it is the scanned one
+        env:
+          DOCKER_TAGS: ${{ needs.inspect.outputs.docker_tags }}
+          EXPECTED_IMAGE_ID: ${{ needs.image.outputs.image_id }}
+          EXPECTED_SHA256: ${{ needs.image.outputs.archive_sha256 }}
+        run: |
+          [ -n "$EXPECTED_IMAGE_ID" ] && [ -n "$EXPECTED_SHA256" ] || { echo "::error::The scan job did not report the fingerprint of the image."; exit 1; }
+          echo "$EXPECTED_SHA256  $RUNNER_TEMP/image/image.tar" | sha256sum --check --strict -
+          docker load --input "$RUNNER_TEMP/image/image.tar"
+          IFS=',' read -r -a references <<< "$DOCKER_TAGS"
+          for reference in "${references[@]}"; do
+            actual="$(docker image inspect --format '{{.Id}}' "$reference")"
+            [ "$actual" = "$EXPECTED_IMAGE_ID" ] || { echo "::error::$reference is $actual, not the scanned image $EXPECTED_IMAGE_ID."; exit 1; }
+          done
+
+      - name: Log in to GHCR
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the scanned image
+        env:
+          DOCKER_TAGS: ${{ needs.inspect.outputs.docker_tags }}
+        run: |
+          IFS=','
+          for reference in $DOCKER_TAGS; do
+            docker push "$reference"
+          done
+
   publish:
     name: Create the GitHub release
-    needs: [inspect, tests, licenses, windows, docker]
-    if: ${{ !cancelled() && needs.inspect.result == 'success' && needs.tests.result == 'success' && needs.licenses.result == 'success' && (needs.windows.result == 'success' || needs.windows.result == 'skipped') && (needs.docker.result == 'success' || needs.docker.result == 'skipped') }}
+    needs: [inspect, tests, licenses, windows, image, push]
+    if: ${{ !cancelled() && needs.inspect.result == 'success' && needs.tests.result == 'success' && needs.licenses.result == 'success' && (needs.windows.result == 'success' || needs.windows.result == 'skipped') && (needs.image.result == 'success' || needs.image.result == 'skipped') && (needs.push.result == 'success' || needs.push.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

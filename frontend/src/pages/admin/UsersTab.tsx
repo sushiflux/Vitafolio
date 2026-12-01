@@ -11,23 +11,47 @@ import { Icon } from '../../components/ui/Icon'
 import type { IconName } from '../../components/ui/Icon'
 import { ErrorNotice } from '../../components/ui/Notice'
 import { Loading } from '../../components/ui/Page'
+import type { TipHandlers } from '../../components/ui/Segmented'
+import { useTip } from '../../components/ui/useTip'
 import { useDateFormat } from '../../hooks/useDateFormat'
 import { CreateUserDialog, EditUserDialog, SetPasswordDialog } from './UserDialogs'
+import { useStepUp } from './useStepUp'
 
 const KEY = ['admin', 'users'] as const
 
 type Dialog = { id: number; open: boolean; kind: 'create' } | { id: number; open: boolean; kind: 'edit' | 'password'; user: AdminUser }
 
-function RowAction({ icon, label, onClick, disabled, danger = false, testId }: { icon: IconName; label: string; onClick: () => void; disabled?: boolean; danger?: boolean; testId?: string }) {
+interface RowActionProps {
+  icon: IconName
+  label: string
+  onClick: () => void
+  /** The app's own tooltip (useTip); it shows the label, or the reason of a locked action. */
+  tip: (text: string) => TipHandlers
+  disabled?: boolean
+  /**
+   * Why the action is locked for this row. A locked action stays visible and reachable by hover and Tab (aria-disabled, not
+   * disabled), so its reason can be read in the tooltip and is read out; a click does nothing.
+   */
+  lockedReason?: string
+  danger?: boolean
+  testId?: string
+}
+
+function RowAction({ icon, label, onClick, tip, disabled, lockedReason, danger = false, testId }: RowActionProps) {
+  const locked = lockedReason !== undefined
   return (
     <button
       type="button"
       className={`btn ${danger ? 'btn-danger-text' : 'btn-ghost'} btn-sm btn-icon`}
       aria-label={label}
-      title={label}
+      aria-disabled={locked ? true : undefined}
+      aria-description={lockedReason}
       disabled={disabled}
-      onClick={onClick}
+      onClick={() => {
+        if (!locked) onClick()
+      }}
       data-testid={testId}
+      {...tip(lockedReason ?? label)}
     >
       <Icon name={icon} size={17} />
     </button>
@@ -45,30 +69,31 @@ export function UsersTab() {
   const users = useQuery({ queryKey: KEY, queryFn: adminApi.users, retry: false })
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const counter = useRef(0)
+  const { tip, node: tipNode } = useTip()
+  const stepUp = useStepUp()
 
   const open = (next: { kind: 'create' } | { kind: 'edit' | 'password'; user: AdminUser }) => setDialog({ ...next, id: ++counter.current, open: true } as Dialog)
   const close = () => setDialog((current) => (current ? { ...current, open: false } : null))
   const refresh = () => queryClient.invalidateQueries({ queryKey: KEY })
 
-  const resetTwoFactor = useMutation({
-    mutationFn: adminApi.resetTwoFactor,
-    onSuccess: refresh,
-    onError: (error) => showError(error, t('admin.users.resetFailed')),
-  })
   const remove = useMutation({
     mutationFn: adminApi.deleteUser,
     onSuccess: refresh,
     onError: (error) => showError(error, t('admin.users.deleteFailed')),
   })
 
+  // Resetting 2FA needs the acting admin's step-up; the confirmation asks for it and keeps every answer of the server
   async function askReset(user: AdminUser) {
-    const ok = await confirm({
+    const done = await stepUp.confirm({
       title: t('admin.users.resetTitle'),
-      message: t('admin.users.resetText', { name: user.displayName }),
-      confirmLabel: t('admin.users.resetAction'),
+      icon: 'shieldLock',
       tone: 'danger',
+      text: t('admin.users.resetText', { name: user.displayName }),
+      confirmLabel: t('admin.users.resetAction'),
+      run: (reauth) => adminApi.resetTwoFactor(user.id, reauth),
+      keepAllErrors: true,
     })
-    if (ok) resetTwoFactor.mutate(user.id)
+    if (done) await refresh()
   }
 
   async function askDelete(user: AdminUser) {
@@ -127,14 +152,31 @@ export function UsersTab() {
                   </td>
                   <td className="whitespace-nowrap tabular-nums">{user.lastLoginAt ? dates.dateTime(user.lastLoginAt) : t('admin.users.never')}</td>
                   <td className="text-right whitespace-nowrap">
-                    <RowAction icon="pencil" label={t('admin.users.edit')} onClick={() => open({ kind: 'edit', user })} testId={`edit-${user.username}`} />
-                    <RowAction icon="key" label={t('admin.users.setPassword')} onClick={() => open({ kind: 'password', user })} />
-                    <RowAction icon="shieldLock" label={t('admin.users.resetAction')} disabled={!user.twoFactorEnabled} onClick={() => void askReset(user)} />
+                    <RowAction icon="pencil" label={t('admin.users.edit')} tip={tip} onClick={() => open({ kind: 'edit', user })} testId={`edit-${user.username}`} />
+                    {/* The own password and 2FA are changed under "My account" with the current password; the server refuses them here. */}
+                    <RowAction
+                      icon="key"
+                      label={t('admin.users.setPassword')}
+                      tip={tip}
+                      lockedReason={self ? t('admin.users.setPasswordSelf') : undefined}
+                      onClick={() => open({ kind: 'password', user })}
+                      testId={`password-${user.username}`}
+                    />
+                    <RowAction
+                      icon="shieldLock"
+                      label={t('admin.users.resetAction')}
+                      tip={tip}
+                      disabled={!self && !user.twoFactorEnabled}
+                      lockedReason={self ? t('admin.users.resetSelf') : undefined}
+                      onClick={() => void askReset(user)}
+                      testId={`reset-2fa-${user.username}`}
+                    />
                     <RowAction
                       icon="trash"
                       danger
-                      label={self ? t('admin.users.deleteSelf') : t('common.delete')}
-                      disabled={self}
+                      label={t('common.delete')}
+                      tip={tip}
+                      lockedReason={self ? t('admin.users.deleteSelf') : undefined}
                       onClick={() => void askDelete(user)}
                       testId={`delete-${user.username}`}
                     />
@@ -149,6 +191,8 @@ export function UsersTab() {
       {dialog?.kind === 'create' && <CreateUserDialog key={dialog.id} open={dialog.open} onClose={close} onCreated={() => void refresh()} />}
       {dialog?.kind === 'edit' && <EditUserDialog key={dialog.id} open={dialog.open} onClose={close} user={dialog.user} self={dialog.user.id === me.id} onSaved={() => void refresh()} />}
       {dialog?.kind === 'password' && <SetPasswordDialog key={dialog.id} open={dialog.open} onClose={close} user={dialog.user} />}
+      {tipNode}
+      {stepUp.node}
     </div>
   )
 }

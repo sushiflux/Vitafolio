@@ -389,7 +389,7 @@ test.describe('designs in the tracker', () => {
     }
     await open(member, '/applications')
     for (const id of ['classic', 'modern', 'plain']) {
-      await page.getByRole('button', { name: `Stelle ${id}` }).first().click()
+      await page.getByRole('button', { name: `Stelle ${id}`, exact: true }).first().click()
       const details = page.getByRole('dialog', { name: `Stelle ${id} – Firma ${id}` })
       await details.getByRole('button', { name: t('applications.actions.edit') }).click()
       const form = page.getByRole('dialog', { name: t('applications.editTitle') })
@@ -445,7 +445,7 @@ test.describe('fonts', () => {
     const fonts = (await bootstrapOf(page)).documentFonts
     const created = await apiOk<{ id: string }>(page, 'POST', '/api/cover-letters', { title: 'Schrift', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Betreff', salutation: 'Guten Tag', body: 'Text' })
     await open(member, '/cover-letters')
-    await page.getByRole('button', { name: 'Schrift' }).first().click()
+    await page.getByRole('button', { name: 'Schrift', exact: true }).first().click()
     const select = page.getByLabel(t('coverLetters.fields.font'), { exact: true })
     await expect.poll(() => select.locator('option').evaluateAll((all) => all.map((option) => (option as HTMLOptionElement).value))).toEqual(fonts.map((font) => font.family))
     const chosen = fonts[fonts.length - 1]!.family
@@ -688,7 +688,7 @@ test.describe('own colour on the cover letter', () => {
       title: 'Farbe', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Betreff', salutation: 'Guten Tag', body: 'Text', ...(accentColor ? { accentColor } : {}),
     })
     await open(member, '/cover-letters')
-    await page.getByRole('button', { name: 'Farbe' }).first().click()
+    await page.getByRole('button', { name: 'Farbe', exact: true }).first().click()
     await expect(trigger(member)).toBeVisible()
     return created.id
   }
@@ -706,8 +706,8 @@ test.describe('own colour on the cover letter', () => {
     await page.keyboard.press('Escape')
     await expect(trigger(member)).toBeFocused()
 
+    // The open letter is in the address (?letter=): a reload shows the editor again, no click on the list needed
     await page.reload()
-    await page.getByRole('button', { name: 'Farbe' }).first().click()
     await expect(trigger(member)).toHaveAccessibleName(t('colorPicker.customChosen', { hex: '#336699' }))
     await expect(page.getByRole('radiogroup', { name: t('coverLetters.fields.accentColor') }).getByRole('radio', { checked: true })).toHaveCount(0)
   })
@@ -762,10 +762,10 @@ test.describe('cover letters: tab and list', () => {
         const { page } = member
         await apiOk(page, 'POST', '/api/cover-letters', { title: 'Liste', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Betreff', salutation: 'Guten Tag', body: 'Text' })
         await open(member, '/cover-letters')
-        await expect(page.getByRole('button', { name: 'Liste' }).first()).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Liste', exact: true }).first()).toBeVisible()
         await expect(page.locator('.badge', { hasText: /DIN/ }), 'no badge with "DIN" in the list').toHaveCount(0)
         for (const item of await page.getByRole('listitem').all()) expect(await item.innerText()).not.toMatch(/DIN\s*5008/)
-        await page.getByRole('button', { name: 'Liste' }).first().click()
+        await page.getByRole('button', { name: 'Liste', exact: true }).first().click()
         const tabs = page.getByRole('tab')
         await expect(tabs.first()).toHaveText(content)
         await expect(page.getByRole('tab', { name: content, exact: true })).toHaveAttribute('aria-selected', 'true')

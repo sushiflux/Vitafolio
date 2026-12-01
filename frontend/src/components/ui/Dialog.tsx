@@ -1,15 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { KeyboardEvent, ReactNode, RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { clampOffset, useDragMove } from '../../hooks/useDragMove'
 import { CORNER_HOST_FLOATING, CornerAction } from './CornerAction'
 import { DragGrip, DragReset } from './DragControls'
+import { tabbables, ownsFocus, wrapTab } from './focusTrap'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
-
-const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
 export interface DialogProps {
   open: boolean
@@ -125,7 +124,7 @@ function Panel({ onClose, title, icon, tone, role, size = 'md', initialFocus, hi
     openDialogs.add(order)
     const previous = document.activeElement as HTMLElement | null
     const focusTarget =
-      initialFocus?.current ?? panelRef.current?.querySelector<HTMLElement>('[data-autofocus]') ?? panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)
+      initialFocus?.current ?? panelRef.current?.querySelector<HTMLElement>('[data-autofocus]') ?? (panelRef.current ? tabbables(panelRef.current)[0] : undefined)
     focusTarget?.focus()
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -171,20 +170,19 @@ function Panel({ onClose, title, icon, tone, role, size = 'md', initialFocus, hi
     // keepInside only reads the panel and the window, so it is not a dependency
   }, [draggable])
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Tab' || !panelRef.current) return
-    const items = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE))
-    if (items.length === 0) return
-    const first = items[0]!
-    const last = items[items.length - 1]!
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
+  // The focus trap. It listens on the document, not on the panel: when the focused element is removed the focus falls back to the
+  // page body, and a key press there never reaches the panel - the next Tab would walk into the page behind the dialog. Only the
+  // dialog opened last traps; a window of its own on top (the colour popover, the hint card) keeps its own keys, because the focus
+  // is neither on the body nor inside this panel then.
+  useEffect(() => {
+    const onTab = (event: globalThis.KeyboardEvent) => {
+      const panel = panelRef.current
+      if (event.key !== 'Tab' || event.defaultPrevented || !panel || order !== Math.max(...openDialogs) || !ownsFocus(panel)) return
+      wrapTab(event, panel)
     }
-  }
+    document.addEventListener('keydown', onTab)
+    return () => document.removeEventListener('keydown', onTab)
+  }, [order])
 
   const danger = tone === 'danger'
   return (
@@ -193,9 +191,10 @@ function Panel({ onClose, title, icon, tone, role, size = 'md', initialFocus, hi
       role={role}
       aria-modal="true"
       aria-labelledby={titleId}
-      onKeyDown={handleKeyDown}
+      // The panel itself can hold the focus (a click on plain text puts it here, and Tab then starts from inside the dialog).
+      tabIndex={-1}
       // The panel paints its own card (fill, line, radius) so the corner can hold the red X in a notch; without the X it is the same card without a notch.
-      className={`${hideCloseButton ? 'corner-host corner-host-floating' : CORNER_HOST_FLOATING} flex max-h-[calc(100vh-4rem)] w-full flex-col [--corner-radius:var(--radius-lg)] ${WIDTH[size]}`}
+      className={`${hideCloseButton ? 'corner-host corner-host-floating' : CORNER_HOST_FLOATING} flex outline-none max-h-[calc(100vh-4rem)] w-full flex-col [--corner-radius:var(--radius-lg)] ${WIDTH[size]}`}
       // The CSS property "translate" is separate from the transform of the entrance animation, so the two do not disturb each other.
       style={draggable ? { translate: `${offset.x}px ${offset.y}px` } : undefined}
       initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}

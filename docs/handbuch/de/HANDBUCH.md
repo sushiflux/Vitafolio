@@ -2,9 +2,9 @@
 title: Vitafolio
 subtitle: Handbuch
 tagline: Installieren, einrichten, absichern und perfekte Bewerbungen erstellen – so benutzen Sie Vitafolio Schritt für Schritt.
-version: Beta (v2026.11)
-date: 2026-11-30
-status: Beta
+version: Nightly (v2026.12)
+date: 2026-12-01
+status: Nightly
 classification: Öffentlich
 copyright: © 2026 SushiFlux
 lang: de
@@ -200,6 +200,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
+    mem_limit: 2g
+    memswap_limit: 2g
     stop_grace_period: 40s
     restart: unless-stopped
 
@@ -245,7 +247,7 @@ können, ersetzen Sie `data:/data` durch zum Beispiel `./daten:/data` und streic
 
 Die Zeilen ab `security_opt` sind eine Absicherung. Sie nehmen dem Container alle Sonderrechte bis auf die fünf, die er
 beim Start braucht, um Daten und Sicherungsordner dem richtigen Benutzer zu übergeben, und machen sein Dateisystem schreibgeschützt. Im
-Datenbereich, im Sicherungsordner und in `/tmp` kann er weiter schreiben. Die Zeile `image:` endet mit der Kennung `latest`. Sie bestimmt, welche
+Datenbereich, im Sicherungsordner und in `/tmp` kann er weiter schreiben. Die zwei Zeilen `mem_limit` und `memswap_limit` begrenzen den Arbeitsspeicher des Containers auf 2 GB (ohne Auslagerung auf die Platte): Ein einzelner außer Kontrolle geratener Vorgang, etwa ein riesiges oder manipuliertes PDF als Anlage, kann so nie den ganzen Rechner lahmlegen. Der Container wird dann beendet und startet wegen `restart: unless-stopped` von selbst neu. Im normalen Betrieb braucht Vitafolio nur einen Bruchteil davon. Die Zeile `image:` endet mit der Kennung `latest`. Sie bestimmt, welche
 Versionen Sie bekommen (Abschnitt 16.4).
 
 Es erscheint die Seite zur Einrichtung des Administrator-Kontos. Weiter mit Abschnitt 5.1.
@@ -261,15 +263,17 @@ Anlegen eines neuen Containers (Docker, **Add Container**), prüfen die Werte un
 |---|---|
 | **Web UI port** | Container-Port `8080`, als Host-Port zum Beispiel ebenfalls `8080` |
 | **Data folder** | Container-Pfad `/data`, Host-Pfad `/mnt/cache/appdata/vitafolio` |
+| **Backup folder** | Container-Pfad `/backups`, Host-Pfad zum Beispiel `/mnt/user/backups/vitafolio` (ein eigener Ordner, siehe unten) |
 | **PUID**, **PGID**, **Time zone** | `99`, `100` und Ihre Zeitzone, zum Beispiel `Europe/Berlin` (unter „Show more settings“) |
 | **Allowed host names** | leer lassen, solange Sie Vitafolio über die IP-Adresse aufrufen. Sonst tragen Sie den Namen ein (siehe unten). |
 | **Trusted proxies** | nur hinter einem Reverse-Proxy (Abschnitt 4.6) |
 
-Zwei Dinge sind bei Unraid wichtig:
+Drei Dinge sind bei Unraid wichtig:
 
 - **Der Datenpfad liegt auf dem Cache.** Nehmen Sie einen Pfad auf dem Cache oder einem Pool, zum Beispiel
   `/mnt/cache/appdata/vitafolio`, nicht `/mnt/user/...` und keine Netzfreigabe. Die Datenbank ist eine einzelne Datei und braucht
   verlässliche Dateisperren. Die Vorlage schlägt den Cache-Pfad deshalb vor.
+- **Die Sicherungen bekommen einen eigenen Ordner.** Die Vorlage schlägt `/mnt/user/backups/vitafolio` vor. Nehmen Sie einen Ordner, der **nur** für die Sicherungen von Vitafolio da ist, am besten auf einem anderen Laufwerk als die Daten (Warnung in Abschnitt 4.2: Der Container übergibt den Ordner und seine Unterordner an den Benutzer aus `PUID` und `PGID` und sperrt sie für alle anderen). Eine Freigabe auf dem Array ist in Ordnung, denn Sicherungen sind einfache Dateien. Leeren Sie das Feld, bleiben die Sicherungen im Datenordner; der Container startet trotzdem und schreibt eine Zeile ins Protokoll. Das Feld **Backup folder in the container** (`BACKUP_DIR`, ausgeblendet) bleibt unverändert `/backups`.
 - **Rufen Sie Vitafolio mit einem Namen auf, tragen Sie ihn ein.** Öffnen Sie die App zum Beispiel unter `http://tower:8080`
   statt unter der IP-Adresse, tragen Sie `tower` bei **Allowed host names** ein. Sonst weist Vitafolio die Anfrage ab (Abschnitt 4.6).
   IP-Adressen und `localhost` gehen immer.
@@ -282,9 +286,9 @@ will, wählt in Unraid unter **Edit** bei **Repository** die Kennung `beta` oder
 1. **Name:** `vitafolio`
 2. **Repository:** `ghcr.io/sushiflux/vitafolio:latest`
 3. **Port:** Container-Port `8080`, als Host-Port zum Beispiel ebenfalls `8080`
-4. **Pfad:** Container-Pfad `/data`, Host-Pfad `/mnt/cache/appdata/vitafolio`
-5. **Variablen:** `PUID` = `99`, `PGID` = `100`, `TZ` = Ihre Zeitzone
-6. **Extra Parameters** (unter „Show more settings“, empfohlen): `--stop-timeout 40 --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges:true --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m`
+4. **Pfade:** Container-Pfad `/data`, Host-Pfad `/mnt/cache/appdata/vitafolio`; Container-Pfad `/backups`, Host-Pfad zum Beispiel `/mnt/user/backups/vitafolio` (ein eigener Ordner nur für die Sicherungen)
+5. **Variablen:** `PUID` = `99`, `PGID` = `100`, `TZ` = Ihre Zeitzone, `BACKUP_DIR` = `/backups`
+6. **Extra Parameters** (unter „Show more settings“, empfohlen): `--stop-timeout 40 --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges:true --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --memory=2g --memory-swap=2g`
 7. Bestätigen Sie. Unraid lädt das Paket und startet den Container.
 8. Öffnen Sie im Browser `http://` und die Adresse Ihres Unraid-Servers, dann `:8080`.
 
@@ -432,7 +436,7 @@ anderes Programm und kein anderer Windows-Benutzer auf demselben PC kommt an sie
 
 Die Seite hat zwei Abschnitte: **Admin-Konto** und **Ihr Konto**.
 
-1. Starten Sie Vitafolio. Sie sehen die Seite „Willkommen bei Vitafolio“.
+1. Starten Sie Vitafolio. Sie sehen die Seite „Willkommen bei Vitafolio“ (siehe Abbildung 2).
 2. Im Abschnitt **Admin-Konto** steht der Benutzername **Administrator**. Er ist fest vorgegeben und lässt sich nicht ändern.
    Geben Sie ein **Passwort** mit 12 bis 128 Zeichen ein und wiederholen Sie es. Mit diesem Konto verwalten Sie später die App.
 3. Im Abschnitt **Ihr Konto** geben Sie Ihren **Anzeigenamen** ein (1 bis 64 Zeichen).
@@ -442,6 +446,8 @@ Die Seite hat zwei Abschnitte: **Admin-Konto** und **Ihr Konto**.
 
 Sie sind danach mit Ihrem eigenen Konto angemeldet und sehen die Übersicht (Kapitel 7). Vitafolio prüft Ihre Eingaben schon
 beim Tippen, wie in Abschnitt 5.1.
+
+![Windows-Programm: Administrator-Konto und eigenes Konto anlegen](bilder/einrichtung-windows.png)
 
 > [!TIPP]
 > Wählen Sie für das Administrator-Konto und Ihr eigenes Konto zwei verschiedene Passwörter und notieren Sie beide an einem
@@ -461,7 +467,7 @@ den Zugangsdaten.
 danach zu Ihrem eigenen Konto, das Sie jetzt benennen.
 
 1. Installieren Sie das Update und starten Sie Vitafolio (Kapitel 16). Statt der Übersicht sehen Sie die Seite „Willkommen bei
-   Vitafolio“ mit den Abschnitten **Admin-Konto** und **Ihr Konto**.
+   Vitafolio“ mit den Abschnitten **Admin-Konto** und **Ihr Konto** (siehe Abbildung 3).
 2. Im Abschnitt **Admin-Konto** steht der feste Benutzername **Administrator**. Geben Sie ein Passwort ein und wiederholen Sie es.
 3. Im Abschnitt **Ihr Konto** steht ein Hinweis: „Die bisherigen Daten dieses Programms gehören ab jetzt zu diesem Konto.“ Der
    **Anzeigename** ist mit dem Namen des bisherigen Kontos vorbelegt. Das war Ihr Windows-Benutzername. Sie können ihn ändern.
@@ -470,6 +476,8 @@ danach zu Ihrem eigenen Konto, das Sie jetzt benennen.
 5. Klicken Sie auf **Konto anlegen**.
 
 Sie sind danach angemeldet und arbeiten an derselben Stelle weiter wie vor dem Update.
+
+![Einrichtung nach dem Update: das Konto übernimmt die bisherigen Daten](bilder/einrichtung-windows-update.png)
 
 > [!TIPP]
 > Laden Sie vor dem Update eine Sicherung herunter (Kapitel 15). Das ist immer sinnvoll, wenn sich etwas Grundlegendes ändert.
@@ -485,12 +493,14 @@ Gibt es danach keinen aktiven Administrator mehr, richten Sie einen neu ein:
 
 - **Docker-Version:** Vitafolio erzeugt wieder einen Einrichtungscode und schreibt ihn ins Protokoll des Containers. Die
   vorhandenen Konten können sich weiter anmelden. Auf der Anmeldeseite steht der Hinweis „Noch kein Admin-Konto …“ mit dem Verweis
-  **Zur Einrichtung**. Dort legen Sie das Administrator-Konto an, wie in Abschnitt 5.1.
+  **Zur Einrichtung** (siehe Abbildung 4). Dort legen Sie das Administrator-Konto an, wie in Abschnitt 5.1.
 - **Windows-Programm:** Die Einrichtung erscheint beim nächsten Start von selbst (Abschnitt 5.2). Gibt es schon ein
   Personenkonto, fehlt der Abschnitt „Ihr Konto“, und Sie legen nur das Admin-Konto an. Gibt es den Benutzernamen „Administrator“
   schon als Konto **ohne Bewerbungsdaten** (zum Beispiel weil ein anderer Administrator es herabgestuft hat), übernimmt die
   Einrichtung es (ein solches Konto gilt dabei nicht als Ihr eigenes Personenkonto, der Abschnitt „Ihr Konto“ erscheint also trotzdem): Es wird wieder Administrator-Konto, bekommt das neue Passwort, seine Zwei-Faktor-Anmeldung wird ausgeschaltet und
   seine Anmeldungen enden. Hat das Konto Bewerbungsdaten, bleibt es unberührt, und die Einrichtung meldet, dass der Name vergeben ist.
+
+![Anmeldeseite mit dem Hinweis „Noch kein Admin-Konto“](bilder/anmeldung-ohne-admin.png)
 
 # 6 Anmelden und Abmelden
 
@@ -500,7 +510,7 @@ Konto an. Die Anmeldeseite zeigt **keine Liste der vorhandenen Konten**: Welche 
 ## 6.1 Anmelden
 
 1. Öffnen Sie die Adresse von Vitafolio im Browser, beim Windows-Programm starten Sie das Programm. Wenn Sie nicht angemeldet
-   sind, sehen Sie die Anmeldeseite (siehe Abbildung 2). Die Seite ist **eine einzige Spalte** in der Mitte, auf farbigem Hintergrund. Von oben nach unten stehen dort der Name
+   sind, sehen Sie die Anmeldeseite (siehe Abbildung 5). Die Seite ist **eine einzige Spalte** in der Mitte, auf farbigem Hintergrund. Von oben nach unten stehen dort der Name
    **Vitafolio**, ein kurzer Leitsatz, eine Karte mit dem Formular und ganz unten die Versionsnummer. Die Seiten für die Einrichtung
    (Kapitel 5), die Registrierung (Abschnitt 6.3) und den Notfall-Zugang (Abschnitt 12.6) sind genauso aufgebaut.
 2. Geben Sie Ihren **Benutzernamen** und Ihr **Passwort** ein.
@@ -523,7 +533,7 @@ Die Sprache wählen Sie in der Karte, rechts neben der Überschrift: **Deutsch**
 Die **Zwei-Faktor-Anmeldung** verlangt zum Passwort einen zweiten Nachweis. Sie richten sie in Abschnitt 12.2 ein. Der zweite
 Nachweis ist ein sechsstelliger Code aus einer **Authenticator-App** auf Ihrem Handy. Er ändert sich alle 30 Sekunden.
 
-1. Nach dem Passwort sehen Sie die Seite „Zweiter Schritt“ (siehe Abbildung 3).
+1. Nach dem Passwort sehen Sie die Seite „Zweiter Schritt“ (siehe Abbildung 6).
 2. Öffnen Sie Ihre Authenticator-App und lesen Sie den aktuellen Code ab.
 3. Geben Sie ihn im Feld **Code** ein.
 4. Klicken Sie auf **Bestätigen**.
@@ -573,18 +583,20 @@ Geräten) oder wenn eine Sicherung wiederhergestellt wird.
 
 # 7 Das Hauptfenster und die Navigation
 
-Nach der Anmeldung sehen Sie das Hauptfenster (siehe Abbildung 4). Dieses Kapitel beschreibt es für ein **Personenkonto**.
+Nach der Anmeldung sehen Sie das Hauptfenster (siehe Abbildung 8). Dieses Kapitel beschreibt es für ein **Personenkonto**.
 Wie es mit einem Administrator-Konto aussieht, steht am Ende des Kapitels.
 
 Das Hauptfenster zeigt die **Übersicht**:
 
 - **Willkommensbanner** mit Ihrem Namen und zwei Knöpfen: **Neue Bewerbung** und **Export** (Kapitel 24).
 - Ein **Warnhinweis**, solange die Zwei-Faktor-Anmeldung nicht aktiv ist („Die Zwei-Faktor-Anmeldung ist nicht aktiv. …“) mit dem Link **Jetzt einrichten** (Abschnitt 12.2).
-- Haben Sie noch **keine Bewerbung**, steht dort **So fangen Sie an**: drei Schritte zum Anklicken (Stammprofil ausfüllen, Ratgeber durchgehen, Erste Bewerbung anlegen).
+- Haben Sie noch **keine Bewerbung**, steht dort **So fangen Sie an**: drei Schritte zum Anklicken (Stammprofil ausfüllen, Ratgeber durchgehen, Erste Bewerbung anlegen). Ein neues Konto ohne Daten sieht aus wie in Abbildung 7.
 - Ist bei einer Bewerbung ein Nachfassen fällig, erscheint ein schmaler Streifen **Nachfassen fällig** mit je einer Zeile je Bewerbung (bis zu sechs, die älteste Fälligkeit zuerst). **Alle anzeigen** führt zur gefilterten Liste.
   Sind keine Nachfass-Termine fällig, fehlt der Streifen.
 - **Ihre Bewerbungen:** dasselbe **Kanban-Board** wie im Tracker (Abschnitt 10.2), über die ganze Breite. Sie öffnen eine Karte, ändern den Status in den Details und sehen oder laden die Mappe
   herunter, wie dort. **Zum Bewerbungs-Tracker** führt zur ganzen Seite mit Suche und Filtern. Das Board scrollt bei einem schmalen Fenster in sich seitlich.
+
+![Die Übersicht eines neuen Kontos ohne Daten](bilder/uebersicht-leer.png)
 
 ![Das Hauptfenster von Vitafolio](bilder/hauptfenster.png)
 
@@ -638,18 +650,24 @@ unter seinem Symbol. Klappen Sie die Leiste aus, wenn Sie den Bereich wechseln w
 
 ## 7.1 Mit einem Administrator-Konto
 
-Ein Administrator-Konto hat keine Bewerbungsdaten. Deshalb sieht seine Seitenleiste anders aus (siehe Kapitel 14):
+Ein Administrator-Konto hat keine Bewerbungsdaten. Deshalb sieht seine Seitenleiste anders aus (siehe Abbildung 9 und Kapitel 14):
 
 - Nach der Anmeldung öffnet sich die **App-Administration**. Sie ist der einzige große Bereich. Ihre fünf Reiter stehen als
   Unterpunkte darunter (in der schmalen Leiste als Reiter oberhalb der Seite).
 - Darunter folgt **Handbuch**. Hilfe zur offenen Seite gibt es wie überall oben rechts: das Buch und das Fragezeichen.
-- Ganz unten steht **Mein Konto** statt „Einstellungen“. Dort finden Sie Ihre persönlichen Einstellungen: Darstellung, Sicherheit
+- Ganz unten steht **Mein Konto** statt „Einstellungen“ (siehe Abbildung 10). Dort finden Sie Ihre persönlichen Einstellungen: Darstellung, Sicherheit
   (Passwort, Zwei-Faktor, angemeldete Geräte). Die Seite „Über“ mit dem Update-Hinweis öffnen Sie mit dem Info-Symbol unten in der
   Seitenleiste.
 - Übersicht, Stammprofil, Anschreiben, Bewerbungen, Export, Ratgeber und KI-Einstellungen **fehlen**. Öffnen Sie eine dieser
   Seiten über eine Adresse, leitet Vitafolio Sie zur App-Administration um.
 - Die kurze **Einführung** beim ersten Start gibt es nur für Personenkonten, weil sie die Bewerbungsseiten vorstellt. Die
   **Hinweise** auf den Seiten der Administration gibt es auch hier.
+
+![Die Seitenleiste eines Administrator-Kontos](bilder/seitenleiste-admin.png)
+
+Die Seite „Mein Konto“ hat zwei Reiter: „Darstellung“ und „Sicherheit“.
+
+![Die Seite „Mein Konto“ eines Administrators](bilder/mein-konto-admin.png)
 
 Wollen Sie als Administrator selbst Bewerbungen schreiben, brauchen Sie ein zweites, normales Konto (Abschnitt 14.2).
 
@@ -695,7 +713,7 @@ bis Sie in einem Feld die Eingabetaste drücken). Dann zeigt Vitafolio alle Prob
 
 ## 8.2 Persönliche Daten und Foto
 
-1. Öffnen Sie in der Seitenleiste den Bereich **Persönliches** (siehe Abbildung 5).
+1. Öffnen Sie in der Seitenleiste den Bereich **Persönliches** (siehe Abbildung 11).
 2. Tragen Sie Vorname und Nachname ein. Beide sind nötig, bevor Vitafolio etwas speichern kann.
 3. Alle anderen Felder füllen Sie nach Bedarf.
 4. Schreiben Sie im Feld **Kurzprofil / Über mich** wenige prägnante Sätze über Ihre Schwerpunkte oder Ihre Motivation.
@@ -707,7 +725,7 @@ Stammprofil, schickt Vitafolio zuerst ab, was noch wartet.
 
 ### Die Anzeige zum Speichern
 
-Rechts oben im Kasten „Persönliche Daten“ steht in einer Zeile, wie es um das Speichern steht (siehe Abbildung 5). Sie
+Rechts oben im Kasten „Persönliche Daten“ steht in einer Zeile, wie es um das Speichern steht (siehe Abbildung 11). Sie
 wechselt nicht ihre Größe, nichts im Formular verrutscht:
 
 | Anzeige | Bedeutung | Was Sie tun |
@@ -776,7 +794,7 @@ gleich. So legen Sie einen Eintrag an:
 1. Öffnen Sie den Bereich in der Seitenleiste, zum Beispiel **Berufserfahrung**.
 2. Klicken Sie auf **Station hinzufügen**. In den anderen Bereichen heißt der Knopf etwas anders, zum Beispiel
    **Ausbildung hinzufügen**.
-3. Füllen Sie das Fenster aus (siehe Abbildung 6). Die Pflichtfelder sind mit * markiert.
+3. Füllen Sie das Fenster aus (siehe Abbildung 12). Die Pflichtfelder sind mit * markiert.
 4. Klicken Sie auf **Speichern**.
 
 Anders als die persönlichen Daten speichern diese Einträge nicht beim Tippen. Ein Eintrag im Fenster gilt erst, wenn Sie
@@ -820,7 +838,7 @@ So funktioniert es:
 Ist alles lückenlos, sehen Sie die Meldung „Lücken-Check bestanden“. Gibt es Lücken, sehen Sie zum Beispiel „Lücken-Analyse:
 2 Lücken im zeitlichen Ablauf gefunden“.
 
-1. Klicken Sie auf **Details & Tipps anzeigen** (siehe Abbildung 7).
+1. Klicken Sie auf **Details & Tipps anzeigen** (siehe Abbildung 13).
 2. Lesen Sie, von wann bis wann die Lücke geht und zwischen welchen beiden Stationen sie liegt.
 3. Klicken Sie bei Bedarf auf **+ Berufliche Neuorientierung** oder **+ Weiterbildung & Qualifizierung**.
 4. Es öffnet sich das Fenster für eine neue Station. Beginn und Ende sind schon passend eingetragen.
@@ -837,7 +855,7 @@ Wer zum ersten Mal einen Lebenslauf anlegt, kann sich führen lassen. Klicken Si
 Assistent offen ist, ist in der Seitenleiste kein Bereich hervorgehoben. Ein Klick auf einen Bereich dort verlässt den Assistenten
 und öffnet den Bereich.
 
-Der Assistent hat fünf Schritte (siehe Abbildung 8):
+Der Assistent hat fünf Schritte (siehe Abbildung 14):
 
 1. **Stammdaten & Kontakt:** Name, Kontaktdaten, Anschrift und Kurzprofil.
 2. **Berufserfahrung:** die beruflichen Stationen.
@@ -855,7 +873,7 @@ Zertifikate, Interessen und eigene Abschnitte gibt es nur in der klassischen Ans
 ## 8.6 Vorschau, Design und Export
 
 Im Bereich **Vorschau & Export** (im Assistenten: Schritt 5) sehen Sie links die Einstellungen und rechts die Vorschau
-Ihres Lebenslaufs als PDF (siehe Abbildung 9). Die Vorschau aktualisiert sich kurz nach jeder Änderung
+Ihres Lebenslaufs als PDF (siehe Abbildung 15). Die Vorschau aktualisiert sich kurz nach jeder Änderung
 von selbst. Mit **Vorschau aktualisieren** erzwingen Sie das.
 
 Die Vorschau entsteht aus dem, was auf dem Server gespeichert ist. Ist beim Öffnen eine Eingabe bei den persönlichen Daten
@@ -944,8 +962,7 @@ Serif 4 und IBM Plex Serif. Alle sind frei lizenziert (SIL Open Font License) un
 > Diese Auswahl gilt für die Vorschau und den Export an dieser Stelle. Für eine einzelne Bewerbung legen Sie Design und
 > Sprache beim Anlegen der Bewerbung fest (Kapitel 10).
 
-
-**Der Bereich „Inhalt“.** Unter den Einstellungen steht der Bereich **Inhalt**. Er zeigt, was Ihr Lebenslauf aus dem Stammprofil weglässt oder kürzt. Die **Empfehlung** von
+**Der Bereich „Inhalt“.** Unter den Einstellungen steht der Bereich **Inhalt** (siehe Abbildung 16). Er zeigt, was Ihr Lebenslauf aus dem Stammprofil weglässt oder kürzt. Die **Empfehlung** von
 Vitafolio (dieselben Faustregeln wie in Abschnitt 10.8) wirkt hier in der **Vorschau und im Export**, in PDF **und** Word: Es steht nur, was noch relevant ist. Ihr Stammprofil
 bleibt unverändert, und der Austausch im JSON-Resume-Format (Abschnitt 8.7) ist immer vollständig.
 
@@ -955,6 +972,8 @@ bleibt unverändert, und der Austausch im JSON-Resume-Format (Abschnitt 8.7) ist
 - **Wieder der Empfehlung folgen** (nur bei einem Eintrag mit Ihrer eigenen Entscheidung) nimmt Ihre Entscheidung zurück.
 - **Anpassen** öffnet dasselbe Fenster wie bei einer Bewerbung (Abschnitt 10.8): jede Station und Ausbildung ausführlich, kurz oder weggelassen, Zertifikate und Abschnitte an oder aus.
 - **Alles einblenden** schaltet die Empfehlung aus: Alles steht im Lebenslauf. Dort steht dann „Die Empfehlung ist aus.“, und der Knopf heißt **Empfehlung anwenden**. Damit schalten Sie sie wieder ein.
+
+![Der Bereich „Inhalt“ in Vorschau & Export](bilder/vorschau-inhalt.png)
 
 Jede Änderung wird **sofort gespeichert**, danach zeichnet sich die Vorschau neu. Eine Korrektur gilt **dauerhaft** und auch für **neue Bewerbungen**: Ein Eintrag, den Sie hier wieder
 eingeblendet haben, bleibt auch im Vorschlag für eine neue Bewerbung drin.
@@ -981,7 +1000,7 @@ Dokument verlangt.
 **JSON Resume** ist ein offenes Dateiformat für Lebensläufe, das auch andere Programme lesen. Damit holen Sie Ihre Daten
 aus Vitafolio heraus oder bringen Daten von anderswo hinein. Ihr Foto ist nicht Teil dieser Datei.
 
-Klicken Sie oben im Stammprofil auf **JSON Resume**. Es öffnet sich ein Fenster mit zwei Seiten (siehe Abbildung 10).
+Klicken Sie oben im Stammprofil auf **JSON Resume**. Es öffnet sich ein Fenster mit zwei Seiten (siehe Abbildung 17).
 
 **Exportieren:**
 
@@ -1035,7 +1054,7 @@ roten Papierkorb-Knopf in der oberen rechten Ecke der Karte löschen Sie es nach
 ## 9.2 Die Felder
 
 Der Editor hat zwei Reiter: **Inhalt** und **PDF-Vorschau**. Im ersten Reiter füllen Sie diese Felder aus
-(siehe Abbildung 11 und Abbildung 12):
+(siehe Abbildung 18 und Abbildung 19):
 
 | Bereich | Felder |
 |---|---|
@@ -1116,7 +1135,7 @@ genannt): eine einzige PDF-Datei aus Deckblatt, Anschreiben, Lebenslauf und Anla
 ## 10.1 Eine Bewerbung anlegen
 
 1. Öffnen Sie **Bewerbungen** in der Seitenleiste.
-2. Klicken Sie auf **Neue Bewerbung** (siehe Abbildung 13).
+2. Klicken Sie auf **Neue Bewerbung** (siehe Abbildung 20).
 3. Tragen Sie **Stellenbezeichnung*** und **Unternehmen*** ein. Alles andere ist freiwillig: Standort, Gehaltsvorstellung,
    Ansprechpartner mit E-Mail und Telefon, Link zur Stellenausschreibung.
 4. Wählen Sie den **Aktuellen Status**. Meist ist es „Entwurf“.
@@ -1131,7 +1150,7 @@ Die Angaben einer Bewerbung ändern Sie später jederzeit, auch das zugeordnete 
 
 1. Öffnen Sie die **Details** der Bewerbung (Abschnitt 10.3).
 2. Klicken Sie auf **Bearbeiten**.
-3. Ändern Sie die Angaben im Fenster (siehe Abbildung 14). Es sieht aus wie beim Anlegen, nur ohne das Feld für den Status.
+3. Ändern Sie die Angaben im Fenster (siehe Abbildung 21). Es sieht aus wie beim Anlegen, nur ohne das Feld für den Status.
 4. Klicken Sie auf **Speichern**.
 
 ![Die Angaben einer Bewerbung ändern](bilder/tracker-bearbeiten.png)
@@ -1142,7 +1161,7 @@ Den **Status** ändern Sie weiterhin in den Details (Abschnitt 10.3).
 
 Oben auf der Seite zählen Kästchen Ihre Bewerbungen: gesamt, Entwurf, Beworben, Gespräch, Angebot, Abgeschlossen und
 „Nachfassen fällig“. Darunter finden Sie die Suche und den Statusfilter. Die Suche findet Unternehmen, Stellenbezeichnungen
-und Orte. Rechts wechseln Sie die Ansicht (siehe Abbildung 15).
+und Orte. Rechts wechseln Sie die Ansicht (siehe Abbildung 22).
 
 **Kanban-Board** (so heißt eine Tafel mit Spalten, in der jede Karte einer Bewerbung entspricht) mit sechs Spalten:
 
@@ -1154,6 +1173,9 @@ und Orte. Rechts wechseln Sie die Ansicht (siehe Abbildung 15).
 | Gespräch | Ein Vorstellungsgespräch steht an oder hat stattgefunden. |
 | Angebot | Sie haben ein Angebot erhalten. |
 | Abgeschlossen | Absagen und zurückgezogene Bewerbungen |
+
+In einem breiten Fenster stehen die sechs Spalten nebeneinander. In einem schmaleren Fenster ordnet Vitafolio sie in zwei oder drei
+Reihen an. Es wird nichts abgeschnitten.
 
 In der Spalte **Abgeschlossen** zeigt jede Karte zusätzlich ihren Status: **Absage** oder **Zurückgezogen**. Zusammen mit dem
 Wort steht ein eigenes Symbol, damit Sie beides nicht verwechseln.
@@ -1170,7 +1192,7 @@ hin), erscheinen zwei kleine Symbole: **Dossier ansehen** und **Dossier herunter
 ## 10.3 Status und Verlauf
 
 Die Details einer Bewerbung haben drei Reiter: **Bewerbungsdetails**, **Verlauf & Ereignisse** und **Bewerbungs-Dossier**
-(siehe Abbildung 16).
+(siehe Abbildung 23).
 
 **Den Status ändern:** Wählen Sie oben im Fenster unter **Aktueller Status** einen der sieben Status: Entwurf, Beworben,
 Eingangsbestätigung, Vorstellungsgespräch, Angebot erhalten, Absage oder Zurückgezogen. Vitafolio trägt den Wechsel mit Datum
@@ -1223,7 +1245,7 @@ Im Reiter **Bewerbungs-Dossier** der Details gibt es drei Knöpfe:
   zuerst diese **abgelegte Fassung**. Eine Marke über der Vorschau sagt, was Sie sehen: „Abgelegte Fassung“ oder „Heutiger
   Stand“. Mit **Heutigen Stand ansehen** erzeugt Vitafolio die Mappe neu aus Ihren aktuellen Unterlagen. Mit **Zurück zur
   abgelegten Fassung** wechseln Sie zurück. Ist noch nichts abgelegt, sehen Sie gleich den heutigen Stand (siehe
-  Abbildung 17).
+  Abbildung 24).
 - **Snapshot aktualisieren** friert den Stand neu ein (Abschnitt 10.6).
 
 ![Das Fenster „Dossier ansehen“ mit der Marke für die abgelegte Fassung](bilder/dossier-ansicht.png)
@@ -1257,7 +1279,7 @@ abrufbar. Gibt es noch keinen, legt der Knopf ihn an.
 **Anlagen** sind Nachweise wie Arbeitszeugnisse, Abschlüsse, Zertifikate und Arbeitsproben. Sie laden sie einmal hoch und hängen
 sie dann an beliebig viele Bewerbungen.
 
-1. Klicken Sie auf der Seite **Bewerbungen** oben auf **Anlagen & Zeugnisse** (siehe Abbildung 18).
+1. Klicken Sie auf der Seite **Bewerbungen** oben auf **Anlagen & Zeugnisse** (siehe Abbildung 25).
 2. Geben Sie eine **Bezeichnung** ein, zum Beispiel „Arbeitszeugnis Beispiel GmbH 2025“.
 3. Wählen Sie die **Kategorie**: Arbeitszeugnis, Abschluss / Diplom, Zertifikat / Schulung, Referenzschreiben, Arbeitsprobe oder
    Sonstiges.
@@ -1274,7 +1296,10 @@ Was Sie wissen sollten:
 - Erlaubt sind **PDF, PNG, JPEG und WebP**, jeweils bis **20 MB**. Eine PDF darf bis zu 100 Seiten haben, ein Bild höchstens
   8000 Pixel je Seite und 40 Megapixel.
 - Vitafolio **probiert jede Anlage beim Hochladen aus**. Eine beschädigte oder mit Passwort geschützte PDF weist es sofort
-  mit einer Meldung ab. Speichern Sie die Datei dann neu, zum Beispiel über „Als PDF drucken“.
+  mit einer Meldung ab, ebenso eine PDF, die entpackt mehr als 256 MB ergäbe oder ein Bild mit mehr als 100 Megapixeln enthält.
+  Speichern Sie die Datei dann neu, zum Beispiel über „Als PDF drucken“.
+- Eine PDF, die sich ohne Passwort öffnen lässt und nur **gegen Bearbeiten geschützt** ist, nimmt Vitafolio an. Ihren Inhalt
+  kann es nur abschätzen. Ist sie dafür zu groß, sagt eine Meldung das; speichern Sie sie dann ebenso neu.
 - In der Mappe erscheinen **alle Seiten** einer PDF.
 - Bei der Bewerbung gibt es zu jeder Anlage eine **Empfehlung** („beilegen“ oder „eher weglassen“) mit einem Grund. Wie sie entsteht, steht in Abschnitt 10.8.
 - Pro Konto stehen 250 MB für Anlagen zur Verfügung. Bei einer Docker-Installation kann der Betreiber diese Grenze ändern.
@@ -1292,9 +1317,11 @@ Gibt es nichts vorzuschlagen, bleibt der Lebenslauf vollständig. **Bestehende B
 Sie es sehen und speichern.
 
 Neben der Zeile stehen zwei Knöpfe: **Anpassen** öffnet das Fenster „Inhalt des Lebenslaufs“, **Alles vollständig** nimmt alle Auswahlen zurück,
-sodass wieder das ganze Stammprofil gilt.
+sodass wieder das ganze Stammprofil gilt (siehe Abbildung 26).
 
-**Das Fenster „Inhalt des Lebenslaufs“.** Oben stehen die Berufsjahre laut Stammprofil und die Empfehlung für Ihre Stufe (Berufseinstieg, einige Jahre,
+![Die Zeile „Inhalt des Lebenslaufs“ mit den Knöpfen „Anpassen“ und „Alles vollständig“](bilder/vorschlag-zeile.png)
+
+**Das Fenster „Inhalt des Lebenslaufs“** (siehe Abbildung 27)**.** Oben stehen die Berufsjahre laut Stammprofil und die Empfehlung für Ihre Stufe (Berufseinstieg, einige Jahre,
 lange Berufserfahrung). Darunter:
 
 - **Vorschlag übernehmen** setzt Auswahl und Anlagen nach dem Vorschlag. **Alles vollständig** nimmt die Auswahl zurück.
@@ -1302,12 +1329,17 @@ lange Berufserfahrung). Darunter:
 - Eine **Checkliste „Was in diese Bewerbung gehört“** mit sechs Punkten: Anschreiben, Lebenslauf, Arbeitszeugnisse, Zeugnis des höchsten Abschlusses,
   Zertifikate und Foto. Jeder Punkt trägt eine Marke: **Vorhanden**, **Fehlt**, **Freiwillig** oder **Nicht nötig**, dazu einen kurzen Hinweis. Das ist
   eine Empfehlung nach gängigen Ratgebern, keine Vorgabe.
+
+![Empfehlung und Checkliste im Fenster „Inhalt des Lebenslaufs“](bilder/lebenslauf-inhalt.png)
+
 - **Berufserfahrung** und **Ausbildung:** Jeder Eintrag hat drei Stufen: **Ausführlich** zeigt alles, **Kurz** lässt die Beschreibung weg, **Weglassen** nimmt
   den Eintrag heraus. Unter dem Eintrag steht der Vorschlag mit seinem Grund, zum Beispiel „Endete vor über 10 Jahren“. Wählen Sie etwas anderes, erscheint die
-  Marke **Weicht ab**.
+  Marke **Weicht ab** (siehe Abbildung 28).
 - **Zertifikate:** Jedes hat einen Schalter. Ein bedeutet: steht im Lebenslauf, Aus bedeutet: wird weggelassen.
 - **Abschnitte:** Kurzprofil, Kenntnisse, Sprachen, Interessen & Aktivitäten und Ihre eigenen Abschnitte lassen sich einzeln ein- und ausschalten.
 - **Fertig** schließt das Fenster. Gespeichert wird die Auswahl mit der Bewerbung, mit **Speichern** im Bewerbungsfenster.
+
+![Berufserfahrung und Ausbildung im Fenster „Inhalt des Lebenslaufs“](bilder/lebenslauf-auswahl.png)
 
 Die Auswahl gilt für den **Lebenslauf in der Mappe** (Vorschau, Herunterladen und der eingefrorene Stand, Abschnitt 10.6). Ein schon eingefrorener
 Stand ändert sich nicht, wenn Sie später die Auswahl oder das Stammprofil ändern. Der Lebenslauf, den Sie unter **Vorschau & Export** im Stammprofil
@@ -1377,7 +1409,7 @@ sprechen wie OpenAI.
 ## 11.2 Die KI einrichten
 
 1. Klicken Sie in der Seitenleiste auf **KI-Einstellungen**.
-2. Wählen Sie unter **KI-Anbieter** Ihren Weg (siehe Abbildung 19).
+2. Wählen Sie unter **KI-Anbieter** Ihren Weg (siehe Abbildung 29).
 3. Tragen Sie je nach Anbieter ein:
    - **Modell:** Bei OpenAI, Anthropic und Gemini können Sie das Feld leer lassen. Dann nimmt Vitafolio das Standardmodell des
      Anbieters. Bei Ollama, LM Studio und dem eigenen Endpunkt müssen Sie den Namen des Modells eintragen, das Sie
@@ -1411,7 +1443,7 @@ ist standardmäßig an.
 
 ## 11.4 So arbeiten Sie mit dem Assistenten
 
-Es öffnet sich ein Fenster (siehe Abbildung 20). Oben sehen Sie den gewählten Anbieter, mit **Ändern** kommen Sie zu den Einstellungen.
+Es öffnet sich ein Fenster (siehe Abbildung 30). Oben sehen Sie den gewählten Anbieter, mit **Ändern** kommen Sie zu den Einstellungen.
 Je nach Aufgabe fragt das Fenster nach Angaben wie Zielposition, Unternehmen, Ansprechpartner, Stil und dem Text der
 Stellenanzeige. Füllen Sie aus, was Sie haben.
 
@@ -1475,7 +1507,7 @@ Ein Administrator kann **einen** KI-Zugang für alle Konten einrichten, in der D
 eigenen eingerichtet hat, kann dann direkt damit arbeiten. Kopieren und Einfügen geht immer. Ein eigener Dienst eines Kontos hat immer Vorrang.
 
 1. Öffnen Sie **App-Administration** und den Reiter **Einstellungen**.
-2. Suchen Sie den Bereich **KI-Zugang des Servers** (siehe Abbildung 21).
+2. Suchen Sie den Bereich **KI-Zugang des Servers** (siehe Abbildung 31).
 3. Schalten Sie **KI-Zugang des Servers verwenden** ein.
 4. Wählen Sie Anbieter, Modell, gegebenenfalls Adresse und API-Schlüssel wie in Abschnitt 11.2.
 5. Klicken Sie auf **KI-Zugang speichern**.
@@ -1531,16 +1563,19 @@ Dafür brauchen Sie eine **Authenticator-App** auf Ihrem Handy. Das ist eine App
 sechsstelligen Code erzeugt. Installieren Sie sie, bevor Sie anfangen.
 
 1. Klicken Sie unter „Zwei-Faktor-Anmeldung“ auf **Einrichtung starten**.
-2. Es erscheint ein **QR-Code** (siehe Abbildung 22). Das ist ein Quadrat aus schwarzen und weißen Punkten, das die App mit
+2. Es erscheint ein **QR-Code** (siehe Abbildung 32). Das ist ein Quadrat aus schwarzen und weißen Punkten, das die App mit
    der Handy-Kamera einliest.
 3. Scannen Sie den QR-Code mit Ihrer Authenticator-App. Geht das nicht, tippen Sie den **Schlüssel zum Eintippen** unter
    dem Bild von Hand in die App ein. Der Knopf „Kopieren“ daneben hilft dabei.
-4. Die App zeigt jetzt einen sechsstelligen Code. Geben Sie ihn im Feld **Code aus der App** ein.
-5. Klicken Sie auf **Aktivieren**.
+4. Geben Sie im Feld **Aktuelles Passwort** Ihr Passwort ein. Vitafolio fragt damit, ob wirklich Sie die Einrichtung
+   starten. (Richtet Vitafolio die Zwei-Faktor-Anmeldung direkt nach der Anmeldung ein, weil der Administrator sie verlangt,
+   fehlt dieses Feld.)
+5. Die App zeigt jetzt einen sechsstelligen Code. Geben Sie ihn im Feld **Code aus der App** ein.
+6. Klicken Sie auf **Aktivieren**.
 
 ![Zwei-Faktor-Anmeldung einrichten: QR-Code und Code](bilder/zwei-faktor-einrichten.png)
 
-Danach zeigt Vitafolio **zehn Wiederherstellungscodes** (siehe Abbildung 23). Das sind Notfall-Codes für den Fall, dass
+Danach zeigt Vitafolio **zehn Wiederherstellungscodes** (siehe Abbildung 33). Das sind Notfall-Codes für den Fall, dass
 Sie das Handy verlieren.
 
 1. Klicken Sie auf **Kopieren** und fügen Sie die Codes in Ihren Passwort-Manager ein, oder schreiben Sie sie auf.
@@ -1570,7 +1605,7 @@ Verlangt der Administrator die Zwei-Faktor-Anmeldung für alle (Abschnitt 14.5),
 
 ## 12.5 Angemeldete Geräte ansehen und beenden
 
-Unter „Angemeldete Geräte“ steht jede Anmeldung Ihres Kontos (siehe Abbildung 24): das Gerät (zum Beispiel „Chrome ·
+Unter „Angemeldete Geräte“ steht jede Anmeldung Ihres Kontos (siehe Abbildung 34): das Gerät (zum Beispiel „Chrome ·
 Windows“), die IP-Adresse, seit wann Sie dort angemeldet sind und wann es zuletzt benutzt wurde. Ihr jetziges Gerät
 trägt die Markierung „Dieses Gerät“. Im Windows-Programm sehen Sie hier nur die Anmeldung dieses Programmfensters. Sie endet,
 wenn Sie das Programm schließen.
@@ -1621,7 +1656,7 @@ in der Datei `emergency-token` ab.
 
 # 13 Aussehen, Sprache und Datumsformat
 
-Öffnen Sie **Einstellungen** und den Reiter **Darstellung** (siehe Abbildung 25).
+Öffnen Sie **Einstellungen** und den Reiter **Darstellung** (siehe Abbildung 35).
 
 - **Farbschema:** „Hell“ oder „Dunkel“. Beim allerersten Start entscheidet die Einstellung Ihres Computers einmal, danach gilt Ihre Wahl. Den Schalter finden Sie
   auch unten in der Seitenleiste, im Bereich mit Ihrem Namen.
@@ -1680,7 +1715,7 @@ Bewerbungsdaten** anderer Konten: weder Stammprofil noch Anschreiben, Bewerbunge
 
 ## 14.1 Benutzer
 
-Der Reiter „Benutzer“ zeigt alle Konten (siehe Abbildung 26) mit Name, Rolle („Administrator“ oder „Benutzer“), Status
+Der Reiter „Benutzer“ zeigt alle Konten (siehe Abbildung 36) mit Name, Rolle („Administrator“ oder „Benutzer“), Status
 („Aktiv“ oder „Gesperrt“), Zwei-Faktor („Ein“ oder „Aus“) und der letzten Anmeldung.
 
 Am Ende jeder Zeile stehen vier Symbole. Sie zeigen beim Daraufzeigen ihren Namen. Die Zahlen in der Abbildung gehören zu diesen Punkten:
@@ -1696,10 +1731,10 @@ Am Ende jeder Zeile stehen vier Symbole. Sie zeigen beim Daraufzeigen ihren Name
 ## 14.2 Einen neuen Benutzer anlegen
 
 1. Klicken Sie auf **Benutzer anlegen**.
-2. Geben Sie Benutzername, Anzeigename und Passwort ein, wie in Abschnitt 5.1 (siehe Abbildung 27).
+2. Geben Sie Benutzername, Anzeigename und Passwort ein, wie in Abschnitt 5.1 (siehe Abbildung 37).
 3. Wählen Sie die **Rolle**: „Benutzer“ arbeitet mit den eigenen Bewerbungsdaten. „Administrator“ verwaltet Konten und die
    App, hat keine eigenen Bewerbungsdaten und sieht keine fremden.
-4. Klicken Sie auf **Anlegen**.
+4. Klicken Sie auf **Anlegen**. Bei der Rolle „Administrator“ fragt Vitafolio danach Ihr eigenes Passwort ab (Abschnitt 14.3).
 5. Geben Sie der Person das Passwort auf einem sicheren Weg weiter. Sie kann es danach selbst ändern (Abschnitt 12.1).
 
 ![Einen neuen Benutzer anlegen](bilder/benutzer-anlegen.png)
@@ -1720,13 +1755,25 @@ Zwei Schutzregeln verhindern, dass sich jemand aussperrt:
 - Der **letzte aktive Administrator** kann nicht gelöscht, gesperrt oder zum Benutzer herabgestuft werden.
 - Niemand kann das **eigene Konto** sperren, löschen oder sich selbst die Administrator-Rolle nehmen.
 
+Vier Aktionen bestätigen Sie mit **Ihrem eigenen Passwort** (und dem Code aus der Authenticator-App, wenn Ihre
+Zwei-Faktor-Anmeldung an ist): einen Administrator anlegen, ein Konto zum Administrator machen, ein neues Passwort setzen
+und die Zwei-Faktor-Anmeldung zurücksetzen. Dafür öffnet sich dasselbe Bestätigungsfenster wie bei den Sicherungen
+(Kapitel 15). Stimmt das Passwort nicht, sagt Vitafolio das in diesem Fenster und ändert nichts. Ein normales Konto anlegen,
+umbenennen, sperren oder wieder zum Benutzer machen geht ohne diese Bestätigung. So kann niemand, der nur an einem
+angemeldeten Gerät sitzt, sich ein zweites Administrator-Konto mit eigenem Passwort verschaffen.
+
+Ihr **eigenes** Passwort und Ihre **eigene** Zwei-Faktor-Anmeldung ändern Sie nicht hier, sondern unter „Mein Konto“
+(Abschnitte 12.1 und 12.4). Dort fragt Vitafolio nach Ihrem aktuellen Passwort. In Ihrer eigenen Zeile sind „Neues Passwort
+setzen“ und „Zwei-Faktor zurücksetzen“ deshalb gesperrt; zeigen Sie darauf, steht der Grund daneben. So kann niemand, der
+nur kurz an Ihrem angemeldeten Gerät sitzt, Ihr Passwort austauschen und damit Sicherungen herunterladen.
+
 ## 14.4 Gleiche Namen
 
 Ein Benutzername ist einmalig. Dabei spielt Groß- und Kleinschreibung keine Rolle: „Mira“ und „mira“ sind derselbe Name.
 
 ## 14.5 Einstellungen: Zugang und KI
 
-Im Reiter „Einstellungen“ gibt es zuerst den Bereich „Zugang“ (siehe Abbildung 28). In der Docker-Version hat er zwei Schalter, im
+Im Reiter „Einstellungen“ gibt es zuerst den Bereich „Zugang“ (siehe Abbildung 38). In der Docker-Version hat er zwei Schalter, im
 Windows-Programm nur den zweiten. Jede Änderung gilt sofort für die ganze App und speichert sich selbst. Ein grüner Schalter
 mit „Ein“ ist an, ein roter mit „Aus“ ist aus.
 
@@ -1749,7 +1796,7 @@ Weiter unten steht der Bereich **KI-Zugang des Servers** (Abschnitt 11.6), in be
 
 ## 14.6 Das Aktivitätsprotokoll
 
-Das Aktivitätsprotokoll hält fest, **wer wann was getan hat** (siehe Abbildung 29). Dazu gehören Anmeldungen und
+Das Aktivitätsprotokoll hält fest, **wer wann was getan hat** (siehe Abbildung 39). Dazu gehören Anmeldungen und
 fehlgeschlagene Anmeldungen, Abmeldungen, Änderungen an Konten und Einstellungen, die Zwei-Faktor-Anmeldung, und alles
 rund um Sicherungen (auch die automatischen). In der App kann niemand Einträge ändern oder löschen.
 
@@ -1773,7 +1820,7 @@ Ein Administrator-Konto hat keine Bewerbungsdaten. Dafür gelten diese Regeln:
 - **Rolle ändern:** Aus einem Personenkonto wird nur dann ein Administrator-Konto, wenn es **noch keine Bewerbungsdaten** hat.
   Als Bewerbungsdaten zählt: eine Bewerbung, ein Anschreiben, eine Anlage, ein eigener KI-Zugang oder ein Stammprofil, in dem
   etwas eingetragen ist (Name, Kontaktdaten, Foto oder ein Baustein). Ein leeres Profil, das Vitafolio von selbst anlegt, zählt nicht.
-- **Gesperrte Rolle:** Hat ein Konto Bewerbungsdaten, ist die Rolle „Administrator“ im Fenster „Bearbeiten“ gesperrt. Zeigen
+- **Gesperrte Rolle:** Hat ein Konto Bewerbungsdaten, ist die Rolle „Administrator“ im Fenster „Bearbeiten“ gesperrt (siehe Abbildung 40). Zeigen
   Sie darauf, nennt ein Hinweis den Grund: „Dieses Konto hat eigene Bewerbungsdaten und kann deshalb kein Administrator
   werden.“
 - **Von Administrator zu Benutzer** ist jederzeit möglich, solange es noch einen anderen aktiven Administrator gibt
@@ -1783,6 +1830,8 @@ Ein Administrator-Konto hat keine Bewerbungsdaten. Dafür gelten diese Regeln:
 - **Seiten mit Bewerbungsdaten** (Stammprofil, Anschreiben, Bewerbungen, Anlagen, KI-Einstellungen) lehnt Vitafolio für ein
   Administrator-Konto ab. Die Meldung lautet: „Administrator-Konten verwalten nur die App und haben keine eigenen
   Bewerbungsdaten. Melden Sie sich mit einem normalen Konto an, um Bewerbungen zu bearbeiten.“
+
+![Die gesperrte Rolle „Administrator“ bei einem Konto mit Bewerbungsdaten](bilder/benutzer-rolle-gesperrt.png)
 
 # 15 Datensicherung
 
@@ -1804,7 +1853,7 @@ Die Seite hat drei Teile: „Automatisch sichern“, „Die nächsten 7 Tage“ 
 
 ## 15.1 Automatisch sichern
 
-Hier legen Sie fest, wann Vitafolio von allein sichert (siehe Abbildung 30). Die Zahlen in der Abbildung gehören zu den Punkten der Liste darunter.
+Hier legen Sie fest, wann Vitafolio von allein sichert (siehe Abbildung 41). Die Zahlen in der Abbildung gehören zu den Punkten der Liste darunter.
 
 ![Automatisch sichern: der Zeitplan](bilder/zeitplan.png)
 
@@ -1849,7 +1898,7 @@ Was Sie wissen sollten:
 
 ## 15.2 Die Wochenvorschau
 
-Der Bereich „Die nächsten 7 Tage“ zeigt, wann in der nächsten Woche gesichert wird (siehe Abbildung 31). Jede Zeile ist ein
+Der Bereich „Die nächsten 7 Tage“ zeigt, wann in der nächsten Woche gesichert wird (siehe Abbildung 42). Jede Zeile ist ein
 Tag, jeder Strich eine geplante Sicherung, daneben stehen die genauen Uhrzeiten. Die Vorschau ändert sich live, während
 Sie den Zeitplan bearbeiten. Solange Sie nicht gespeichert haben, steht dort „Vorschau, nicht gespeichert“.
 
@@ -1859,7 +1908,7 @@ Darunter stehen die Zeitzone und der Sicherungsordner.
 
 ## 15.3 Sicherungen ansehen, machen, herunterladen, hochladen, löschen
 
-Der Bereich „Sicherungen“ zeigt alle Sicherungen, die neueste zuerst (siehe Abbildung 32). Jede hat einen Zeitpunkt, eine
+Der Bereich „Sicherungen“ zeigt alle Sicherungen, die neueste zuerst (siehe Abbildung 43). Jede hat einen Zeitpunkt, eine
 **Art** und eine Größe. Sicherungen aus früheren Versionen tragen zusätzlich die Marke **„Nur Datenbank“**: Sie enthalten keine
 Dateien. Die Arten sind:
 
@@ -1910,7 +1959,7 @@ lässt sich nicht rückgängig machen. Die laufende App ist davon nicht betroffe
 Beim Wiederherstellen ersetzen Sie die jetzigen Daten durch den Stand einer Sicherung.
 
 1. Klicken Sie in der Zeile der gewünschten Sicherung auf **Wiederherstellen**.
-2. Lesen Sie, was passiert (siehe Abbildung 33).
+2. Lesen Sie, was passiert (siehe Abbildung 44).
 3. Geben Sie Ihr aktuelles Passwort ein (und den Code, falls nötig).
 4. Klicken Sie auf **Wiederherstellen**.
 
@@ -1960,7 +2009,7 @@ demselben Rechner spielt das keine Rolle.
 
 ## 15.6 Wo liegen die Sicherungen?
 
-Im **Sicherungsordner**, den Sie in Abbildung 31 sehen. Er hat Unterordner: `recent` (die neuesten Sicherungen), `daily`
+Im **Sicherungsordner**, den Sie in Abbildung 42 sehen. Er hat Unterordner: `recent` (die neuesten Sicherungen), `daily`
 (je eine pro Tag) und `uploaded` (hochgeladene). Die Dateien heißen zum Beispiel `app-20261104-020000-scheduled.zip`
 (Datum, Uhrzeit, Art). Ältere Sicherungen aus früheren Versionen enden auf `.db`.
 
@@ -1990,7 +2039,7 @@ suchen:
 
 1. Melden Sie sich als Administrator an.
 2. Klicken Sie unten in der Seitenleiste auf das **Info-Symbol**. Es öffnet die Seite „Über“. Oben steht die **Update-Karte** (siehe
-   Abbildung 36).
+   Abbildung 47).
 3. Klicken Sie in der Karte auf **Nach Updates suchen**.
 4. Lesen Sie in der Karte das Ergebnis.
 
@@ -2026,7 +2075,7 @@ Das Suchen per Knopf ist auf einmal alle 30 Sekunden begrenzt. Klicken Sie öfte
 Schlägt eine Suche fehl, zum Beispiel weil GitHub nicht erreichbar ist, zeigt Vitafolio die vollständige Meldung in einem Fenster.
 Sie lässt sich kopieren.
 
-**Automatisch nach Updates suchen.** Öffnen Sie **App-Administration**, Reiter **Updates** (siehe Abbildung 34). Oben stehen die
+**Automatisch nach Updates suchen.** Öffnen Sie **App-Administration**, Reiter **Updates** (siehe Abbildung 45). Oben stehen die
 installierte Version mit ihrem Kanal, der Zeitpunkt der letzten Prüfung und der Knopf **Jetzt nach Updates suchen**. Darunter stellen
 Sie ein, wann Vitafolio von selbst sucht:
 
@@ -2142,7 +2191,7 @@ Versionen nicht aus Versehen hinaus. Eine Beta erkennen Sie am **β**, ein Night
 
 ## 16.5 „Was ist neu“
 
-Nach einem Update zeigt Vitafolio beim ersten Start ein Fenster **Neu in …** mit dem, was sich geändert hat (siehe Abbildung 35).
+Nach einem Update zeigt Vitafolio beim ersten Start ein Fenster **Neu in …** mit dem, was sich geändert hat (siehe Abbildung 46).
 Die Hinweise sind nach **Bereichen der App** gegliedert, zum Beispiel nach Stammprofil, Bewerbungen oder Datensicherung. Vor jeder
 Zeile steht eine farbige Marke mit der Art der Änderung: Neu, Geändert, Behoben, Sicherheit, Entfernt oder Veraltet. Kleine
 allgemeine Verbesserungen stehen zuletzt unter „Allgemein“. Administratoren sehen zusätzlich einen Block **Für Administratoren** mit
@@ -2181,7 +2230,7 @@ finden Sie es als Datei.
 ## 17.2 Über Vitafolio: Version, Lizenz und Quellcode
 
 **Über** ist eine Seite für sich. Sie öffnen sie mit dem **Info-Symbol** unten in der Seitenleiste. Es steht im Bereich mit Ihrem
-Namen, neben dem Knopf „Abmelden“. Zeigen Sie darauf, nennt ein kleiner Text die Versionsnummer. Die Seite nennt (siehe Abbildung 36):
+Namen, neben dem Knopf „Abmelden“. Zeigen Sie darauf, nennt ein kleiner Text die Versionsnummer. Die Seite nennt (siehe Abbildung 47):
 
 - **Update-Karte** (nur für Administratoren, ganz oben): Sie zeigt, ob es ein Update gibt, und bietet **Nach Updates suchen** (Kapitel 16).
   Darunter stehen die Links **Was ist neu anzeigen** und **Einstellungen für Updates**.
@@ -2210,14 +2259,18 @@ Vitafolio erklärt sich beim Benutzen selbst, in zwei Stufen. Beide sind freiwil
 Stammprofil, das Anschreiben, Bewerbungen und Mappe, der Ratgeber und die Hilfe. Mit **Weiter** und **Zurück** wechseln Sie die Schritte, **Überspringen** schließt die
 Einführung. Auf manchen Schritten führen Knöpfe weiter, zum Beispiel **Zum Stammprofil** oder **Handbuch öffnen**. Sie öffnet sich erst, wenn kein anderes
 Fenster (zum Beispiel „Neu in …“) offen ist. Ein Administrator-Konto bekommt die Einführung nicht, denn sie stellt die Seiten mit
-Bewerbungsdaten vor. Auf den Seiten der App-Administration zeigt Vitafolio ihm stattdessen Hinweise.
+Bewerbungsdaten vor. Auf den Seiten der App-Administration zeigt Vitafolio ihm stattdessen Hinweise. Das Fenster der Einführung zeigt Abbildung 48.
+
+![Das Fenster der Einführung](bilder/einfuehrung.png)
 
 **Die Hinweise.** Bei jedem ersten Besuch einer Seite zeigt Vitafolio kleine Karten direkt an den Bedienelementen, zum Beispiel an den Bereichen des
 Stammprofils, an der Design-Auswahl oder an der Liste der Bewerbungen. Eine Karte sagt „Hinweis 2 von 4“ und erklärt ein Bedienelement. Mit **Weiter**
 gehen Sie zum nächsten, mit **Ausblenden** schließen Sie alle. Auf der Karte stehen außerdem **Einführung zeigen** und **Handbuch öffnen**. Hinweise gibt es auf der
 Übersicht, im Ratgeber, im Stammprofil (Bereiche, Berufserfahrung, Vorschau & Export), bei den Anschreiben, in der Bewerbungsübersicht und in den Einstellungen. Ein
 Bedienelement, das gerade nicht auf der Seite steht (zum Beispiel eine Liste ohne Einträge), wird übersprungen. In den Assistenten gibt es keine Hinweise, weil Sie dort
-mitten in einer Aufgabe sind.
+mitten in einer Aufgabe sind. Eine Hinweiskarte mit dem hervorgehobenen Bedienelement zeigt Abbildung 49.
+
+![Ein Hinweis an einem Bedienelement](bilder/hinweiskarte.png)
 
 **Hinweise zu dieser Seite.** Oben rechts auf jeder Seite steht neben dem Buch das **Fragezeichen** (**Hinweise zu dieser Seite**). Es zeigt die Hinweise der offenen Seite noch einmal.
 Mit einem Personenkonto startet es auf einer Seite ohne Hinweise die Einführung. Ein Administrator-Konto hat keine Einführung, und jede Seite, die es erreicht, hat eigene Hinweise.
@@ -2288,7 +2341,7 @@ diesen Ordner.
 
 ## 19.1 Fehlermeldungen kopieren
 
-Vitafolio zeigt Fehlermeldungen **vollständig** und in verständlichen Worten (siehe Abbildung 37). Hinter dem Satz steht in Klammern der
+Vitafolio zeigt Fehlermeldungen **vollständig** und in verständlichen Worten (siehe Abbildung 50). Hinter dem Satz steht in Klammern der
 **Fehlercode**, zum Beispiel „(auth.invalid_credentials)“. Er ist in jeder Sprache gleich, und Sie können damit suchen. Jede Meldung
 hat einen Knopf **Kopieren**. Er kopiert die ganze Meldung mit den technischen Einzelheiten, dem Fehlercode, der Programmversion und
 der Zeit. Fügen Sie den Text in Ihre Nachricht ein, wenn Sie Hilfe suchen.
@@ -2347,10 +2400,15 @@ Englisch, auch bei deutscher Oberfläche. Sie müssen auch dann funktionieren, w
 | „Die Sicherung ist zu groß für diesen Server (höchstens … MB und … Dateien). Die Grenze legt der Betreiber fest.“ | Die Datei hat mehr Inhalt, als der Betreiber erlaubt. | Der Betreiber kann die Grenzen erhöhen (Abschnitt 4.4). |
 | „Höchstens 10 hochgeladene Sicherungen – bitte erst eine löschen.“ | So viele hochgeladene Sicherungen gibt es schon. | Löschen Sie eine nicht mehr gebrauchte in der Liste (Abschnitt 15.3). |
 | „Auf dem Datenträger ist nicht genug Platz, um diese Sicherung auszupacken. Es wurde nichts verändert.“ | Der Datenträger ist zu voll. | Schaffen Sie Platz und versuchen Sie es noch einmal. |
-| „Passwort oder Code stimmt nicht. Es wurde nichts verändert.“ | Bei einer Sicherung (Herunterladen, Hochladen, Wiederherstellen, Löschen) war Ihre Bestätigung falsch. | Geben Sie Ihr aktuelles Passwort und, falls eingeschaltet, einen frischen Code ein. |
+| „Passwort oder Code stimmt nicht. Es wurde nichts verändert.“ | Bei einer Sicherung (Herunterladen, Hochladen, Wiederherstellen, Löschen) oder bei einer Aktion in der Benutzerverwaltung (Abschnitt 14.3) war Ihre Bestätigung falsch. | Geben Sie Ihr aktuelles Passwort und, falls eingeschaltet, einen frischen Code ein. |
 | „Die Wiederherstellung ist fehlgeschlagen. Der vorherige Stand wurde automatisch zurückgeholt …“ | Beim Wiederherstellen ging etwas schief. | Ihre Daten sind wie vorher. Die Sicherheitskopie, die die Meldung nennt, bleibt erhalten. Einzelheiten stehen im Protokoll. |
 | „Diese PDF-Datei lässt sich nicht lesen. Sie ist beschädigt oder mit einem Passwort geschützt.“ | Die Anlage ist keine brauchbare PDF. | Speichern Sie die Datei neu, zum Beispiel über „Als PDF drucken“, und laden Sie sie erneut hoch. |
 | „Diese PDF-Datei hat … Seiten. Erlaubt sind höchstens … Seiten je Anlage.“ | Die PDF ist zu lang. | Teilen Sie sie auf. |
+| „Diese PDF-Datei enthält so stark gepackte Daten, dass sie entpackt mehr als … MB ergeben würden. …“ | Die PDF ist in sich so stark gepackt, dass sie beim Lesen sehr viel Speicher brauchen würde (mehr als 256 MB). Das ist eine Schutzgrenze. | Speichern Sie die Datei neu, zum Beispiel über „Als PDF drucken“, und laden Sie sie erneut hoch. |
+| „Diese PDF-Datei enthält ein Bild mit … Megapixeln, erlaubt sind höchstens …“ | Ein Bild in der PDF hat mehr als 100 Megapixel. | Speichern oder scannen Sie die Datei mit geringerer Auflösung neu und laden Sie sie erneut hoch. |
+| „Diese PDF-Datei ist verschlüsselt (zum Beispiel gegen Bearbeiten geschützt) …“ | Die PDF lässt sich ohne Passwort öffnen, ist aber gegen Bearbeiten geschützt. Ihr Umfang lässt sich nur schätzen, und die Schätzung ist zu groß. | Speichern Sie die Datei ohne Schutz neu, zum Beispiel über „Als PDF drucken“, und laden Sie sie erneut hoch. |
+| „Die Anlage „…“ wird nicht eingebunden: …“ (beim Erzeugen eines Dossiers oder einer Vorschau) | Eine Anlage ist zu groß oder zu stark gepackt (mehr als 256 MB entpackt), enthält ein Bild mit mehr als 100 Megapixeln oder ist gegen Bearbeiten geschützt und nicht abschätzbar. | Entfernen Sie die Anlage aus dieser Bewerbung, speichern Sie die Datei neu (zum Beispiel über „Als PDF drucken“, bei einem Bild mit geringerer Auflösung) und laden Sie sie erneut hoch. |
+| „Der Server hat die Anfrage abgelehnt (Status …).“ | Der Server hat eine Anfrage aus einem Grund abgelehnt, für den es keine eigene Meldung gibt. | Laden Sie die Seite neu und versuchen Sie es noch einmal. Hilft das nicht, kopieren Sie die Meldung (Abschnitt 19.1) und schicken Sie sie dem Betreiber. |
 | „Der Speicherplatz für Anlagen dieses Kontos ist aufgebraucht …“ | Die Anlagen des Kontos haben die Grenze erreicht (Abschnitt 10.7). | Löschen Sie nicht mehr gebrauchte Anlagen. |
 | „Der Stand wurde nicht archiviert, weil mindestens eine Anlage fehlt oder nicht lesbar ist. …“ | Eine angehängte Anlage ist beschädigt oder gelöscht. | Prüfen Sie die Anlagen und klicken Sie auf **Snapshot aktualisieren** (Abschnitt 10.6). |
 | „Der archivierte Stand dieser Bewerbung ist nicht mehr vorhanden. …“ | Die Datei des eingefrorenen Stands fehlt. | Mit **Snapshot aktualisieren** legen Sie einen neuen an (Abschnitt 10.6). |
@@ -2496,7 +2554,6 @@ auch die Sicherungsdateien und zuletzt den Datenordner.
 | WebView2 | Baustein von Microsoft, der das Fenster des Windows-Programms darstellt. |
 | Wiederherstellungscode | Notfall-Code für die Anmeldung, falls das Smartphone nicht verfügbar ist. Jeder Code gilt genau einmal. |
 | Zwei-Faktor-Anmeldung | Sicherheitsverfahren, bei dem zum Passwort ein zweiter Nachweis (Zahlencode aus der Authenticator-App) nötig ist. |
-
 
 # 22 Ratgeber: So bauen Sie eine Bewerbung auf
 
@@ -2772,18 +2829,18 @@ Die Person hat eine lange Berufserfahrung und wechselt von der Logistik in den E
 
 ![Das Deckblatt der Beispielbewerbung](bilder/beispiel-deckblatt.png)
 
-Das **Deckblatt** (Abbildung 38) ist freiwillig (Abschnitt 22.1). Es steht auf genau einer Seite und nennt die Stelle, die Person, die
+Das **Deckblatt** (Abbildung 51) ist freiwillig (Abschnitt 22.1). Es steht auf genau einer Seite und nennt die Stelle, die Person, die
 Kontaktdaten und eine Übersicht über den Inhalt der Mappe.
 
 ![Das Anschreiben der Beispielbewerbung](bilder/beispiel-anschreiben.png)
 
-Das **Anschreiben** (Abbildung 39) hat eine Seite und ist ein Beispiel für einen **Berufswechsel**. Achten Sie auf den Aufbau aus Abschnitt 22.7:
+Das **Anschreiben** (Abbildung 52) hat eine Seite und ist ein Beispiel für einen **Berufswechsel**. Achten Sie auf den Aufbau aus Abschnitt 22.7:
 ein Einstieg mit Bezug zur Anzeige, die Beweggründe für den Wechsel mit einem Beleg (ein abgeschlossenes Zertifikat), Stärken mit konkreten Beispielen und
 Zahlen, die Passung zur Firma und zum Schluss der Einstiegstermin und ein Satz zum Gespräch. Es erzählt den Lebenslauf nicht nach.
 
 ![Der Lebenslauf der Beispielbewerbung](bilder/beispiel-lebenslauf.png)
 
-Der **Lebenslauf** (Abbildung 40) ist im Design **Farbspalte** gesetzt. Das ist eines von 18 Designs (Abschnitt 8.6). Hier sehen Sie die Regeln für lange Berufserfahrung aus Abschnitt 22.4: Die neueste Station steht oben,
+Der **Lebenslauf** (Abbildung 53) ist im Design **Farbspalte** gesetzt. Das ist eines von 18 Designs (Abschnitt 8.6). Hier sehen Sie die Regeln für lange Berufserfahrung aus Abschnitt 22.4: Die neueste Station steht oben,
 die letzten Stationen sind ausführlich, ältere Stationen stehen kurz. Auch die Schule ist knapp gehalten.
 
 ## 22.12 Quellen und Hinweis
@@ -2802,12 +2859,13 @@ die Wünsche des Arbeitgebers. Viele Ratgeber haben eigene Interessen (zum Beisp
 - Ausland: [National Careers Service (UK), CV sections](https://nationalcareers.service.gov.uk/careers-advice/cv-sections), [Prospects (UK), How to write a CV](https://www.prospects.ac.uk/careers-advice/cvs-and-cover-letters/how-to-write-a-cv/), [UC Berkeley Career Engagement, Resumes](https://career.berkeley.edu/prepare-for-success/resumes/)
 - Umfrage und Meldung: [t3n zur Indeed-Umfrage (14.10.2026)](https://t3n.de/news/schatten-ki-personalabteilung-bewerbungen-aussortiert-1768003/), [IT Brief zur Befragung von Recruitern (19.11.2025)](https://itbrief.co.uk/story/study-reveals-ats-rarely-auto-rejects-cvs-debunks-75-myth)
 
-
 # 23 Der Ratgeber in der App
 
 In der Seitenleiste steht der Punkt **Ratgeber**. Er stellt Ihnen wenige Fragen und zeigt dann einen **Bewerbungsplan**, der zu Ihrer
 Lage passt: was in die Bewerbung gehört, wie der Lebenslauf aufgebaut ist und was Sie kürzen können. Der ausführliche Nachschlagetext
-dazu ist Kapitel 22. Die Seite gibt es im Windows-Programm und in der Docker-Version.
+dazu ist Kapitel 22. Die Seite gibt es im Windows-Programm und in der Docker-Version. Beim ersten Besuch sieht sie aus wie in Abbildung 54.
+
+![Der Ratgeber beim ersten Besuch](bilder/ratgeber-start.png)
 
 > [!HINWEIS]
 > Der Ratgeber gibt **Orientierung, keine Rechtsberatung**. Für Bewerbungen gibt es keine Vorschrift, wie sie aussehen müssen. Die
@@ -2821,9 +2879,11 @@ abbrechbar, keine Rechtsberatung. Zwei Knöpfe stehen darauf:
 - **Ratgeber starten** beginnt die Fragen.
 - **Alle Situationen zum Nachlesen** zeigt die Pläne ohne Fragen (Abschnitt 23.3).
 
-Die Fragen kommen eine nach der anderen. Oben steht „Frage 2 von 5“, dazu ein Fortschrittsbalken. Sie wählen eine große Karte
+Die Fragen kommen eine nach der anderen. Oben steht „Frage 2 von 5“, dazu ein Fortschrittsbalken (siehe Abbildung 55). Sie wählen eine große Karte
 und klicken auf **Weiter**. Mit **Zurück** gehen Sie einen Schritt zurück, mit **Abbrechen** verlassen Sie die Fragen. Bei der
 letzten Frage heißt der Knopf **Plan erstellen**.
+
+![Eine Frage des Ratgebers beantworten](bilder/ratgeber-frage.png)
 
 | Frage | Auswahl | Wann sie kommt |
 |---|---|---|
@@ -2838,7 +2898,7 @@ die erste Stelle.
 
 ## 23.2 Der Bewerbungsplan
 
-Nach **Plan erstellen** speichert Vitafolio Ihre Antworten **in Ihrem Konto**. Bei jedem weiteren Besuch sehen Sie den Plan gleich. Der Plan zeigt:
+Nach **Plan erstellen** speichert Vitafolio Ihre Antworten **in Ihrem Konto**. Bei jedem weiteren Besuch sehen Sie den Plan gleich. Der Plan zeigt (siehe Abbildung 56):
 
 - **Ihre Antworten** als kleine Marken, damit Sie sehen, wovon der Plan ausgeht.
 - Den Hinweis „Orientierung, keine Rechtsberatung“.
@@ -2848,6 +2908,8 @@ Nach **Plan erstellen** speichert Vitafolio Ihre Antworten **in Ihrem Konto**. B
 - Zu manchen Blöcken **Gleich umsetzen**: Knöpfe, die in die passende Stelle der App springen, zum Beispiel ins Stammprofil, zu den Anschreiben oder
   zu den Bewerbungen.
 - Unten die Erklärung der Markierungen und die Quellen (Kapitel 22 nennt sie).
+
+![Der Bewerbungsplan](bilder/ratgeber-plan.png)
 
 **Die Markierungen** sagen, wie sicher ein Hinweis ist. So wird eine Faustregel nicht für eine Vorschrift gehalten:
 
@@ -2885,22 +2947,23 @@ Ihre Antworten gehören zu Ihrem Konto. Sie steuern auch den **Vorschlag, was in
 (Abschnitt 10.8). Dafür zählen Situation, Berufsjahre, Vorhaben und Land. Was Sie unter „Gibt es etwas zu erklären?“ ankreuzen, beeinflusst nur
 den Plan. Sie können die Antworten jederzeit ändern.
 
-
 # 24 Export: Mappen und Lebenslauf herunterladen
 
 Unter **Export** in der Seitenleiste liegen die fertigen PDF-Dateien an einem Ort. Die Seite hat zwei Reiter: **Bewerbungen** und **Nur Lebenslauf**.
 
 ## 24.1 Der Reiter „Bewerbungen“
 
-Der Reiter zeigt **jede Ihrer Bewerbungen** als Zeile einer Tabelle:
+Der Reiter zeigt **jede Ihrer Bewerbungen** als Zeile einer Tabelle (siehe Abbildung 57):
 
 | Spalte | Inhalt |
 |---|---|
 | Kästchen | Zum Auswählen |
-| Unternehmen, Stelle, Status | Wie in der Bewerbungsübersicht |
-| **Dateiname** | So heißt die PDF-Datei, die Sie bekommen |
-| **Stand** | **Abgelegte Fassung** oder **Heutiger Stand** |
+| Unternehmen | Wie in der Bewerbungsübersicht |
+| Stellenbezeichnung | Die Stelle, darunter klein der **Dateiname**: So heißt die PDF-Datei, die Sie bekommen |
+| Aktueller Status | Der Status wie in der Bewerbungsübersicht, daneben der **Stand**: **Abgelegte Fassung** oder **Heutiger Stand** |
 | Knöpfe | **Ansehen** und **PDF** |
+
+![Die Export-Seite mit dem Reiter „Bewerbungen“](bilder/export-seite.png)
 
 **Der Dateiname** lautet `Bewerbung_Unternehmen_Stelle.pdf`, zum Beispiel `Bewerbung_MusterGmbH_Teamleitung.pdf`. Hat die Bewerbung die Sprache Englisch,
 beginnt er mit `Application_`. Im Namen bleiben nur Buchstaben und Ziffern (Umlaute auch), Bindestriche und Unterstriche. Leerzeichen und Sonderzeichen entfallen. Unternehmen und Stelle sind je auf 60

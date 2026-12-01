@@ -331,7 +331,7 @@ public sealed class ApplicationsController(
         var archived = app.ArchivedPdfPath;
         db.Applications.Remove(app);
         await db.SaveChangesAsync(ct);
-        files.Delete(Storage.DataArea.Applications, archived);
+        files.Delete(Storage.DataArea.Applications, archived, app.UserId);
 
         return NoContent();
     }
@@ -516,7 +516,7 @@ public sealed class ApplicationsController(
     /// </summary>
     private async Task<byte[]> ReadArchivedDossierAsync(JobApplication app, CancellationToken ct)
     {
-        var archivedPath = files.Resolve(Storage.DataArea.Applications, app.ArchivedPdfPath);
+        var archivedPath = files.Resolve(Storage.DataArea.Applications, app.ArchivedPdfPath, app.UserId);
         if (archivedPath is null)
         {
             logger.LogError("Das archivierte Dossier der Bewerbung {ApplicationId} fehlt im Datenordner.", app.Id);
@@ -648,9 +648,24 @@ public sealed class ApplicationsController(
     }
 
     /// <summary>What went wrong for one application, in words for the note in the ZIP; the technical text stays in the log.</summary>
-    private static string FailureReason(Exception ex, bool english) => ex is ApiException { Code: "archive.missing" }
-        ? english ? "the filed version of the dossier is missing in the data folder." : "die abgelegte Fassung der Mappe fehlt im Datenordner."
-        : english ? "the dossier could not be created (details are in the server log)." : "die Mappe konnte nicht erstellt werden (Einzelheiten im Protokoll des Servers).";
+    private static string FailureReason(Exception ex, bool english)
+    {
+        if (ex is ApiException { Code: "archive.missing" })
+        {
+            return english ? "the filed version of the dossier is missing in the data folder." : "die abgelegte Fassung der Mappe fehlt im Datenordner.";
+        }
+        if (ex is ApiException api && IsRefusedAttachment(api))
+        {
+            var title = OneLine(api.Parameters?.GetValueOrDefault("title")?.ToString() ?? "");
+            return english
+                ? $"the attachment \"{title}\" cannot be included: it would or could need too much memory (heavily packed data, an oversized image, or encrypted data whose size can only be estimated)."
+                : $"die Anlage „{title}“ kann nicht eingebunden werden: Sie bräuchte zu viel Speicher oder könnte es brauchen (stark gepackte Daten, ein übergroßes Bild oder verschlüsselte Daten, deren Umfang sich nur abschätzen lässt).";
+        }
+        return english ? "the dossier could not be created (details are in the server log)." : "die Mappe konnte nicht erstellt werden (Einzelheiten im Protokoll des Servers).";
+    }
+
+    /// <summary>The render refused a stored attachment before touching it (<see cref="Documents.PdfBudget"/>).</summary>
+    private static bool IsRefusedAttachment(ApiException ex) => ex.Code is "attachment.too_much_data" or "attachment.image_too_large" or "attachment.encrypted";
 
     [HttpPost("{id:guid}/dossier/archive")]
     [EnableRateLimiting(RateLimitPolicies.Render)]
@@ -709,6 +724,13 @@ public sealed class ApplicationsController(
         {
             throw;
         }
+        catch (ApiException ex) when (IsRefusedAttachment(ex))
+        {
+            // An attachment over the unpacking budget: nothing was rendered, and the user is told to check the attachments
+            logger.LogWarning("Das Dossier der Bewerbung {ApplicationId} wurde nicht archiviert, weil die Anlage {Attachment} abgelehnt wurde ({Code}).",
+                app.Id, OneLine(ex.Parameters?.GetValueOrDefault("title")?.ToString() ?? ""), ex.Code);
+            return "archive.attachments_unavailable";
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Das Dossier der Bewerbung {ApplicationId} konnte nicht archiviert werden.", app.Id);
@@ -730,8 +752,8 @@ public sealed class ApplicationsController(
                 .FirstOrDefaultAsync(c => c.Id == app.CoverLetterId.Value && c.UserId == userId, ct);
         }
 
-        var photoPath = files.Resolve(Storage.DataArea.Photos, profile.PhotoPath);
-        var sigPath = files.Resolve(Storage.DataArea.Signatures, coverLetter?.SignaturePath);
+        var photoPath = files.Resolve(Storage.DataArea.Photos, profile.PhotoPath, userId);
+        var sigPath = files.Resolve(Storage.DataArea.Signatures, coverLetter?.SignaturePath, userId);
 
         List<Documents.DossierAttachmentItem>? attachmentItems = null;
         if (!string.IsNullOrWhiteSpace(app.AttachmentIds))
@@ -757,7 +779,7 @@ public sealed class ApplicationsController(
                 // an application believing the attachment is in it
                 attachmentItems = ordered.Select(a => new Documents.DossierAttachmentItem(
                     Title: a.Title,
-                    FilePath: files.Resolve(Storage.DataArea.Attachments, a.StoragePath) is not null ? a.StoragePath : "",
+                    FilePath: files.Resolve(Storage.DataArea.Attachments, a.StoragePath, a.UserId) is not null ? a.StoragePath : "",
                     ContentType: a.ContentType)).ToList();
             }
         }

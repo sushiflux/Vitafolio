@@ -109,7 +109,7 @@ public sealed class AdminContentRuleTests(ServerFixture server) : IClassFixture<
         Assert.Equal("Ben Bewerber", bewirbt.GetProperty("displayName").GetString());
 
         // Without content: admin and back
-        var promoted = await admin.PatchAsync($"/api/admin/users/{empty.Id}", new { role = "admin" });
+        var promoted = await admin.PatchAsync($"/api/admin/users/{empty.Id}", new { role = "admin", reauth = ServerFixture.AdminReauth });
         Assert.Equal(HttpStatusCode.OK, promoted.StatusCode);
         Assert.False((await promoted.JsonAsync()).GetProperty("hasContent").GetBoolean());
         Assert.Equal(HttpStatusCode.OK, (await admin.PatchAsync($"/api/admin/users/{empty.Id}", new { role = "user" })).StatusCode);
@@ -144,7 +144,7 @@ public sealed class AdminContentRuleTests(ServerFixture server) : IClassFixture<
         Assert.Equal("Neu Name", profile.GetProperty("lastName").GetString());
 
         // The renamed person with only the automatic profile can still become an admin, and the cleanup at start leaves the role alone
-        Assert.Equal(HttpStatusCode.OK, (await admin.PatchAsync($"/api/admin/users/{promotable.Id}", new { role = "admin" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PatchAsync($"/api/admin/users/{promotable.Id}", new { role = "admin", reauth = ServerFixture.AdminReauth })).StatusCode);
         await AdminContentCleanup.RunAsync(server.Factory.Services, NullLogger.Instance, TestContext.Current.CancellationToken);
         var after = (await (await admin.GetAsync("/api/admin/users")).JsonAsync()).EnumerateArray()
             .Single(u => u.GetProperty("username").GetString() == "umbenennbar");

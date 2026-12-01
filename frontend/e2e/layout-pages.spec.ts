@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { labelsFor } from './labels'
 import { openApp, PERSON, PERSON_STATE } from './support'
 
-// The frame of every page, from the narrowest supported window to 4K, landscape and portrait (one monitor stands upright):
+// The frame of every page, from the narrowest supported window to 4K, landscape and portrait (a monitor can stand upright):
 //  - the page fills the whole width of the window with one small even margin on all four sides, no maximum width, no centred column
 //  - no horizontal scrollbar anywhere
 //  - the sidebar never scrolls as a whole: the user area stays in view, only the list of entries scrolls
@@ -60,6 +60,7 @@ async function frameOf(page: Page) {
       wrapperWidth: wrapper.getBoundingClientRect().width,
       maxWidth: style.maxWidth,
       margins: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map((value) => Math.round(parseFloat(value) * 100) / 100),
+      innerSideScroll: [...main.querySelectorAll<HTMLElement>('*')].filter((el) => ['auto', 'scroll'].includes(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1).map((el) => el.className || el.tagName),
       asideScrolls: aside.scrollHeight > aside.clientHeight + 1,
       userBottom: user.bottom,
       windowHeight: window.innerHeight,
@@ -75,6 +76,7 @@ async function expectFrames(page: Page, paths: readonly string[], windowName: st
     const frame = await frameOf(page)
     const where = `${path} at ${windowName}`
     expect(frame.scrollWidth, `${where}: horizontal scrollbar`).toBeLessThanOrEqual(frame.clientWidth)
+    expect(frame.innerSideScroll, `${where}: no inner area scrolls sideways`).toEqual([])
     expect(frame.maxWidth, `${where}: the page has no maximum width`).toBe('none')
     expect(frame.wrapperWidth, `${where}: the page takes the whole width beside the sidebar`).toBeCloseTo(frame.mainWidth, 0)
     expect(new Set(frame.margins).size, `${where}: one margin on all four sides (${frame.margins.join(', ')})`).toBe(1)

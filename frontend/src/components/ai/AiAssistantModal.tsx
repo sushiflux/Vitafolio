@@ -496,10 +496,11 @@ function AiAssistantInner({
                 <p className="mt-0.5 text-xs text-ink-muted">{t('ai.assistant.copyPasteHint')}</p>
               </div>
               <Button variant={copyState === 'copied' ? 'confirm' : 'secondary'} icon={copyState === 'copied' ? 'check' : 'copy'} busy={promptMutation.isPending} onClick={() => promptMutation.mutate()}>
-                {/* Both labels share one grid cell, so the button keeps the width of the longer one. */}
+                {/* Both labels share one grid cell, so the button keeps the width of the longer one - measured in the heavier weight of the
+                    two states ("Kopiert" is a confirm button, 600; the copy button is 500), so the width is the same in both. */}
                 <span className="grid">
                   {[t('ai.assistant.copyPrompt'), t('ai.assistant.copied'), t('ai.assistant.copyPrompt')].map((text, index) => (
-                    <span key={index} aria-hidden="true" className="invisible col-start-1 row-start-1">
+                    <span key={index} aria-hidden="true" className="invisible col-start-1 row-start-1 font-semibold">
                       {text}
                     </span>
                   ))}

@@ -167,11 +167,14 @@ export interface ActivityQuery {
 
 export const adminApi = {
   users: () => get<AdminUser[]>('/api/admin/users'),
-  createUser: (body: NewAccount & { role: Role }) => post<AdminUser>('/api/admin/users', body),
-  updateUser: (id: string, body: { displayName?: string; role?: Role; disabled?: boolean }) =>
-    patch<AdminUser>(`/api/admin/users/${encodeURIComponent(id)}`, body),
-  resetTwoFactor: (id: string) => post(`/api/admin/users/${encodeURIComponent(id)}/reset-2fa`),
-  setPassword: (id: string, body: { newPassword: string }) => post(`/api/admin/users/${encodeURIComponent(id)}/password`, body),
+  // Creating an admin, making an account one, setting a password and resetting 2FA need the acting admin's step-up, nested as
+  // `reauth` (these bodies carry a `password` of their own)
+  createUser: (body: NewAccount & { role: Role }, reauth?: Reauth) => post<AdminUser>('/api/admin/users', { ...body, ...(reauth ? { reauth } : {}) }),
+  updateUser: (id: string, body: { displayName?: string; role?: Role; disabled?: boolean }, reauth?: Reauth) =>
+    patch<AdminUser>(`/api/admin/users/${encodeURIComponent(id)}`, { ...body, ...(reauth ? { reauth } : {}) }),
+  resetTwoFactor: (id: string, reauth: Reauth) => post(`/api/admin/users/${encodeURIComponent(id)}/reset-2fa`, { reauth }),
+  setPassword: (id: string, body: { newPassword: string }, reauth: Reauth) =>
+    post(`/api/admin/users/${encodeURIComponent(id)}/password`, { ...body, reauth }),
   deleteUser: (id: string) => del(`/api/admin/users/${encodeURIComponent(id)}`),
   settings: () => get<AdminSettings>('/api/admin/settings'),
   saveSettings: (body: AdminSettings & Reauth) => put<AdminSettings>('/api/admin/settings', body),

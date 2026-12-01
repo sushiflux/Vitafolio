@@ -2,9 +2,9 @@
 title: Vitafolio
 subtitle: Handbook
 tagline: Install, configure, secure, and create perfect job applications – how to use Vitafolio step by step.
-version: Beta (v2026.11)
-date: 2026-11-30
-status: Beta
+version: Nightly (v2026.12)
+date: 2026-12-01
+status: Nightly
 classification: Public
 copyright: © 2026 SushiFlux
 lang: en
@@ -198,6 +198,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
+    mem_limit: 2g
+    memswap_limit: 2g
     stop_grace_period: 40s
     restart: unless-stopped
 
@@ -243,7 +245,7 @@ and delete the block `volumes:` with `data:` at the bottom.
 
 The lines from `security_opt` on are a safeguard. They take all special rights away from the container except the five it
 needs at start to hand data and backup folder to the right user, and they make its file system read-only. It can still write in the
-data area, in the backup folder and in `/tmp`. The line `image:` ends with the tag `latest`. It decides which versions you get (Section 16.4).
+data area, in the backup folder and in `/tmp`. The two lines `mem_limit` and `memswap_limit` limit the memory of the container to 2 GB (without swapping to disk): a single runaway task, for example a huge or manipulated PDF as an attachment, can then never bring down the whole computer. The container is stopped and, because of `restart: unless-stopped`, starts again on its own. In normal use Vitafolio needs only a fraction of that. The line `image:` ends with the tag `latest`. It decides which versions you get (Section 16.4).
 
 The page for creating the administrator account appears. Continue with Section 5.1.
 
@@ -258,15 +260,17 @@ create a new container (Docker, **Add Container**), check the values and confirm
 |---|---|
 | **Web UI port** | container port `8080`, as host port for example also `8080` |
 | **Data folder** | container path `/data`, host path `/mnt/cache/appdata/vitafolio` |
+| **Backup folder** | container path `/backups`, host path for example `/mnt/user/backups/vitafolio` (a folder of its own, see below) |
 | **PUID**, **PGID**, **Time zone** | `99`, `100` and your time zone, for example `Europe/Berlin` (under "Show more settings") |
 | **Allowed host names** | leave empty as long as you open Vitafolio by IP address. Otherwise enter the name (see below). |
 | **Trusted proxies** | only behind a reverse proxy (Section 4.6) |
 
-Two things matter on Unraid:
+Three things matter on Unraid:
 
 - **The data path is on the cache.** Use a path on the cache or a pool, for example `/mnt/cache/appdata/vitafolio`, not
   `/mnt/user/...` and no network share. The database is a single file and needs reliable file locks. That is why the template
   suggests the cache path.
+- **The backups get a folder of their own.** The template suggests `/mnt/user/backups/vitafolio`. Use a folder that is meant **only** for Vitafolio's backups, best on a different drive than the data (warning in Section 4.2: the container hands the folder and its sub-folders to the user from `PUID` and `PGID` and closes them to everybody else). A share on the array is fine, because backups are plain files. If you empty the field, the backups stay in the data folder; the container still starts and writes one line to its log. The field **Backup folder in the container** (`BACKUP_DIR`, hidden) stays `/backups`.
 - **If you open Vitafolio by a name, enter it.** If you open the app for example at `http://tower:8080` instead of the IP
   address, enter `tower` under **Allowed host names**. Otherwise Vitafolio refuses the request (Section 4.6). IP addresses and
   `localhost` always work.
@@ -279,9 +283,9 @@ nightlies, choose the tag `beta` or `nightly` in Unraid under **Edit** at **Repo
 1. **Name:** `vitafolio`
 2. **Repository:** `ghcr.io/sushiflux/vitafolio:latest`
 3. **Port:** container port `8080`, as host port for example also `8080`
-4. **Path:** container path `/data`, host path `/mnt/cache/appdata/vitafolio`
-5. **Variables:** `PUID` = `99`, `PGID` = `100`, `TZ` = your time zone
-6. **Extra Parameters** (under "Show more settings", recommended): `--stop-timeout 40 --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges:true --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m`
+4. **Paths:** container path `/data`, host path `/mnt/cache/appdata/vitafolio`; container path `/backups`, host path for example `/mnt/user/backups/vitafolio` (a folder of its own, only for the backups)
+5. **Variables:** `PUID` = `99`, `PGID` = `100`, `TZ` = your time zone, `BACKUP_DIR` = `/backups`
+6. **Extra Parameters** (under "Show more settings", recommended): `--stop-timeout 40 --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges:true --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --memory=2g --memory-swap=2g`
 7. Confirm. Unraid downloads the package and starts the container.
 8. In the browser, open `http://` and the address of your Unraid server, then `:8080`.
 
@@ -424,7 +428,7 @@ other Windows user on the same PC can get to it.
 
 The page has two areas: **Admin account** and **Your account**.
 
-1. Start Vitafolio. You see the page "Welcome to Vitafolio".
+1. Start Vitafolio. You see the page "Welcome to Vitafolio" (see Figure 2).
 2. In the area **Admin account** the username is **Administrator**. It is fixed and cannot be changed. Enter a **password**
    with 12 to 128 characters and repeat it. You will manage the app with this account later.
 3. In the area **Your account**, enter your **display name** (1 to 64 characters).
@@ -434,6 +438,8 @@ The page has two areas: **Admin account** and **Your account**.
 
 You are then signed in with your own account and see the overview (Chapter 7). Vitafolio checks your input while you type, as
 in Section 5.1.
+
+![Windows program: creating the administrator account and your own account](bilder/einrichtung-windows.png)
 
 > [!TIP]
 > Choose two different passwords for the administrator account and your own account, and write both down in a safe place.
@@ -453,7 +459,7 @@ start after the update.
 own account, which you name now.
 
 1. Install the update and start Vitafolio (Chapter 16). Instead of the overview you see the page "Welcome to Vitafolio" with
-   the areas **Admin account** and **Your account**.
+   the areas **Admin account** and **Your account** (see Figure 3).
 2. In the area **Admin account** the fixed username **Administrator** is shown. Enter a password and repeat it.
 3. In the area **Your account** a note says: "The existing data of this program belongs to this account from now on." The
    **display name** is prefilled with the name of the former account. That was your Windows user name. You can change it.
@@ -461,6 +467,8 @@ own account, which you name now.
 5. Click **Create account**.
 
 You are then signed in and carry on at the same place as before the update.
+
+![Setup after the update: the account takes over the existing data](bilder/einrichtung-windows-update.png)
 
 > [!TIP]
 > Download a backup before the update (Chapter 15). That is always sensible when something fundamental changes.
@@ -475,13 +483,15 @@ account with application data **becomes an ordinary account**. The data stays. T
 If there is no active administrator afterwards, you set up a new one:
 
 - **Docker version:** Vitafolio creates a setup code again and writes it to the container's log. The existing accounts can
-  still sign in. On the sign-in page a note "No admin account yet …" with the link **Go to the setup** appears. There you create
+  still sign in. On the sign-in page a note "No admin account yet …" with the link **Go to the setup** appears (see Figure 4). There you create
   the administrator account, as in Section 5.1.
 - **Windows program:** The setup appears by itself at the next start (Section 5.2). If a person account already exists, the
   area "Your account" is missing and you only create the admin account. If an account named "Administrator" already exists
   **without application data** (for example because another administrator demoted it), the setup takes it over (such an account does not count as your own person account, so the area "Your account" still appears): it becomes an
   administrator account again, gets the new password, its two-factor sign-in is switched off and its sign-ins end. If the account
   has application data, it stays untouched and the setup says that the name is taken.
+
+![Sign-in page with the note "No admin account yet"](bilder/anmeldung-ohne-admin.png)
 
 # 6 Signing in and out
 
@@ -491,7 +501,7 @@ The sign-in page shows **no list of the existing accounts**: only the administra
 ## 6.1 Signing in
 
 1. Open the address of Vitafolio in the browser; with the Windows program, start the program. If you are not signed in, you
-   see the sign-in page (see Figure 2). The page is **a single column** in the middle, on a coloured background. From top to bottom it shows the name **Vitafolio**,
+   see the sign-in page (see Figure 5). The page is **a single column** in the middle, on a coloured background. From top to bottom it shows the name **Vitafolio**,
    a short slogan, a card with the form and, at the very bottom, the version number. The pages for the setup (Chapter 5), the
    registration (Section 6.3) and the emergency access (Section 12.6) are built the same way.
 2. Enter your **username** and your **password**.
@@ -514,7 +524,7 @@ You choose the language in the card, to the right of the heading: **Deutsch** or
 **Two-factor sign-in** asks for a second proof in addition to the password. You set it up in Section 12.2. The second proof
 is a six-digit code from an **authenticator app** on your phone. It changes every 30 seconds.
 
-1. After the password you see the page "Second step" (see Figure 3).
+1. After the password you see the page "Second step" (see Figure 6).
 2. Open your authenticator app and read the current code.
 3. Enter it in the field **Code**.
 4. Click **Confirm**.
@@ -562,18 +572,20 @@ restored.
 
 # 7 The main window and navigation
 
-After signing in you see the main window (see Figure 4). This chapter describes it for a **person account**. How it looks with an
+After signing in you see the main window (see Figure 8). This chapter describes it for a **person account**. How it looks with an
 administrator account is described at the end of the chapter.
 
 The main window shows the **Overview**:
 
 - A **welcome banner** with your name and two buttons: **New Application** and **Export** (Chapter 24).
 - A **warning notice** as long as two-factor sign-in is not active ("Two-factor sign-in is not active. …") with the link **Set it up now** (Section 12.2).
-- If you have **no application yet**, it says **How to get started**: three steps to click (fill in the master profile, go through the guide, create the first application).
+- If you have **no application yet**, it says **How to get started**: three steps to click (fill in the master profile, go through the guide, create the first application). A new account without data looks like Figure 7.
 - If a follow-up is due for an application, a slim strip **Follow-up due** appears with one line per application (up to six, the oldest due date first). **Show all** leads to the filtered list.
   If no follow-up is due, the strip is missing.
 - **Your applications:** the same **Kanban board** as in the tracker (Section 10.2), across the full width. You open a card, change the status in the details and view or download the dossier,
   as there. **Go to the application tracker** leads to the whole page with search and filters. On a narrow window the board scrolls sideways inside itself.
+
+![The overview of a new account without data](bilder/uebersicht-leer.png)
 
 ![The main window of Vitafolio](bilder/hauptfenster.png)
 
@@ -623,18 +635,24 @@ under its icon. Expand the sidebar when you want to change the section.
 
 ## 7.1 With an administrator account
 
-An administrator account has no application data. That is why its sidebar looks different (see Chapter 14):
+An administrator account has no application data. That is why its sidebar looks different (see Figure 9 and Chapter 14):
 
 - After signing in, the **app administration** opens. It is the only large area. Its five tabs are listed below it as
   sub-items (in the slim sidebar, as tabs above the page).
 - Below comes **Manual**. Help for the open page is, as everywhere, at the top right: the book and the question mark.
-- At the very bottom is **My account** instead of "Settings". There you find your personal settings: Appearance, Security
+- At the very bottom is **My account** instead of "Settings" (see Figure 10). There you find your personal settings: Appearance, Security
   (password, two-factor, signed-in devices). You open the "About" page with the update notice with the info icon at the bottom of
   the sidebar.
 - Overview, master profile, cover letters, applications, export, guide and AI settings are **missing**. If you open one of these
   pages through an address, Vitafolio redirects you to the app administration.
 - The short **introduction** at the first start exists only for person accounts, because it presents the pages with application
   data. The **hints** on the pages of the administration are there for you as well.
+
+![The sidebar of an administrator account](bilder/seitenleiste-admin.png)
+
+The page "My account" has two tabs: "Appearance" and "Security".
+
+![The page "My account" of an administrator](bilder/mein-konto-admin.png)
 
 If you want to write applications as an administrator, you need a second, ordinary account (Section 14.2).
 
@@ -680,7 +698,7 @@ field). Then Vitafolio shows all problems at once.
 
 ## 8.2 Personal details and photo
 
-1. In the sidebar, open the section **Personal** (see Figure 5).
+1. In the sidebar, open the section **Personal** (see Figure 11).
 2. Enter first name and last name. Both are needed before Vitafolio can save anything.
 3. Fill in the other fields as needed.
 4. In the field **Bio / About me** write a few concise sentences about your strengths or your motivation.
@@ -692,7 +710,7 @@ waiting.
 
 ### The saving status
 
-At the top right of the box "Personal details" one line tells you where saving stands (see Figure 5). It does not change its
+At the top right of the box "Personal details" one line tells you where saving stands (see Figure 11). It does not change its
 size, so nothing in the form moves:
 
 | Status | Meaning | What you do |
@@ -759,7 +777,7 @@ add an entry:
 
 1. Open the section in the sidebar, for example **Work experience**.
 2. Click **Add position**. In the other sections the button is named differently, for example **Add education**.
-3. Fill in the window (see Figure 6). Required fields are marked with *.
+3. Fill in the window (see Figure 12). Required fields are marked with *.
 4. Click **Save**.
 
 Unlike the personal details, these entries are not saved while you type. An entry in a window only counts once you click
@@ -799,7 +817,7 @@ This is how it works:
 If everything is continuous you see the message "Gap check passed". If there are gaps you see, for example, "Gap analysis: 2 gaps
 found in the timeline".
 
-1. Click **Show details & tips** (see Figure 7).
+1. Click **Show details & tips** (see Figure 13).
 2. Read from when to when the gap runs and between which two entries it lies.
 3. If you like, click **+ Career reorientation** or **+ Further education & qualification**.
 4. The window for a new position opens. Start and end are already filled in to fit.
@@ -815,7 +833,7 @@ If you are writing a CV for the first time you can be guided. Click **Wizard mod
 **Classic view** takes you back to the sections. Nothing is lost in between. While the wizard is open, no section is
 highlighted in the sidebar. A click on a section there leaves the wizard and opens the section.
 
-The wizard has five steps (see Figure 8):
+The wizard has five steps (see Figure 14):
 
 1. **Master data & contact:** name, contact details, address and short profile.
 2. **Work experience:** your career stations.
@@ -833,7 +851,7 @@ Certificates, interests and custom sections exist only in the classic view.
 ## 8.6 Preview, design and export
 
 In the section **Preview & Export** (in the wizard: step 5) you see the settings on the left and the preview of your CV as a PDF
-on the right (see Figure 9). The preview refreshes by itself shortly after every change. **Refresh preview** forces it.
+on the right (see Figure 15). The preview refreshes by itself shortly after every change. **Refresh preview** forces it.
 
 The preview is made from what is saved on the server. If some input in the personal details is still on its way when you open
 it, Vitafolio waits until it is saved. If it could not be saved, a note above the preview says that it shows the last saved
@@ -919,7 +937,7 @@ and IBM Plex Serif. All are freely licensed (SIL Open Font License) and come wit
 > error message opens that you can copy. The next change tries again. This choice applies to the preview and the export at
 > this place. For a single application you set design and language when you create the application (Chapter 10).
 
-**The area "Content".** Below the settings is the area **Content**. It shows what your CV leaves out or shortens from the master profile. Vitafolio's **suggestion**
+**The area "Content".** Below the settings is the area **Content** (see Figure 16). It shows what your CV leaves out or shortens from the master profile. Vitafolio's **suggestion**
 (the same rules of thumb as in Section 10.8) works here in the **preview and in the export**, in PDF **and** Word: only what is still relevant appears. Your master profile
 stays unchanged, and the exchange in the JSON Resume format (Section 8.7) is always complete.
 
@@ -929,6 +947,8 @@ stays unchanged, and the exchange in the JSON Resume format (Section 8.7) is alw
 - **Follow the suggestion again** (only for an entry with a decision of your own) takes your decision back.
 - **Adjust** opens the same window as for an application (Section 10.8): every position and education in full, short or left out, certificates and sections on or off.
 - **Show everything** switches the suggestion off: everything is in the CV. The line then says "The suggestion is off." and the button is called **Apply suggestion**. With it you switch the suggestion on again.
+
+![The area "Content" in Preview & Export](bilder/vorschau-inhalt.png)
 
 Every change is **saved at once**, then the preview is drawn again. A correction applies **permanently** and also to **new applications**: an entry that you have shown again here
 also stays in the suggestion for a new application.
@@ -954,7 +974,7 @@ The **Word file** has one uniform layout that does not depend on the chosen desi
 **JSON Resume** is an open file format for CVs that other programs can read too. With it you take your data out of Vitafolio
 or bring data in from elsewhere. Your photo is not part of this file.
 
-Click **JSON Resume** at the top of the master profile. A window with two sides opens (see Figure 10).
+Click **JSON Resume** at the top of the master profile. A window with two sides opens (see Figure 17).
 
 **Exporting:**
 
@@ -1006,7 +1026,7 @@ card deletes it after a confirmation.
 ## 9.2 The fields
 
 The editor has two tabs: **Content** and **PDF Preview**. In the first tab you fill in these fields (see
-Figure 11 and Figure 12):
+Figure 18 and Figure 19):
 
 | Area | Fields |
 |---|---|
@@ -1085,7 +1105,7 @@ made of a cover sheet, cover letter, CV and attachments.
 ## 10.1 Creating an application
 
 1. Open **Applications** in the sidebar.
-2. Click **New Application** (see Figure 13).
+2. Click **New Application** (see Figure 20).
 3. Enter **Job Title*** and **Company***. Everything else is optional: location, salary expectation, contact person with
    e-mail and phone, link to the job posting.
 4. Choose the **Current Status**. Usually it is "Draft".
@@ -1102,7 +1122,7 @@ attachments:
 
 1. Open the **details** of the application (Section 10.3).
 2. Click **Edit**.
-3. Change the details in the window (see Figure 14). It looks like the one for creating, only without the field for the status.
+3. Change the details in the window (see Figure 21). It looks like the one for creating, only without the field for the status.
 4. Click **Save**.
 
 ![Changing the details of an application](bilder/tracker-bearbeiten.png)
@@ -1113,7 +1133,7 @@ You still change the **status** in the details (Section 10.3).
 
 At the top of the page, small boxes count your applications: total, draft, applied, interview, offer, closed and "Follow-up
 Due". Below them are the search and the status filter. The search finds companies, job titles and locations. On the right you
-switch the view (see Figure 15).
+switch the view (see Figure 22).
 
 **Kanban board** (a board with columns in which every card is one application) with six columns:
 
@@ -1125,6 +1145,9 @@ switch the view (see Figure 15).
 | Interview | An interview is coming up or has taken place. |
 | Offer | You have received an offer. |
 | Closed | Rejections and withdrawn applications |
+
+In a wide window the six columns stand side by side. In a narrower window Vitafolio arranges them in two or three rows. Nothing
+is cut off.
 
 In the column **Closed** every card shows its status in addition: **Rejected** or **Withdrawn**. A separate icon sits next
 to the word so that you do not mix the two up.
@@ -1141,7 +1164,7 @@ appear: **View Dossier** and **Download Dossier**.
 ## 10.3 Status and history
 
 The details of an application have three tabs: **Application Details**, **History & Timeline Events** and **Application
-Dossier** (see Figure 16).
+Dossier** (see Figure 23).
 
 **Changing the status:** At the top of the window, choose one of the seven statuses under **Current Status**: Draft, Applied,
 Acknowledged, Interview, Offer Received, Rejected or Withdrawn. Vitafolio enters the change with its date in the history. The
@@ -1192,7 +1215,7 @@ In the tab **Application Dossier** of the details there are three buttons:
 - **View Dossier** shows the dossier in a window. If a frozen state is already filed (Section 10.6), you first see this **filed
   version**. A label above the preview says what you see: "Filed version" or "Current state". With **View current state**
   Vitafolio renders the dossier anew from your current documents. With **Back to the filed version** you switch back. If
-  nothing is filed yet, you see the current state right away (see Figure 17).
+  nothing is filed yet, you see the current state right away (see Figure 24).
 - **Update Snapshot** freezes the state anew (Section 10.6).
 
 ![The window "View Dossier" with the label for the filed version](bilder/dossier-ansicht.png)
@@ -1224,7 +1247,7 @@ yet, the button creates it.
 **Attachments** are proofs such as employment references, degrees, certificates and work samples. You upload them once and
 then attach them to as many applications as you like.
 
-1. On the **Applications** page, click **Attachments & certificates** at the top (see Figure 18).
+1. On the **Applications** page, click **Attachments & certificates** at the top (see Figure 25).
 2. Enter a **Title**, for example "Reference letter Tech Inc. 2025".
 3. Choose the **Category**: Employment reference, Degree / diploma, Certificate / training, Letter of recommendation, Work
    sample or Other.
@@ -1240,8 +1263,11 @@ What you should know:
 
 - **PDF, PNG, JPEG and WebP** are allowed, each up to **20 MB**. A PDF may have up to 100 pages, an image at most 8000 pixels
   per side and 40 megapixels.
-- Vitafolio **tries out every attachment on upload**. A damaged or password-protected PDF is refused at once with a message.
-  Save the file again then, for example with "Print to PDF".
+- Vitafolio **tries out every attachment on upload**. A damaged or password-protected PDF is refused at once with a message,
+  and so is a PDF that would unpack to more than 256 MB or contains an image of more than 100 megapixels. Save the file again
+  then, for example with "Print to PDF".
+- A PDF that opens without a password and is only **protected against editing** is accepted. Vitafolio can only estimate its
+  contents. If it is too large for that, a message says so; save it again in the same way.
 - **All pages** of a PDF appear in the dossier.
 - For every attachment the application shows a **suggestion** ("attach" or "better leave out") with a reason. How it comes about is explained in Section 10.8.
 - Each account has 250 MB for attachments. With a Docker installation the operator can change this limit.
@@ -1259,9 +1285,11 @@ If there is nothing to suggest, the CV stays complete. **Existing applications n
 you seeing it and saving it.
 
 Next to the line are two buttons: **Adjust** opens the window "CV content", **Everything complete** takes back all selections, so the whole
-master profile applies again.
+master profile applies again (see Figure 26).
 
-**The window "CV content".** At the top you see the years of work according to your master profile and the suggestion for your stage (starting out,
+![The row "CV content" with the buttons "Adjust" and "Everything complete"](bilder/vorschlag-zeile.png)
+
+**The window "CV content"** (see Figure 27)**.** At the top you see the years of work according to your master profile and the suggestion for your stage (starting out,
 a few years, long experience). Below:
 
 - **Take suggestion** sets selection and attachments according to the suggestion. **Everything complete** takes the selection back.
@@ -1269,12 +1297,17 @@ a few years, long experience). Below:
 - A **checklist "What belongs in this application"** with six points: cover letter, CV, work references, certificate of highest degree,
   certificates and photo. Each point carries a mark: **In place**, **Missing**, **Optional** or **Not needed**, with a short note. It is a
   suggestion based on common guides, not a rule.
+
+![Suggestion and checklist in the window "CV content"](bilder/lebenslauf-inhalt.png)
+
 - **Work experience** and **Education:** Every entry has three levels: **Full** shows everything, **Short** leaves out the description, **Leave out** removes
   the entry. Under the entry is the suggestion with its reason, for example "Ended more than 10 years ago". If you choose something else, the
-  mark **Differs** appears.
+  mark **Differs** appears (see Figure 28).
 - **Certificates:** Each has a switch. On means it appears in the CV, Off means it is left out.
 - **Sections:** Summary, skills, languages, interests & activities and your custom sections can be switched on and off one by one.
 - **Done** closes the window. The selection is saved with the application, with **Save** in the application window.
+
+![Work experience and education in the window "CV content"](bilder/lebenslauf-auswahl.png)
 
 The selection applies to the **CV in the dossier** (preview, download and the frozen state, Section 10.6). A state that is already frozen does not
 change if you later change the selection or the master profile. The CV that you download under **Preview & Export** in the master profile (PDF and Word) follows its own selection there (Section 8.6).
@@ -1343,7 +1376,7 @@ OpenAI.
 ## 11.2 Setting up the AI
 
 1. In the sidebar, click **AI Settings**.
-2. Under **AI Provider** choose your way (see Figure 19).
+2. Under **AI Provider** choose your way (see Figure 29).
 3. Depending on the provider, enter:
    - **Model:** For OpenAI, Anthropic and Gemini you can leave the field empty. Vitafolio then uses the provider's default
      model. For Ollama, LM Studio and the custom endpoint you have to enter the name of the model you installed.
@@ -1375,7 +1408,7 @@ default.
 
 ## 11.4 Working with the assistant
 
-A window opens (see Figure 20). At the top you see the chosen provider; **Change** takes you to the settings. Depending on the task, the
+A window opens (see Figure 30). At the top you see the chosen provider; **Change** takes you to the settings. Depending on the task, the
 window asks for details such as target position, company, contact person, style and the text of the job posting. Fill in
 what you have.
 
@@ -1438,7 +1471,7 @@ An administrator can set up **one** AI access for all accounts, in the Docker ve
 set up an own one can then work with it directly. Copy and paste always works. An own service of an account always takes precedence.
 
 1. Open **App administration** and the tab **Settings**.
-2. Find the area **AI access of the server** (see Figure 21).
+2. Find the area **AI access of the server** (see Figure 31).
 3. Switch on **Use the AI access of the server**.
 4. Choose provider, model, and if needed address and API key as in Section 11.2.
 5. Click **Save AI access**.
@@ -1493,16 +1526,19 @@ For this you need an **authenticator app** on your phone. This is an app that cr
 seconds. Install it before you begin.
 
 1. Under "Two-factor sign-in", click **Start setup**.
-2. A **QR code** appears (see Figure 22). This is a square of black and white dots that the app reads with the phone
+2. A **QR code** appears (see Figure 32). This is a square of black and white dots that the app reads with the phone
    camera.
 3. Scan the QR code with your authenticator app. If that does not work, type the **Key to type in** below the picture
    into the app by hand. The "Copy" button next to it helps.
-4. The app now shows a six-digit code. Enter it in the field **Code from the app**.
-5. Click **Turn on**.
+4. In the field **Current password**, enter your password. This way Vitafolio checks that it is really you starting the
+   setup. (If Vitafolio sets up two-factor sign-in right after you sign in because the administrator requires it, this field is
+   missing.)
+5. The app now shows a six-digit code. Enter it in the field **Code from the app**.
+6. Click **Turn on**.
 
 ![Setting up two-factor sign-in: QR code and code](bilder/zwei-faktor-einrichten.png)
 
-After that Vitafolio shows **ten recovery codes** (see Figure 23). These are emergency codes in case you lose your phone.
+After that Vitafolio shows **ten recovery codes** (see Figure 33). These are emergency codes in case you lose your phone.
 
 1. Click **Copy** and paste the codes into your password manager, or write them down.
 2. Keep them safe, **apart from the phone**.
@@ -1531,7 +1567,7 @@ If the administrator requires two-factor sign-in for everybody (Section 14.5), y
 
 ## 12.5 Viewing and ending signed-in devices
 
-Under "Signed-in devices" you find every sign-in of your account (see Figure 24): the device (for example "Chrome ·
+Under "Signed-in devices" you find every sign-in of your account (see Figure 34): the device (for example "Chrome ·
 Windows"), the IP address, since when you are signed in there and when it was last used. Your present device carries the
 mark "This device". In the Windows program you only see the sign-in of this program window here. It ends when you close the
 program.
@@ -1581,7 +1617,7 @@ and restart the container (with the Windows program: the program). At start Vita
 
 # 13 Look, language and date format
 
-Open **Settings** and the tab **Appearance** (see Figure 25).
+Open **Settings** and the tab **Appearance** (see Figure 35).
 
 - **Colour scheme:** "Light" or "Dark". At the very first start the setting of your computer decides once, after that your choice applies. You also find the switch
   at the bottom of the sidebar, in the area with your name.
@@ -1638,7 +1674,7 @@ of other accounts either: no master profile, no cover letters, applications or a
 
 ## 14.1 Users
 
-The tab "Users" shows all accounts (see Figure 26) with name, role ("Administrator" or "User"), status ("Active" or
+The tab "Users" shows all accounts (see Figure 36) with name, role ("Administrator" or "User"), status ("Active" or
 "Disabled"), two-factor ("On" or "Off") and the last sign-in.
 
 At the end of each row are four symbols. They show their name when you point at them. The numbers in the figure belong to these points:
@@ -1654,10 +1690,10 @@ At the end of each row are four symbols. They show their name when you point at 
 ## 14.2 Adding a new user
 
 1. Click **Add user**.
-2. Enter username, display name and password, as in Section 5.1 (see Figure 27).
+2. Enter username, display name and password, as in Section 5.1 (see Figure 37).
 3. Choose the **role**: "User" works with their own application data. "Administrator" manages accounts and the app, has no
    application data of its own and sees none of others.
-4. Click **Add**.
+4. Click **Add**. For the role "Administrator", Vitafolio then asks for your own password (Section 14.3).
 5. Pass the password on to the person in a safe way. They can change it themselves afterwards (Section 12.1).
 
 ![Adding a new user](bilder/benutzer-anlegen.png)
@@ -1677,13 +1713,25 @@ Two protective rules keep anybody from locking themselves out:
 - The **last active administrator** cannot be deleted, disabled or demoted to user.
 - Nobody can disable or delete their **own account** or take away their own administrator role.
 
+Four actions are confirmed with **your own password** (and the code from the authenticator app when your two-factor
+sign-in is on): adding an administrator, making an account an administrator, setting a new password and resetting
+two-factor sign-in. The same confirmation window as for backups opens for this (Chapter 15). If the password is wrong,
+Vitafolio says so in this window and changes nothing. Adding a normal account, renaming, disabling it or making it a user
+again needs no such confirmation. This way nobody who merely sits at a signed-in device can get a second administrator
+account with a password of their own.
+
+You do not change your **own** password and your **own** two-factor sign-in here, but under "My account" (Sections 12.1
+and 12.4). There Vitafolio asks for your current password. In your own row, "Set a new password" and "Reset two-factor" are
+therefore locked; point at them and the reason appears next to them. This way nobody who sits at your signed-in device for a
+moment can swap your password and then download backups.
+
 ## 14.4 Same names
 
 A username is unique. Upper and lower case do not matter: "Mira" and "mira" are the same name.
 
 ## 14.5 Settings: access and AI
 
-The tab "Settings" first has the area "Access" (see Figure 28). In the Docker version it has two switches, in the Windows program only
+The tab "Settings" first has the area "Access" (see Figure 38). In the Docker version it has two switches, in the Windows program only
 the second one. Every change applies to the whole app at once and saves itself. A green switch with "On" is on, a red one with
 "Off" is off.
 
@@ -1706,7 +1754,7 @@ servers** follows (Section 11.7).
 
 ## 14.6 The activity log
 
-The activity log records **who did what and when** (see Figure 29). It includes sign-ins and failed sign-ins, sign-outs,
+The activity log records **who did what and when** (see Figure 39). It includes sign-ins and failed sign-ins, sign-outs,
 changes to accounts and settings, two-factor sign-in, and everything around backups (the automatic ones too). Nobody can change or delete
 entries in the app.
 
@@ -1730,7 +1778,7 @@ An administrator account has no application data. These rules apply:
 - **Changing the role:** A person account becomes an administrator account only if it has **no application data yet**. What
   counts as application data: an application, a cover letter, an attachment, an AI access of its own, or a master profile in which
   something is entered (name, contact details, photo or a building block). An empty profile that Vitafolio creates by itself does not count.
-- **Locked role:** If an account has application data, the role "Administrator" is locked in the window "Edit". Point at it and
+- **Locked role:** If an account has application data, the role "Administrator" is locked in the window "Edit" (see Figure 40). Point at it and
   a note gives the reason: "This account has application data of its own and therefore cannot become an administrator."
 - **From administrator to user** is possible at any time as long as there is another active administrator (Section 14.3).
 - **Old administrator accounts:** If an administrator account from an earlier version has application data, it becomes an
@@ -1738,6 +1786,8 @@ An administrator account has no application data. These rules apply:
 - **Pages with application data** (master profile, cover letters, applications, attachments, AI settings) are refused by
   Vitafolio for an administrator account. The message reads: "Administrator accounts only manage the app and have no
   application data of their own. Sign in with a normal account to work on applications."
+
+![The locked role "Administrator" for an account with application data](bilder/benutzer-rolle-gesperrt.png)
 
 # 15 Backups
 
@@ -1759,7 +1809,7 @@ The page has three parts: "Back up automatically", "The next 7 days" and "Backup
 
 ## 15.1 Backing up automatically
 
-Here you decide when Vitafolio backs up by itself (see Figure 30). The numbers in the figure belong to the points of the list below it.
+Here you decide when Vitafolio backs up by itself (see Figure 41). The numbers in the figure belong to the points of the list below it.
 
 ![Back up automatically: the schedule](bilder/zeitplan.png)
 
@@ -1802,7 +1852,7 @@ What you should know:
 
 ## 15.2 The week preview
 
-The area "The next 7 days" shows when backups happen in the coming week (see Figure 31). Every row is a day, every tick is a planned
+The area "The next 7 days" shows when backups happen in the coming week (see Figure 42). Every row is a day, every tick is a planned
 backup, and the exact times are next to it. The preview changes live while you edit the schedule. As long as you have not
 saved, it says "Preview, not saved".
 
@@ -1812,7 +1862,7 @@ Below it are the time zone and the backup folder.
 
 ## 15.3 Viewing, making, downloading, uploading and deleting backups
 
-The area "Backups" shows all backups, the newest first (see Figure 32). Each one has a time, a **kind** and a size. Backups from earlier
+The area "Backups" shows all backups, the newest first (see Figure 43). Each one has a time, a **kind** and a size. Backups from earlier
 versions carry the extra mark **"Database only"**: they contain no files. The kinds are:
 
 | Kind | Meaning |
@@ -1862,7 +1912,7 @@ cannot be undone. The running app is not affected.
 When you restore, you replace the current data with the state of a backup.
 
 1. In the row of the backup you want, click **Restore**.
-2. Read what will happen (see Figure 33).
+2. Read what will happen (see Figure 44).
 3. Enter your current password (and the code if needed).
 4. Click **Restore**.
 
@@ -1910,7 +1960,7 @@ computer, none of this matters.
 
 ## 15.6 Where are the backups?
 
-In the **backup folder** that you see in Figure 31. It has subfolders: `recent` (the newest backups), `daily` (one per day) and `uploaded`
+In the **backup folder** that you see in Figure 42. It has subfolders: `recent` (the newest backups), `daily` (one per day) and `uploaded`
 (uploaded ones). The files are called, for example, `app-20261104-020000-scheduled.zip` (date, time, kind). Older backups from
 earlier versions end in `.db`.
 
@@ -1938,7 +1988,7 @@ by itself is your setting (see "Check for updates automatically" further down). 
 
 1. Sign in as administrator.
 2. At the bottom of the sidebar, click the **info icon**. It opens the "About" page. At the top is the **update card** (see
-   Figure 36).
+   Figure 47).
 3. In the card, click **Check for updates**.
 4. Read the result in the card.
 
@@ -1972,7 +2022,7 @@ do. Person accounts never see a mark.
 Checking by button is limited to once every 30 seconds. If you click more often, Vitafolio shows the last result again. If a
 check fails, for example because GitHub cannot be reached, Vitafolio shows the full message in a window. It can be copied.
 
-**Check for updates automatically.** Open **App administration**, tab **Updates** (see Figure 34). At the top are the installed
+**Check for updates automatically.** Open **App administration**, tab **Updates** (see Figure 45). At the top are the installed
 version with its channel, the time of the last check and the button **Check for updates now**. Below it you set when Vitafolio
 checks by itself:
 
@@ -2085,7 +2135,7 @@ of later finished versions by accident. You recognise a beta by the **β**, a ni
 
 ## 16.5 "What is new"
 
-After an update Vitafolio shows a window **New in …** at the first start with what has changed (see Figure 35). The notes are
+After an update Vitafolio shows a window **New in …** at the first start with what has changed (see Figure 46). The notes are
 organised by **areas of the app**, for example master profile, applications or backups. In front of every line is a coloured mark
 with the kind of change: New, Change, Fix, Security, Removed or Deprecated. Small general improvements come last under "General".
 Administrators also see a block **For administrators** with lines that only concern running the app. Person accounts do not see
@@ -2122,7 +2172,7 @@ The manual in the window is the same text as the PDF file. If the manual is miss
 ## 17.2 About Vitafolio: version, licence and source code
 
 **About** is a page of its own. You open it with the **info icon** at the bottom of the sidebar. It is in the area with your name,
-next to the button "Sign out". Point at it and a small text names the version number. The page shows (see Figure 36):
+next to the button "Sign out". Point at it and a small text names the version number. The page shows (see Figure 47):
 
 - **Update card** (administrators only, at the very top): It shows whether there is an update and offers **Check for updates**
   (Chapter 16). Below it are the links **Show what is new** and **Update settings**.
@@ -2151,13 +2201,17 @@ Vitafolio explains itself while you use it, in two stages. Both are optional and
 the cover letter, applications and dossier, the guide and the help. With **Next** and **Back** you move between the steps, **Skip** closes the
 introduction. On some steps buttons lead on, for example **Go to the master profile** or **Open the manual**. It only opens when no other window
 (for example "New in …") is open. An administrator account does not get the introduction, because it presents the pages with
-application data. On the pages of the app administration Vitafolio shows hints instead.
+application data. On the pages of the app administration Vitafolio shows hints instead. The window of the introduction is shown in Figure 48.
+
+![The introduction window](bilder/einfuehrung.png)
 
 **The hints.** On your first visit to a page Vitafolio shows small cards right at the controls, for example at the sections of the master profile, at the
 design choice or at the list of applications. A card says "Hint 2 of 4" and explains one control. With **Next** you go to the next one, with **Hide** you
 close them all. The card also offers **Show the introduction** and **Open the manual**. There are hints on the overview, in the guide, in the master profile (sections,
 work experience, Preview & Export), for the cover letters, in the applications overview and in the settings. A control that is not on the page at the moment (for example a
-list without entries) is skipped. There are no hints in the wizards, because there you are in the middle of a task.
+list without entries) is skipped. There are no hints in the wizards, because there you are in the middle of a task. A hint card with the highlighted control is shown in Figure 49.
+
+![A hint at a control](bilder/hinweiskarte.png)
 
 **Hints for this page.** At the top right of every page, next to the book, is the **question mark** (**Hints for this page**). It shows the hints of the open page again. With a person account it starts the introduction on a page
 without hints. An administrator account has no introduction, and every page it can reach has hints of its own.
@@ -2225,7 +2279,7 @@ data. Do not copy the folder while the program is running. Download a backup in 
 
 ## 19.1 Copying error messages
 
-Vitafolio shows error messages **in full** and in plain words (see Figure 37). Behind the sentence, in brackets, is the **error
+Vitafolio shows error messages **in full** and in plain words (see Figure 50). Behind the sentence, in brackets, is the **error
 code**, for example "(auth.invalid_credentials)". It is the same in every language, and you can search for it. Every message has
 a **Copy** button. It copies the whole message with the technical details, the error code, the program version and the time.
 Paste the text into your message when you ask for help.
@@ -2284,10 +2338,15 @@ English, even when the interface is German. They have to work even if the app co
 | "The backup is too large for this server (at most … MB and … files). The operator sets this limit." | The file has more content than the operator allows. | The operator can raise the limits (Section 4.4). |
 | "At most 10 uploaded backups – please delete one first." | There are that many uploaded backups already. | Delete one that is no longer needed in the list (Section 15.3). |
 | "There is not enough space on the disk to unpack this backup. Nothing was changed." | The disk is too full. | Make room and try again. |
-| "Password or code is wrong. Nothing was changed." | For a backup action (download, upload, restore, delete) your confirmation was wrong. | Enter your current password and, if switched on, a fresh code. |
+| "Password or code is wrong. Nothing was changed." | For a backup action (download, upload, restore, delete) or an action in the user management (Section 14.3) your confirmation was wrong. | Enter your current password and, if switched on, a fresh code. |
 | "The restore failed. The previous state was brought back automatically …" | Something went wrong while restoring. | Your data is as before. The safety copy named in the message stays. Details are in the log. |
 | "This PDF file cannot be read. It is damaged or protected by a password." | The attachment is not a usable PDF. | Save the file again, for example with "Print to PDF", and upload it again. |
 | "This PDF file has … pages. At most … pages are allowed per attachment." | The PDF is too long. | Split it up. |
+| "This PDF file contains data packed so tightly that it would unpack to more than … MB. …" | The PDF is packed so tightly that reading it would need a very large amount of memory (more than 256 MB). This is a safety limit. | Save the file again, for example with "Print to PDF", and upload it again. |
+| "This PDF file contains an image with … megapixels, at most … are allowed" | An image in the PDF has more than 100 megapixels. | Save or scan the file again at a lower resolution and upload it again. |
+| "This PDF file is encrypted (for example protected against editing) …" | The PDF opens without a password but is protected against editing. Its size can only be estimated, and the estimate is too large. | Save the file again without protection, for example with "Print to PDF", and upload it again. |
+| "The attachment "…" is not included: …" (when a dossier or a preview is created) | An attachment is too large or packed too tightly (more than 256 MB unpacked), contains an image of more than 100 megapixels, or is protected against editing and cannot be estimated. | Remove the attachment from this application, save the file again (for example with "Print to PDF", an image at a lower resolution) and upload it again. |
+| "The server rejected the request (status …)." | The server rejected a request for a reason that has no message of its own. | Reload the page and try again. If that does not help, copy the message (Section 19.1) and send it to the operator. |
 | "The attachment storage of this account is used up …" | The attachments of the account have reached the limit (Section 10.7). | Delete attachments you no longer need. |
 | "The documents were not archived because at least one attachment is missing or cannot be read. …" | An attached attachment is damaged or deleted. | Check the attachments and click **Update Snapshot** (Section 10.6). |
 | "The archived version of this application is no longer available. …" | The file of the frozen state is missing. | **Update Snapshot** creates a new one (Section 10.6). |
@@ -2432,7 +2491,6 @@ the data folder.
 | Unraid / NAS | Operating system for home servers / network storage in the home network. Containers run on both. |
 | Volume | Data area that Docker manages itself. The Compose template keeps the data in it. It is kept when the container is removed. |
 | WebView2 | Building block from Microsoft that displays the window of the Windows program. |
-
 
 # 22 Guide: How to put an application together
 
@@ -2699,18 +2757,18 @@ The person has long work experience and is changing from logistics to purchasing
 
 ![The cover sheet of the sample application](bilder/beispiel-deckblatt.png)
 
-The **cover sheet** (Figure 38) is optional (Section 22.1). It is exactly one page and names the job, the person, the contact details
+The **cover sheet** (Figure 51) is optional (Section 22.1). It is exactly one page and names the job, the person, the contact details
 and an overview of what the dossier contains.
 
 ![The cover letter of the sample application](bilder/beispiel-anschreiben.png)
 
-The **cover letter** (Figure 39) is one page and an example of a **career change**. Look at the structure from Section 22.7:
+The **cover letter** (Figure 52) is one page and an example of a **career change**. Look at the structure from Section 22.7:
 an opening that refers to the posting, the reasons for the change with proof (a completed certificate), strengths with concrete examples and
 numbers, the fit with the company and, at the end, the start date and a sentence about an interview. It does not retell the CV.
 
 ![The CV of the sample application](bilder/beispiel-lebenslauf.png)
 
-The **CV** (Figure 40) is set in the design **Color column**. That is one of 18 designs (Section 8.6). Here you see the rules for long work experience from Section 22.4: the newest station is at the top, the latest
+The **CV** (Figure 53) is set in the design **Color column**. That is one of 18 designs (Section 8.6). Here you see the rules for long work experience from Section 22.4: the newest station is at the top, the latest
 stations are in detail, older stations are short. School is kept brief as well.
 
 ## 22.12 Sources and note
@@ -2729,12 +2787,13 @@ decide. Many guides have interests of their own (for example advertising for app
 - Abroad (English): [National Careers Service (UK), CV sections](https://nationalcareers.service.gov.uk/careers-advice/cv-sections), [Prospects (UK), How to write a CV](https://www.prospects.ac.uk/careers-advice/cvs-and-cover-letters/how-to-write-a-cv/), [UC Berkeley Career Engagement, Resumes](https://career.berkeley.edu/prepare-for-success/resumes/)
 - Survey and report: [t3n on the Indeed survey (14 Oct 2026)](https://t3n.de/news/schatten-ki-personalabteilung-bewerbungen-aussortiert-1768003/), [IT Brief on the recruiter survey (19 Nov 2025, English)](https://itbrief.co.uk/story/study-reveals-ats-rarely-auto-rejects-cvs-debunks-75-myth)
 
-
 # 23 The guide in the app
 
 In the sidebar is the item **Guide**. It asks a few questions and then shows an **application plan** that fits your situation: what belongs in
 the application, how the CV is built and what you can shorten. The detailed reference text for it is Chapter 22. The page exists in the Windows
-program and in the Docker version.
+program and in the Docker version. On your first visit it looks like Figure 54.
+
+![The guide on the first visit](bilder/ratgeber-start.png)
 
 > [!NOTE]
 > The guide gives **orientation, not legal advice**. There is no rule for what an application must look like. The hints are based on guides and
@@ -2748,8 +2807,10 @@ not legal advice. It has two buttons:
 - **Start the guide** begins the questions.
 - **All situations to read up on** shows the plans without questions (Section 23.3).
 
-The questions come one after the other. At the top it says "Question 2 of 5", with a progress bar. You choose a large card and click **Next**. With **Back**
+The questions come one after the other. At the top it says "Question 2 of 5", with a progress bar (see Figure 55). You choose a large card and click **Next**. With **Back**
 you go back one step, with **Cancel** you leave the questions. At the last question the button is called **Create plan**.
+
+![Answering a question of the guide](bilder/ratgeber-frage.png)
 
 | Question | Choices | When it appears |
 |---|---|---|
@@ -2764,7 +2825,7 @@ the first job.
 
 ## 23.2 The application plan
 
-After **Create plan** Vitafolio saves your answers **in your account**. On every later visit you see the plan straight away. The plan shows:
+After **Create plan** Vitafolio saves your answers **in your account**. On every later visit you see the plan straight away. The plan shows (see Figure 56):
 
 - **Your answers** as small marks, so you can see what the plan is based on.
 - The note "Orientation, not legal advice".
@@ -2773,6 +2834,8 @@ After **Create plan** Vitafolio saves your answers **in your account**. On every
 - For some blocks **Put it into practice**: buttons that jump to the right place in the app, for example to the master profile, the cover letters or
   the applications.
 - At the bottom the explanation of the markers and the sources (Chapter 22 names them).
+
+![The application plan](bilder/ratgeber-plan.png)
 
 **The markers** say how firm a hint is. So a rule of thumb is not taken for a rule:
 
@@ -2809,22 +2872,23 @@ customer portal. Two links lead to the pages of the pension insurance and open i
 Your answers belong to your account. They also steer the **suggestion of what goes into an application** (Section 10.8). For that, situation, years of work, plan and
 country count. What you tick under "Is there anything to explain?" only affects the plan. You can change the answers at any time.
 
-
 # 24 Export: downloading dossiers and your CV
 
 Under **Export** in the sidebar the finished PDF files are in one place. The page has two tabs: **Applications** and **CV only**.
 
 ## 24.1 The tab "Applications"
 
-The tab shows **each of your applications** as a row of a table:
+The tab shows **each of your applications** as a row of a table (see Figure 57):
 
 | Column | Content |
 |---|---|
 | Box | For selecting |
-| Company, job title, status | As in the applications overview |
-| **File name** | This is the name of the PDF file you get |
-| **Version** | **Filed version** or **Current state** |
+| Company | As in the applications overview |
+| Job Title | The job, below it in small type the **file name**: this is the name of the PDF file you get |
+| Current Status | The status as in the applications overview, next to it the **state**: **Filed version** or **Current state** |
 | Buttons | **View** and **PDF** |
+
+![The export page with the tab "Applications"](bilder/export-seite.png)
 
 **The file name** is `Bewerbung_Company_JobTitle.pdf` (German applications) or `Application_Company_JobTitle.pdf` (applications whose language is English), for example `Application_ExampleLtd_TeamLead.pdf`. Only
 letters and digits (umlauts too), hyphens and underscores stay in the name. Spaces and special characters are dropped. Company and job title are each shortened to 60

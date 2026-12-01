@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.FileProviders;
 
 namespace Cv.Server;
@@ -171,6 +172,8 @@ public static class ServerApp
                     };
                 };
             });
+        // MVC's own client errors (415 for a body that is no JSON, a bare NotFound()) in our format with a stable code; replaces the default
+        services.Replace(ServiceDescriptor.Singleton<Microsoft.AspNetCore.Mvc.Infrastructure.IClientErrorFactory, ApiClientErrorFactory>());
 
         services.AddAuthentication(AuthConstants.Scheme)
             .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, CvAuthenticationHandler>(AuthConstants.Scheme, null);

@@ -77,9 +77,9 @@ for (const theme of THEMES) {
       const { page, t } = member
       await apiOk(page, 'POST', '/api/cover-letters', { title: 'Kontrast', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Betreff', salutation: 'Guten Tag', body: 'Text' })
       await openAs(page, DISPLAY_NAME, '/cover-letters')
-      await expect(page.getByRole('button', { name: 'Kontrast' }).first()).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Kontrast', exact: true }).first()).toBeVisible()
       await expectReadable(member, theme, 'cover letters: list', 5)
-      await page.getByRole('button', { name: 'Kontrast' }).first().click()
+      await page.getByRole('button', { name: 'Kontrast', exact: true }).first().click()
       await page.getByLabel(t('coverLetters.fields.subject'), { exact: true }).fill('')
       await page.getByLabel(t('coverLetters.fields.senderEmail'), { exact: true }).fill('a b')
       await expect(page.getByText(t('coverLetters.autoSave.missing_one', { count: 1 }))).toBeVisible()
@@ -92,7 +92,7 @@ for (const theme of THEMES) {
         await apiOk(page, 'POST', '/api/applications', { jobTitle: `Stelle ${status}`, company: `Firma ${status}`, status, followUpAt: status === 'applied' ? '2026-10-01T00:00:00Z' : null })
       }
       await openAs(page, DISPLAY_NAME, '/applications')
-      await expect(page.getByRole('button', { name: 'Stelle draft' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Stelle draft', exact: true })).toBeVisible()
       // The follow-up notice, the metric cards, every column; rejected and withdrawn carry their badges in the last column
       await expect(page.getByText(t('applications.followUpAlert_one', { count: 1 }))).toBeVisible()
       await expectReadable(member, theme, 'tracker: board')
@@ -100,7 +100,7 @@ for (const theme of THEMES) {
       await expect(page.getByRole('table')).toBeVisible()
       await expectReadable(member, theme, 'tracker: list')
       await page.getByRole('radio', { name: t('applications.views.kanban') }).click()
-      await page.getByRole('button', { name: 'Stelle rejected' }).click()
+      await page.getByRole('button', { name: 'Stelle rejected', exact: true }).click()
       const details = page.getByRole('dialog', { name: 'Stelle rejected – Firma rejected' })
       await expect(details).toBeVisible()
       await expectReadable(member, theme, 'tracker: details')
@@ -144,7 +144,7 @@ for (const theme of THEMES) {
       const { page, t } = member
       await apiOk(page, 'POST', '/api/applications', { jobTitle: 'Fokus', company: 'Ring AG', status: 'draft' })
       await openAs(page, DISPLAY_NAME, '/applications')
-      await expect(page.getByRole('button', { name: 'Fokus' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Fokus', exact: true })).toBeVisible()
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
 
       /** Presses Tab until the focus is on the element (a keyboard user's way, so :focus-visible applies). */
@@ -177,24 +177,30 @@ for (const theme of THEMES) {
         expect(await contrastBetween(page, ring.color, ring.backdrop), `${theme}: focus ring of ${name} on ${ring.backdrop}`).toBeGreaterThanOrEqual(3)
       }
 
-      // The card: its title button has no ring of its own; the card shows the focus with the primary-blue border
-      const card = page.getByRole('button', { name: 'Fokus' })
-      const item = card.locator('xpath=ancestor::li[1]')
-      const idle = await item.evaluate((element) => getComputedStyle(element).borderTopColor)
+      // The card: its title button has no ring of its own; the card shows the focus with the primary-blue border. The card is painted by
+      // the full-size layer behind its content (the corner-host card), so its border is the one of that layer.
+      const card = page.getByRole('button', { name: 'Fokus', exact: true })
+      const item = card.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " corner-host ")][1]')
+      const idle = await item.evaluate((element) => getComputedStyle(element, '::before').borderTopColor)
       await tabTo(card)
       // The border changes with a short transition: wait until it has stopped moving, then measure
-      const borderOf = () => item.evaluate((element) => getComputedStyle(element).borderTopColor)
+      const borderOf = () => item.evaluate((element) => getComputedStyle(element, '::before').borderTopColor)
       await expect.poll(borderOf, { message: "the focused card looks different from an idle one" }).not.toBe(idle)
       let settled = await borderOf()
       await expect.poll(async () => { const now = await borderOf(); const same = now === settled; settled = now; return same }).toBe(true)
-      const backdrop = await item.evaluate((element) => {
-        for (let node: Element | null = element; node; node = node.parentElement) {
-          const color = getComputedStyle(node).backgroundColor
-          if (color !== "rgba(0, 0, 0, 0)" && color !== "transparent") return color
+      // Against both sides of the line: the card's own fill inside and the page around it
+      const { inside, outside } = await item.evaluate((element) => {
+        const filled = (node: Element | null, pseudo?: string) => {
+          for (; node; node = node.parentElement) {
+            const color = getComputedStyle(node, pseudo).backgroundColor
+            if (color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent') return color
+          }
+          return 'rgb(255, 255, 255)'
         }
-        return "rgb(255, 255, 255)"
+        return { inside: getComputedStyle(element, '::before').backgroundColor, outside: filled(element.parentElement) }
       })
-      expect(await contrastBetween(page, settled, backdrop), theme + ": border of the focused card on " + backdrop).toBeGreaterThanOrEqual(3)
+      expect(await contrastBetween(page, settled, inside), theme + ': border of the focused card on its own fill ' + inside).toBeGreaterThanOrEqual(3)
+      expect(await contrastBetween(page, settled, outside), theme + ': border of the focused card on the page ' + outside).toBeGreaterThanOrEqual(3)
     })
 
     test('about and the manual dialog', async ({ member }) => {

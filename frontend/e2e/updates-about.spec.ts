@@ -1,7 +1,7 @@
 import { expect, test as plain } from '@playwright/test'
 import { test } from './fixtures'
 import { labelsFor } from './labels'
-import { apiCall, apiOk, openApp, openAs, SIGNED_OUT } from './support'
+import { apiCall, apiOk, openApp, openAs, PERSON, PERSON_STATE, SIGNED_OUT } from './support'
 
 // The update settings (channel, automatic check), the "About" page with its update slot (version, licence, source, components, what is
 // new), the manual in the app and the role rules around them. The E2E server is a development build without access to the release feed: it must say so
@@ -200,10 +200,21 @@ plain.describe('the manual in the app', () => {
     await expect(dialog).toBeHidden()
   })
 
-  plain('the sidebar entry opens the manual at the section of the page the reader is on', async ({ page }) => {
+  plain('the sidebar entry opens the manual at the section of the page the reader is on (the administrator on the administration)', async ({ page }) => {
+    // An administrator has no overview: the start lands on the administration, whose first topic is the accounts
     await openApp(page, '/')
+    await expect(page).toHaveURL(/\/admin/)
     await page.getByTestId('open-handbook').click()
-    await expect(page.getByTestId('handbook-frame')).toHaveAttribute('src', /#das-hauptfenster-und-die-navigation$/)
+    await expect(page.getByTestId('handbook-frame')).toHaveAttribute('src', /#benutzer$/)
+  })
+
+  plain.describe('a person', () => {
+    plain.use({ storageState: PERSON_STATE })
+    plain('the sidebar entry opens the manual at the section of the overview', async ({ page }) => {
+      await openApp(page, '/', PERSON)
+      await page.getByTestId('open-handbook').click()
+      await expect(page.getByTestId('handbook-frame')).toHaveAttribute('src', /#das-hauptfenster-und-die-navigation$/)
+    })
   })
 
   plain('the manual page is sent with a policy that allows no script and only this app as its frame', async ({ page }) => {

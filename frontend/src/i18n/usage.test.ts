@@ -39,9 +39,30 @@ function hasGroup(locale: unknown, path: string): boolean {
   return node !== null && typeof node === 'object'
 }
 
-/** Every `t('literal.key')` call in the application code (also `i18n.t(...)`). */
+/** Text of the call arguments from `from` up to the closing parenthesis of the call. */
+function callArguments(text: string, from: number): string {
+  let depth = 1
+  for (let index = from; index < text.length; index += 1) {
+    const char = text[index]
+    if (char === '(') depth += 1
+    else if (char === ')') {
+      depth -= 1
+      if (depth === 0) return text.slice(from, index)
+    }
+  }
+  return text.slice(from)
+}
+
+/**
+ * Every `t('literal.key')` call in the application code (also `i18n.t(...)`).
+ * A call passing `returnObjects: true` looks up a group of texts, so its key is checked as a group.
+ */
 const LITERAL_KEYS = FILES.flatMap(({ file, text }) =>
-  [...text.matchAll(/\bt\(\s*(['"])([^'"\n]+)\1/g)].map((match) => ({ file, key: match[2]! })),
+  [...text.matchAll(/\bt\(\s*(['"])([^'"\n]+)\1/g)].map((match) => ({
+    file,
+    key: match[2]!,
+    isGroup: /\breturnObjects\s*:\s*true\b/.test(callArguments(text, match.index! + match[0].length)),
+  })),
 )
 
 /** `t(`group.${value}`)`: the group has to exist. */
@@ -68,7 +89,7 @@ describe('translation keys used in the code', () => {
     ['German', de],
     ['English', en],
   ])('all literal t() keys exist in the %s texts', (_name, locale) => {
-    const missing = LITERAL_KEYS.filter(({ key }) => !hasText(locale, key)).map(({ file, key }) => `${file}: ${key}`)
+    const missing = LITERAL_KEYS.filter(({ key, isGroup }) => !(isGroup ? hasGroup(locale, key) : hasText(locale, key))).map(({ file, key }) => `${file}: ${key}`)
     expect([...new Set(missing)]).toEqual([])
   })
 

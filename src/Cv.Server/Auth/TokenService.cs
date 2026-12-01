@@ -123,7 +123,7 @@ public sealed class SigningKeyStore
 /// inheritance (the profile folder's ACL also names SYSTEM and the administrators; for the setup and emergency codes and the signing key
 /// the app's user is the whole circle). Used for the signing key, the setup code and the emergency code.
 /// </summary>
-internal static class KeyStorage
+public static class KeyStorage
 {
     /// <summary>
     /// Creates the folder (or tightens an existing one) so that only the current user can use it. On Windows an existing folder keeps working even

@@ -128,6 +128,8 @@ public sealed partial class AiService(
             if (!string.IsNullOrWhiteSpace(baseUrl) && baseUrl.Length <= MaxBaseUrlLength && !AiClient.TryParseBaseUrl(baseUrl, out _)) errors.Add("baseUrl", "validation.url");
         }
         InputRules.Optional(errors, "apiKey", apiKey, MaxApiKeyLength);
+        // A key travels in an HTTP header: a line break or other control character can never be part of it and would only fail later
+        if (apiKey is not null && apiKey.Trim().Any(char.IsControl)) errors.Add("apiKey", "validation.invalid_characters");
     }
 
     private async Task<(string provider, string model, string? baseUrl, string? apiKey, bool pseudonymize, bool usesServerKey)> ResolveActiveConfigAsync(Guid userId, CancellationToken ct)

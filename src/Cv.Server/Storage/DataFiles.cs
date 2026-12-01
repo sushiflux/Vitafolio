@@ -75,6 +75,24 @@ public static partial class PathRules
         return IsInside(Path.Combine(root, folder), full) ? full : null;
     }
 
+    /// <summary>
+    /// The account a stored value belongs to, read from its name; null when the name does not follow the layout. Every file the app writes
+    /// carries its owner: attachments live in <c>attachments/{userId:N}/</c>, photos, signatures and archived dossiers start their file name
+    /// with <c>{userId:D}</c> (<c>photos/{id}-…</c>, <c>signatures/{id}_…</c>, <c>applications/{id}_…</c>; older photos <c>photos/{id}.png</c>).
+    /// </summary>
+    public static Guid? OwnerOf(DataArea area, string? stored)
+    {
+        if (!IsSafeRelative(stored)) return null;
+        var segments = stored!.Split('/');
+        if (segments.Length < 2 || !string.Equals(segments[0], DataAreas.Folder(area), StringComparison.Ordinal)) return null;
+        if (area == DataArea.Attachments)
+        {
+            return segments.Length >= 3 && Guid.TryParseExact(segments[1], "N", out var folderOwner) ? folderOwner : null;
+        }
+        const int length = 36; // a Guid in "D" format
+        return segments.Length == 2 && segments[1].Length > length && Guid.TryParseExact(segments[1][..length], "D", out var owner) ? owner : null;
+    }
+
     /// <summary>Is <paramref name="path"/> strictly below <paramref name="directory"/>? Only compares normalised text; links are the caller's concern.</summary>
     public static bool IsInside(string directory, string path)
     {
@@ -121,6 +139,27 @@ public sealed class DataFiles(ServerSettings settings, ILogger<DataFiles> logger
     }
 
     /// <summary>
+    /// Like <see cref="Resolve(DataArea, string?)"/>, and the value must also belong to <paramref name="owner"/> (<see cref="PathRules.OwnerOf"/>).
+    /// Staying inside the area folder is not enough: a crafted backup could point one account's row at another account's file. A mismatch is
+    /// treated like a missing file; the reason only goes to the log.
+    /// </summary>
+    public string? Resolve(DataArea area, string? stored, Guid owner) => BelongsTo(area, stored, owner) ? Resolve(area, stored) : null;
+
+    /// <summary>Like <see cref="Delete(DataArea, string?)"/>, only for a value that belongs to <paramref name="owner"/>.</summary>
+    public void Delete(DataArea area, string? stored, Guid owner)
+    {
+        if (BelongsTo(area, stored, owner)) Delete(area, stored);
+    }
+
+    private bool BelongsTo(DataArea area, string? stored, Guid owner)
+    {
+        if (string.IsNullOrEmpty(stored)) return false;
+        if (PathRules.OwnerOf(area, stored) == owner) return true;
+        logger.LogWarning("Pfad aus der Datenbank gehört nicht zum Konto des Eintrags und wird wie eine fehlende Datei behandelt: {Path}", Printable(stored));
+        return false;
+    }
+
+    /// <summary>
     /// Writes a new file and commits the database in one step. <paramref name="commit"/> receives the value to store and must save it; when it
     /// fails the new file is removed and the previous one is untouched. After a successful commit <paramref name="replaces"/> is deleted.
     /// </summary>
@@ -161,7 +200,13 @@ public sealed class DataFiles(ServerSettings settings, ILogger<DataFiles> logger
             throw;
         }
 
-        if (!string.Equals(replaces, stored, StringComparison.Ordinal)) Delete(area, replaces);
+        // The replaced value comes from the database (maybe a restored backup): it only goes when it belongs to the same account as the new
+        // file, whose name the app has just built with the owner in it
+        if (!string.IsNullOrEmpty(replaces) && !string.Equals(replaces, stored, StringComparison.Ordinal))
+        {
+            if (PathRules.OwnerOf(area, replaces) == PathRules.OwnerOf(area, stored)) Delete(area, replaces);
+            else logger.LogWarning("Pfad aus der Datenbank gehört nicht zum Konto des Eintrags; die Datei wird nicht gelöscht: {Path}", Printable(replaces));
+        }
         return stored;
     }
 

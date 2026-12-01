@@ -25,8 +25,13 @@ const createApplication = (member: Member, body: Record<string, unknown>) =>
 
 const listed = (member: Member) => apiOk<Listed[]>(member.page, 'GET', '/api/applications')
 
+/** Position in the page (not in the window: scrolling a long list must not look like a move) and size, to a tenth of a pixel (browsers round layout differently below that). */
 async function box(locator: Locator) {
-  return (await locator.boundingBox())!
+  return locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    const round = (value: number) => Math.round(value * 10) / 10
+    return { x: round(rect.x + window.scrollX), y: round(rect.y + window.scrollY), width: round(rect.width), height: round(rect.height) }
+  })
 }
 
 /** Position and size of the parts of the page that must stay where they are while a download runs or a message changes. */
@@ -210,6 +215,8 @@ test.describe('the applications tab', () => {
     await page.getByRole('button', { name: t('export.downloadRow', { name: 'Beta AG – Teamleiterin IT' }) }).click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText(t('export.errors.download'))
+    // The dialog says it in the user's language by the code of the failure; the server's own text is one click away under "Details", complete
+    await dialog.getByRole('button', { name: t('errors.technical.toggle') }).click()
     await expect(dialog).toContainText('Anlage 3 nicht lesbar')
     await expect(dialog.getByTestId('copy-button')).toBeVisible()
   })

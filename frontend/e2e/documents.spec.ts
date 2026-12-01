@@ -119,7 +119,7 @@ test.describe('cover letters', () => {
     await seedProfile(member)
     const created = await apiOk<Letter>(page, 'POST', '/api/cover-letters', { title: 'Entwurf', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Alt', salutation: 'Guten Tag', body: 'Alter Text' })
     await open(member, '/cover-letters')
-    await page.getByRole('button', { name: 'Entwurf' }).first().click()
+    await page.getByRole('button', { name: 'Entwurf', exact: true }).first().click()
 
     const order: string[] = []
     page.on('request', (request) => {
@@ -142,7 +142,7 @@ test.describe('cover letters', () => {
     const { page, t } = member
     await apiOk(page, 'POST', '/api/cover-letters', { title: 'Lücke', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Betreff', salutation: 'Guten Tag', body: 'Text' })
     await open(member, '/cover-letters')
-    await page.getByRole('button', { name: 'Lücke' }).first().click()
+    await page.getByRole('button', { name: 'Lücke', exact: true }).first().click()
     await page.getByLabel(t('coverLetters.fields.salutation'), { exact: true }).fill('')
     const sent: string[] = []
     page.on('request', (request) => {
@@ -158,18 +158,18 @@ test.describe('cover letters', () => {
     const { page, t } = member
     const created = await apiOk<Letter>(page, 'POST', '/api/cover-letters', { title: 'Frage', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Betreff', salutation: 'Guten Tag', body: 'Text' })
     await open(member, '/cover-letters')
-    await page.getByRole('button', { name: 'Frage' }).first().click()
+    await page.getByRole('button', { name: 'Frage', exact: true }).first().click()
     const body = page.getByLabel(t('coverLetters.fields.body'), { exact: true })
 
     // Typed and straight out again: no question, the text is on the server
     await body.fill('Nur getippt')
     await page.getByRole('button', { name: t('coverLetters.actions.backToList') }).click()
-    await expect(page.getByRole('button', { name: 'Frage' }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Frage', exact: true }).first()).toBeVisible()
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     expect((await letterOf(member, created.id)).body).toBe('Nur getippt')
 
     // The server does not take the next input: now the question comes - the back button and the navigation alike
-    await page.getByRole('button', { name: 'Frage' }).first().click()
+    await page.getByRole('button', { name: 'Frage', exact: true }).first().click()
     await failPuts(page, `**/api/cover-letters/${created.id}`)
     await body.fill('Nicht speicherbar')
     await expect(page.getByText(t('autoSave.retrying'))).toBeVisible()
@@ -187,7 +187,7 @@ test.describe('cover letters', () => {
 
     await page.getByRole('button', { name: t('coverLetters.actions.backToList') }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: t('autoSave.leave.confirm') }).click()
-    await expect(page.getByRole('button', { name: 'Frage' }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Frage', exact: true }).first()).toBeVisible()
     expect((await letterOf(member, created.id)).body, 'the server still has the earlier text').toBe('Nur getippt')
     // ...and the typed text waits in the local copy
     expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('cv.draft.') && key.includes('.coverLetter.')))).toHaveLength(1)
@@ -197,15 +197,15 @@ test.describe('cover letters', () => {
     const { page, t } = member
     const created = await apiOk<Letter>(page, 'POST', '/api/cover-letters', { title: 'Falz', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Betreff', salutation: 'Guten Tag', body: 'Text', includeFoldMarks: false })
     await open(member, '/cover-letters')
-    await page.getByRole('button', { name: 'Falz' }).first().click()
+    await page.getByRole('button', { name: 'Falz', exact: true }).first().click()
     const marks = page.getByRole('switch', { name: t('coverLetters.fields.foldMarks') })
     await expect(marks).toHaveAttribute('aria-checked', 'false')
     await marks.click()
     await expect(marks).toHaveAttribute('aria-checked', 'true')
     await expect.poll(async () => (await letterOf(member, created.id)).includeFoldMarks).toBe(true)
 
+    // The open letter is in the address (?letter=): a reload shows the editor again, no click on the list needed
     await page.reload()
-    await page.getByRole('button', { name: 'Falz' }).first().click()
     await expect(page.getByRole('switch', { name: t('coverLetters.fields.foldMarks') })).toHaveAttribute('aria-checked', 'true')
 
     // And off again: the same way back
@@ -218,7 +218,7 @@ test.describe('cover letters', () => {
     await seedProfile(member)
     const created = await apiOk<Letter>(page, 'POST', '/api/cover-letters', { title: 'Export', recipientCompany: 'Musterfirma', recipientCity: 'Musterstadt', subject: 'Betreff', salutation: 'Guten Tag', body: 'Text' })
     await open(member, '/cover-letters')
-    await page.getByRole('button', { name: 'Export' }).first().click()
+    await page.getByRole('button', { name: 'Export', exact: true }).first().click()
     await page.getByLabel(t('coverLetters.fields.body'), { exact: true }).fill('Beim Export mitgespeichert')
 
     const pdf = page.waitForEvent('download')

@@ -1,4 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../api/client'
 import { updatesApi } from '../../api/endpoints'
@@ -45,6 +47,35 @@ const TONE: Record<SlotView, string> = {
   downloadFailed: 'bg-warning-soft text-warning-soft-ink',
   checkFailed: 'bg-warning-soft text-warning-soft-ink',
   devBuild: 'bg-sunken text-ink-muted',
+}
+
+/** How many of the longest install errors are reserved: the line count follows the length of a text closely, three cover the ties. */
+const RESERVED_ERRORS = 3
+
+/**
+ * Every longest text the detail line can hold besides the update itself: an install error (the translated text of a code of the
+ * update, as the slot shows it) in each of the sentences it can stand in - the failed download, the prepared update whose backup
+ * failed, behind the "last checked" line or the offer - always with the "Details" link that follows it. The slot reserves their room.
+ */
+function reservedDetails(t: TFunction, sampleTime: string): string[] {
+  const codes = t('errors.codes.updates', { returnObjects: true, defaultValue: {} }) as unknown
+  if (typeof codes !== 'object' || codes === null) return []
+  // The fixed-channel text belongs to the channel switch and never to an install error.
+  const errors = Object.entries(codes)
+    .filter(([code, text]) => code !== 'channel_fixed' && typeof text === 'string')
+    .map(([, text]) => text as string)
+    .sort((a, b) => b.length - a.length)
+    .slice(0, RESERVED_ERRORS)
+  const details = t('updates.slot.details')
+  return errors.flatMap((error) =>
+    [
+      t('updates.slot.downloadFailed.detail', { error }),
+      t('updates.slot.ready.detailFailed', { error }),
+      `${t('updates.slot.upToDate.detail', { time: sampleTime })} ${error}`,
+      `${t('updates.slot.available.detailAuto')} ${error}`,
+      `${t('updates.slot.available.detailManual')} ${error}`,
+    ].map((text) => `${text} ${details}`),
+  )
 }
 
 interface Action {
@@ -164,6 +195,9 @@ export function UpdateSlot({ data, onOpenWindow, restart, installOnExit, retryDo
   const running = view === 'downloading' || view === 'restarting'
   const progress = view === 'downloading' ? (install.progress ?? 0) : null
 
+  // The room of the longest error text the detail line can show (see reservedDetails)
+  const reserved = useMemo(() => reservedDetails(t, dates.dateTime(new Date().toISOString())), [t, dates])
+
   return (
     <section className="card flex min-h-[13.5rem] flex-col gap-3 p-5" aria-label={t('updates.slot.label')} data-testid="update-slot" data-view={view}>
       <div className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2">
@@ -180,30 +214,39 @@ export function UpdateSlot({ data, onOpenWindow, restart, installOnExit, retryDo
         )}
       </div>
 
-      {/* Three lines are kept free, so a longer text or a short error moves nothing below it. */}
-      <p className="min-h-[4.5rem] text-sm leading-relaxed break-words text-ink-muted" data-testid="update-slot-detail">
-        {detail}
-        {view === 'downloadFailed' && (
-          <>
-            {' '}
-            <button type="button" className="font-semibold underline" onClick={() => showError(installError(install), t('updates.progress.failedNotice'))} data-testid="update-slot-error-details">
-              {t('updates.slot.details')}
-            </button>
-          </>
-        )}
-        {errorLink && (
-          <>
-            {' '}
-            <button
-              type="button"
-              className="font-semibold underline"
-              onClick={() => (inWindow ? onOpenWindow() : showError(installError(install), t('updates.progress.failedNotice')))}
-              data-testid="update-slot-error-details"
-            >
-              {t('updates.slot.details')}
-            </button>
-          </>
-        )}
+      {/*
+        At least three lines are kept free, and the room of the longest message the slot can show next to the update (an install error
+        with its sentence and the "Details" link) is reserved by invisible copies drawn from a data attribute, so no message that
+        appears, changes or goes away moves anything below it. The copies are no text of the page.
+      */}
+      <p className="grid min-h-[4.5rem] text-sm leading-relaxed break-words text-ink-muted" data-testid="update-slot-detail">
+        <span className="col-start-1 row-start-1">
+          {detail}
+          {view === 'downloadFailed' && (
+            <>
+              {' '}
+              <button type="button" className="font-semibold underline" onClick={() => showError(installError(install), t('updates.progress.failedNotice'))} data-testid="update-slot-error-details">
+                {t('updates.slot.details')}
+              </button>
+            </>
+          )}
+          {errorLink && (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="font-semibold underline"
+                onClick={() => (inWindow ? onOpenWindow() : showError(installError(install), t('updates.progress.failedNotice')))}
+                data-testid="update-slot-error-details"
+              >
+                {t('updates.slot.details')}
+              </button>
+            </>
+          )}
+        </span>
+        {reserved.map((text, index) => (
+          <span key={index} aria-hidden="true" data-reserved={text} className="pointer-events-none invisible col-start-1 row-start-1 select-none after:content-[attr(data-reserved)]" />
+        ))}
       </p>
 
       <div className="mt-auto flex items-center gap-4">

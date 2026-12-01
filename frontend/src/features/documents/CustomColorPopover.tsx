@@ -3,6 +3,7 @@ import type { KeyboardEvent, PointerEvent as ReactPointerEvent, RefObject } from
 import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
+import { wrapTab } from '../../components/ui/focusTrap'
 import { Icon } from '../../components/ui/Icon'
 import { LiveTextField } from '../../components/ui/LiveTextField'
 import { MessageSlot } from '../../components/ui/MessageSlot'
@@ -10,7 +11,6 @@ import { hexColorCheck } from '../../validation/rules'
 import { HEADING_CONTRAST_MIN, headingContrast, hsvToHex, normalizeHexColor, parseHexColor, rgbToHsv } from './palette'
 import type { Hsv } from './palette'
 
-const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])'
 const GAP = 6
 const MARGIN = 8
 
@@ -145,17 +145,7 @@ export function CustomColorPopover({ anchor, value, onChange, onClose }: CustomC
       return
     }
     if (event.key !== 'Tab' || !panel.current) return
-    const items = Array.from(panel.current.querySelectorAll<HTMLElement>(FOCUSABLE))
-    const first = items[0]
-    const last = items[items.length - 1]
-    if (!first || !last) return
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
+    wrapTab(event, panel.current)
   }
 
   const ratio = headingContrast(current)

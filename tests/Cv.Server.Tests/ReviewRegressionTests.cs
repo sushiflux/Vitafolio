@@ -252,6 +252,53 @@ public sealed class ReviewUnitTests
     }
 
     [Fact]
+    public void A_request_is_counted_before_it_checks_the_gate_and_a_closed_gate_counts_nothing()
+    {
+        var gate = new MaintenanceGate();
+        Assert.True(gate.TryEnter());
+        Assert.Equal(1, gate.InFlight);
+        gate.Close();
+        // Refused and not left counted: the restore's wait must not hang on a request that never ran
+        Assert.False(gate.TryEnter());
+        Assert.Equal(1, gate.InFlight);
+        gate.Leave();
+        Assert.Equal(0, gate.InFlight);
+        gate.Open();
+        Assert.True(gate.TryEnter());
+        gate.Leave();
+    }
+
+    [Fact]
+    public async Task No_request_gets_through_once_the_restore_has_seen_the_gate_quiet()
+    {
+        // The old order (look at the gate, then count) left a gap: a request could pass the look, the restore close the gate and find nothing in
+        // flight, and the request then run against the database being replaced. Requests race against one close here.
+        var ct = TestContext.Current.CancellationToken;
+        var gate = new MaintenanceGate();
+        var quiet = 0;
+        var violations = 0;
+        using var stop = new CancellationTokenSource();
+        var requests = Enumerable.Range(0, 2).Select(_ => Task.Run(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                if (!gate.TryEnter()) continue;
+                if (Volatile.Read(ref quiet) == 1) Interlocked.Increment(ref violations);
+                gate.Leave();
+            }
+        }, ct)).ToArray();
+        await Task.Delay(20, ct);
+        gate.Close();
+        // What the restore does: wait until nothing is in flight any more
+        Assert.True(await RestoreService.WaitForQuietAsync(gate, 0, TimeSpan.FromSeconds(10), TimeProvider.System, ct));
+        Volatile.Write(ref quiet, 1);
+        await Task.Delay(50, ct);
+        await stop.CancelAsync();
+        await Task.WhenAll(requests);
+        Assert.Equal(0, Volatile.Read(ref violations));
+    }
+
+    [Fact]
     public async Task An_error_in_the_backup_worker_is_logged_and_does_not_escape()
     {
         var worker = new BackupWorker(null!, null!, null!, null!, TimeProvider.System, NullLogger<BackupWorker>.Instance);

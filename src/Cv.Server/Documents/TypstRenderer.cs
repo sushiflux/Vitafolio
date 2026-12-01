@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cv.Server.Controllers;
+using Cv.Server.Errors;
 using Cv.Server.Storage;
 using typstsharp;
 using UglyToad.PdfPig;
@@ -157,7 +158,7 @@ public sealed class TypstRenderer
         string? dataDirectory = null)
     {
         var root = ResolveDossierRoot(options, photoFilePath, signatureFilePath, dataDirectory, out var photoArg, out var sigArg);
-        var attachments = PlanAttachments(options.Attachments, dataDirectory);
+        var attachments = PlanAttachments(options.Attachments, dataDirectory, out var unpackedBytes);
         var hasLetter = coverLetter is not null && !string.IsNullOrWhiteSpace(coverLetter.Subject);
         var english = options.NormalizedLanguage == "en";
 
@@ -199,7 +200,16 @@ public sealed class TypstRenderer
             if (checkedPlan.Zip(attachments).All(pair => ReferenceEquals(pair.First, pair.Second))) throw;
             return new DossierRenderResult(Build(checkedPlan), problems);
         }
+        finally
+        {
+            // Typst keeps what it read for the next ten compiles (typstsharp README, "Memory held by the compilation cache"); after large
+            // attachments that memory is handed back at once instead of staying with the process
+            if (unpackedBytes > LargeRenderBytes) TypstCompiler.EvictCache();
+        }
     }
+
+    /// <summary>Unpacked attachment data above which a render clears the Typst cache afterwards.</summary>
+    private const long LargeRenderBytes = 32L * 1024 * 1024;
 
     private static List<string> DefaultContents(bool hasLetter, bool english, List<AttachmentPlan> attachments)
     {
@@ -222,6 +232,15 @@ public sealed class TypstRenderer
         var pages = 1;
         if (isPdf)
         {
+            // Before anything opens the file: PdfPig unpacks object streams, Typst everything it embeds
+            var budget = PdfBudget.CheckFile(full);
+            switch (budget.Verdict)
+            {
+                case PdfBudgetVerdict.TooMuchData: return new AttachmentCheck(AttachmentCheckResult.TooMuchData, 0);
+                case PdfBudgetVerdict.ImageTooLarge: return new AttachmentCheck(AttachmentCheckResult.ImageTooLarge, 0, budget.LargestImagePixels);
+                case PdfBudgetVerdict.Encrypted: return new AttachmentCheck(AttachmentCheckResult.Encrypted, 0);
+                case PdfBudgetVerdict.Unreadable: return new AttachmentCheck(AttachmentCheckResult.Unreadable, 0);
+            }
             if (!PdfInfo.TryCountPages(full, out pages)) return new AttachmentCheck(AttachmentCheckResult.Unreadable, 0);
             if (pages > PdfInfo.MaxPages) return new AttachmentCheck(AttachmentCheckResult.TooManyPages, pages);
         }
@@ -233,7 +252,62 @@ public sealed class TypstRenderer
         {
             return new AttachmentCheck(AttachmentCheckResult.NotRenderable, pages);
         }
+        finally
+        {
+            // The checked file is never rendered again from here (the dossier reads it from the data folder), so what Typst cached of it is
+            // only weight. Uploads are rare; the cost is one cold compile of the next document.
+            TypstCompiler.EvictCache();
+        }
         return new AttachmentCheck(AttachmentCheckResult.Ok, pages);
+    }
+
+    /// <summary>
+    /// Refuses a stored attachment that would unpack beyond the budget before any render touches it. It may predate the check on upload or
+    /// come from a restored backup. The error names the attachment, so the user knows which one to replace. Returns false for a PDF whose
+    /// structure the check cannot follow: like any unreadable PDF it gets a note page and is never handed to the renderer.
+    /// </summary>
+    private static bool EnsureWithinBudget(string title, string fullPath, bool isPdf, ref long unpackedBytes)
+    {
+        if (!isPdf)
+        {
+            if (ImageHeaderPixels(fullPath) is { } pixels && ImageDimensions.TooLarge(pixels.Header))
+            {
+                throw new ApiException(StatusCodes.Status422UnprocessableEntity, "attachment.image_too_large", "An image attachment has too many pixels to be included.",
+                    new Dictionary<string, object?> { ["title"] = title, ["megapixels"] = Megapixels(pixels.Pixels), ["maxMegapixels"] = ImageDimensions.MaxPixels / 1_000_000 });
+            }
+            return true;
+        }
+
+        var budget = PdfBudget.CheckFile(fullPath);
+        switch (budget.Verdict)
+        {
+            case PdfBudgetVerdict.TooMuchData:
+                throw new ApiException(StatusCodes.Status422UnprocessableEntity, "attachment.too_much_data", "A PDF attachment would unpack to more data than allowed.",
+                    new Dictionary<string, object?> { ["title"] = title, ["maxMegabytes"] = PdfBudget.MaxUnpackedBytes / (1024 * 1024) });
+            case PdfBudgetVerdict.ImageTooLarge:
+                throw new ApiException(StatusCodes.Status422UnprocessableEntity, "attachment.image_too_large", "An image in a PDF attachment has too many pixels.",
+                    new Dictionary<string, object?> { ["title"] = title, ["megapixels"] = Megapixels(budget.LargestImagePixels), ["maxMegapixels"] = PdfBudget.MaxImagePixels / 1_000_000 });
+            case PdfBudgetVerdict.Encrypted:
+                throw new ApiException(StatusCodes.Status422UnprocessableEntity, "attachment.encrypted", "A PDF attachment is encrypted and its estimated unpacked size exceeds the limit, or it is packed more than once.",
+                    new Dictionary<string, object?> { ["title"] = title, ["maxMegabytes"] = PdfBudget.MaxUnpackedBytes / (1024 * 1024) });
+            case PdfBudgetVerdict.Unreadable:
+                return false;
+        }
+        unpackedBytes += budget.UnpackedBytes;
+        return true;
+    }
+
+    /// <summary>Whole megapixels, rounded up, for messages (an image just above the limit must not read as "100 of 100").</summary>
+    internal static long Megapixels(long pixels) => pixels == long.MaxValue ? long.MaxValue / 1_000_000 : (pixels + 999_999) / 1_000_000;
+
+    /// <summary>The start of an image file (enough for the size in its header) and the pixels it declares, or null when there is no readable size.</summary>
+    private static (byte[] Header, long Pixels)? ImageHeaderPixels(string path)
+    {
+        // The size sits in the first segments; 4 MB covers large embedded profiles and previews in front of it
+        using var file = File.OpenRead(path);
+        var header = new byte[(int)Math.Min(file.Length, 4 * 1024 * 1024)];
+        file.ReadExactly(header);
+        return ImageDimensions.TryRead(header, out var width, out var height) ? (header, (long)width * height) : null;
     }
 
     private static bool TryCheck(AttachmentPlan plan, string? root, DossierRenderOptions options)
@@ -266,8 +340,9 @@ public sealed class TypstRenderer
         || (path?.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ?? false);
 
     /// <summary>Decides for every attachment how it is embedded: as PDF pages, as an image, or as a note because the file is not usable.</summary>
-    private static List<AttachmentPlan> PlanAttachments(IReadOnlyList<DossierAttachmentItem>? items, string? dataDirectory)
+    private static List<AttachmentPlan> PlanAttachments(IReadOnlyList<DossierAttachmentItem>? items, string? dataDirectory, out long unpackedBytes)
     {
+        unpackedBytes = 0;
         var plans = new List<AttachmentPlan>();
         foreach (var item in items ?? [])
         {
@@ -279,7 +354,11 @@ public sealed class TypstRenderer
             if (!PathRules.IsInside(dataDirectory, full) || !File.Exists(full)) { plans.Add(AttachmentPlan.NotAvailable(title)); continue; }
 
             var typstPath = Path.GetRelativePath(dataDirectory, full).Replace('\\', '/');
-            if (IsPdf(item.ContentType, full))
+            var isPdf = IsPdf(item.ContentType, full);
+            // A file over budget stops the whole render with an error naming it: a note page would hide that the file itself is the problem,
+            // and the snapshot of an application must never silently lack an attachment
+            if (!EnsureWithinBudget(title, full, isPdf, ref unpackedBytes)) { plans.Add(AttachmentPlan.NotAvailable(title)); continue; }
+            if (isPdf)
             {
                 plans.Add(PdfInfo.TryCountPages(full, out var pages) && pages <= PdfInfo.MaxPages
                     ? new AttachmentPlan(title, typstPath, AttachmentPlan.Pdf, pages)
@@ -424,14 +503,24 @@ public sealed record DossierRenderResult(byte[] Pdf, IReadOnlyList<string> Probl
 public enum AttachmentCheckResult
 {
     Ok,
-    /// <summary>The PDF cannot be opened (damaged, encrypted).</summary>
+    /// <summary>The PDF cannot be opened (damaged, or it needs a password to open).</summary>
     Unreadable,
     TooManyPages,
     /// <summary>The file opens, but cannot be embedded in a document.</summary>
     NotRenderable,
+    /// <summary>The PDF would unpack to more than <see cref="PdfBudget.MaxUnpackedBytes"/>.</summary>
+    TooMuchData,
+    /// <summary>An image in the PDF declares more than <see cref="PdfBudget.MaxImagePixels"/> pixels (<see cref="AttachmentCheck.ImagePixels"/>).</summary>
+    ImageTooLarge,
+    /// <summary>
+    /// The PDF is encrypted and the estimate of its unpacked size exceeds <see cref="PdfBudget.MaxUnpackedBytes"/>, or a stream in it is
+    /// packed more than once so no estimate can be made.
+    /// </summary>
+    Encrypted,
 }
 
-public sealed record AttachmentCheck(AttachmentCheckResult Result, int Pages);
+/// <param name="ImagePixels">For <see cref="AttachmentCheckResult.ImageTooLarge"/>: the pixels of the largest image.</param>
+public sealed record AttachmentCheck(AttachmentCheckResult Result, int Pages, long ImagePixels = 0);
 
 /// <summary>Reads what the dossier needs to know about a PDF attachment.</summary>
 public static class PdfInfo

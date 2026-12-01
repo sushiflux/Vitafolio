@@ -29,16 +29,18 @@
   <Support>https://github.com/__REPOSITORY__/issues</Support>
   <Project>https://github.com/__REPOSITORY__</Project>
   <ReadMe>https://github.com/__REPOSITORY__#readme</ReadMe>
-  <Overview>English: Vitafolio is a free, open-source app for writing job applications that look good. Build your CV from simple blocks (experience, education, skills, languages, certificates), write cover letters, add an optional cover page and your certificates as attachments, and export the whole application as one PDF, or as a Word file to keep editing. Choose between several designs, colours and fonts. A tracker shows where each application stands and reminds you to follow up. AI help is optional and keeps your personal data out: use your own API key, a model running on your own computer, or copy a ready-made request into the AI subscription you already have. Several people can share one server, each with their own account and their own data. Backups are made automatically and can be downloaded and restored in the app. Deutsch: Vitafolio ist eine kostenlose Open-Source-App für Bewerbungen, die gut aussehen. Bauen Sie Ihren Lebenslauf aus einfachen Bausteinen (Berufserfahrung, Ausbildung, Kenntnisse, Sprachen, Zertifikate), schreiben Sie Anschreiben, fügen Sie auf Wunsch ein Deckblatt und Ihre Zeugnisse als Anlagen hinzu und exportieren Sie die ganze Bewerbung als eine PDF-Datei oder als Word-Datei zum Weiterbearbeiten. Zur Wahl stehen mehrere Designs, Farben und Schriften. Ein Tracker zeigt, wo jede Bewerbung steht, und erinnert ans Nachfassen. KI-Hilfe ist freiwillig und hält Ihre persönlichen Daten heraus: mit eigenem API-Key, mit einem Modell auf Ihrem eigenen Rechner oder indem Sie eine fertige Anfrage in das KI-Abo kopieren, das Sie schon haben. Mehrere Personen können sich einen Server teilen, jede mit eigenem Konto und eigenen Daten. Sicherungen entstehen automatisch und lassen sich in der App herunterladen und wiederherstellen.</Overview>
-  <Requires>English: a folder for the data on a local drive of the server (cache or a pool, not a network share); a browser. The first account is created in the browser with a one-time setup code from the container log. AI help needs an API key, a local model or an AI subscription of your own, and is optional. If you open the app by a server name (for example http://tower:8080) instead of an IP address, enter that name under "Allowed host names". Deutsch: ein Ordner für die Daten auf einem lokalen Laufwerk des Servers (Cache oder Pool, keine Netzfreigabe); ein Browser. Das erste Konto legen Sie im Browser mit einem einmaligen Einrichtungscode aus dem Protokoll des Containers an. KI-Hilfe braucht einen eigenen API-Key, ein lokales Modell oder ein eigenes KI-Abo und ist freiwillig. Wenn Sie die App unter einem Servernamen aufrufen (zum Beispiel http://tower:8080) statt unter einer IP-Adresse, tragen Sie diesen Namen bei „Allowed host names“ ein.</Requires>
+  <Overview>English: Vitafolio is a free, open-source app for writing job applications that look good. Build your CV from simple blocks (experience, education, skills, languages, certificates), write cover letters, add an optional cover page and your certificates as attachments, and export the whole application as one PDF, or as a Word file to keep editing. Choose between several designs, colours and fonts. A tracker shows where each application stands and reminds you to follow up. AI help is optional and keeps your personal data out: use your own API key, a model running on your own computer, or copy a ready-made request into the AI subscription you already have. Several people can share one server, each with their own account and their own data. Backups are made automatically into a folder of their own and can be downloaded and restored in the app. Deutsch: Vitafolio ist eine kostenlose Open-Source-App für Bewerbungen, die gut aussehen. Bauen Sie Ihren Lebenslauf aus einfachen Bausteinen (Berufserfahrung, Ausbildung, Kenntnisse, Sprachen, Zertifikate), schreiben Sie Anschreiben, fügen Sie auf Wunsch ein Deckblatt und Ihre Zeugnisse als Anlagen hinzu und exportieren Sie die ganze Bewerbung als eine PDF-Datei oder als Word-Datei zum Weiterbearbeiten. Zur Wahl stehen mehrere Designs, Farben und Schriften. Ein Tracker zeigt, wo jede Bewerbung steht, und erinnert ans Nachfassen. KI-Hilfe ist freiwillig und hält Ihre persönlichen Daten heraus: mit eigenem API-Key, mit einem Modell auf Ihrem eigenen Rechner oder indem Sie eine fertige Anfrage in das KI-Abo kopieren, das Sie schon haben. Mehrere Personen können sich einen Server teilen, jede mit eigenem Konto und eigenen Daten. Sicherungen entstehen automatisch in einem eigenen Ordner und lassen sich in der App herunterladen und wiederherstellen.</Overview>
+  <Requires>English: a folder for the data on a local drive of the server (cache or a pool, not a network share); a folder of its own for the backups, best on another drive (set by default, see "Backup folder"); a browser. The first account is created in the browser with a one-time setup code from the container log. AI help needs an API key, a local model or an AI subscription of your own, and is optional. If you open the app by a server name (for example http://tower:8080) instead of an IP address, enter that name under "Allowed host names". Deutsch: ein Ordner für die Daten auf einem lokalen Laufwerk des Servers (Cache oder Pool, keine Netzfreigabe); ein eigener Ordner für die Sicherungen, am besten auf einem anderen Laufwerk (voreingestellt, siehe „Backup folder“); ein Browser. Das erste Konto legen Sie im Browser mit einem einmaligen Einrichtungscode aus dem Protokoll des Containers an. KI-Hilfe braucht einen eigenen API-Key, ein lokales Modell oder ein eigenes KI-Abo und ist freiwillig. Wenn Sie die App unter einem Servernamen aufrufen (zum Beispiel http://tower:8080) statt unter einer IP-Adresse, tragen Sie diesen Namen bei „Allowed host names“ ein.</Requires>
   <Category>Productivity: Office: Other:</Category>
   <WebUI>http://[IP]:[PORT:8080]</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/__REPOSITORY__/__BRANCH__/unraid/vitafolio.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/__REPOSITORY__/__BRANCH__/branding/logo.svg</Icon>
   <!-- Hardening: no extra privileges, only the five capabilities the entrypoint needs while it hands /data to PUID/PGID (the app itself runs without any),
        read-only root file system with a small RAM disk for /tmp. The stop timeout of 40 seconds: the app makes a backup when it is stopped and
-       needs up to 30 seconds for that (its own shutdown limit); Docker would kill it after 10 seconds without it. -->
-  <ExtraParams>--restart=unless-stopped --stop-timeout 40 --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges:true --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m</ExtraParams>
+       needs up to 30 seconds for that (its own shutdown limit); Docker would kill it after 10 seconds without it. Memory limit as a safety net: a single
+       render must never take the whole server down. Measured: about 110 MB idle, below 300 MB after many renders; 2g leaves a wide margin and only stops
+       a runaway (the container is then restarted by the restart policy "unless-stopped"). A swap limit equal to the memory limit keeps it out of swap. -->
+  <ExtraParams>--restart=unless-stopped --stop-timeout 40 --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges:true --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --memory=2g --memory-swap=2g</ExtraParams>
   <DateInstalled></DateInstalled>
 
   <!-- Web port -->
@@ -63,6 +65,30 @@
     Display="always"
     Required="true"
     Mode="rw">/mnt/cache/appdata/vitafolio</Config>
+
+  <!-- Backup folder: its own folder on the server, best on another drive than the data. The container hands it to PUID/PGID and closes it to everybody
+       else (like the data folder), so it must be a folder used only for these backups. The variable BACKUP_DIR names the place inside the container and
+       is hidden; if the path above is emptied nothing is mounted there and the container (deploy/docker-entrypoint.sh) keeps the backups in the data
+       folder instead of failing to start. -->
+  <Config
+    Name="Backup folder"
+    Target="/backups"
+    Default="/mnt/user/backups/vitafolio"
+    Description="Holds the automatic backups, apart from the data, so they survive even if the data folder is lost. Use a folder that is used only for Vitafolio's backups, best on another drive (a share on the array is fine, backups are plain files): at every start the container hands the folder and what Vitafolio writes into it to the user above and closes it to everybody else. Empty = the backups stay in the data folder. / Enthält die automatischen Sicherungen, getrennt von den Daten, damit sie auch bei einem verlorenen Datenordner erhalten bleiben. Nehmen Sie einen Ordner, der nur für die Sicherungen von Vitafolio da ist, am besten auf einem anderen Laufwerk (eine Freigabe auf dem Array ist in Ordnung, Sicherungen sind einfache Dateien): Bei jedem Start übergibt der Container den Ordner und das, was Vitafolio hineinschreibt, an den oben genannten Benutzer und sperrt ihn für alle anderen. Leer = die Sicherungen bleiben im Datenordner."
+    Type="Path"
+    Display="always"
+    Required="false"
+    Mode="rw">/mnt/user/backups/vitafolio</Config>
+
+  <Config
+    Name="Backup folder in the container"
+    Target="BACKUP_DIR"
+    Default="/backups"
+    Description="Fixed: where the backup folder above is mounted inside the container. Do not change. / Fest: Der Ort, an dem der Sicherungsordner oben im Container eingebunden ist. Nicht ändern."
+    Type="Variable"
+    Display="always-hide"
+    Required="false"
+    Mask="false">/backups</Config>
 
   <!-- Permissions -->
   <Config

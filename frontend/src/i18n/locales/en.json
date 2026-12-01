@@ -256,9 +256,7 @@
     "selected": "({{chosen}} of {{total}} selected)",
     "selectRow": "Select {{name}}",
     "columns": {
-      "select": "Selection",
-      "fileName": "File name",
-      "version": "State"
+      "select": "Selection"
     },
     "preview": "View",
     "previewRow": "View: {{name}}",
@@ -1391,19 +1389,29 @@
       "selfNote": "This is your own account: you can neither disable it nor give up your administrator role.",
       "saveFailed": "The account could not be saved:",
       "setPassword": "Set a new password",
+      "setPasswordSelf": "Change your own password under “My account”, with your current password.",
       "passwordTitle": "New password for {{name}}",
       "passwordText": "You never learn the old password. Pass the new one on to the person in a safe way.",
       "passwordAction": "Set password",
       "resetAction": "Reset two-factor",
+      "resetSelf": "Manage your own two-factor sign-in under “My account”.",
       "resetTitle": "Reset two-factor?",
       "resetText": "Two-factor sign-in is turned off for {{name}}. They can set it up again afterwards.",
-      "resetFailed": "Two-factor could not be reset:",
       "deleteTitle": "Delete account?",
       "deleteText": "The account {{name}} ({{username}}) is deleted with all its data. This cannot be undone.",
       "deleteSelf": "Your own account cannot be deleted",
       "deleteFailed": "The account could not be deleted:",
       "loadFailed": "The users could not be loaded:",
-      "roleLocked": "This account has application data of its own and therefore cannot become an administrator."
+      "roleLocked": "This account has application data of its own and therefore cannot become an administrator.",
+      "stepUp": {
+        "passwordHint": "For safety: this action hands out a sign-in or administrator rights.",
+        "createTitle": "Confirm new administrator",
+        "createText": "{{name}} ({{username}}) becomes an administrator and can then manage accounts, settings and backups.",
+        "promoteTitle": "Make an administrator",
+        "promoteText": "{{name}} becomes an administrator and can then manage accounts, settings and backups.",
+        "passwordTitle": "Confirm new password",
+        "passwordText": "The password of {{name}} is replaced, and all devices of the person are signed out."
+      }
     },
     "settings": {
       "accessTitle": "Access",
@@ -1678,7 +1686,10 @@
         "missing": "The request was refused for security reasons. Please reload the page."
       },
       "request": {
-        "invalid": "The request could not be read."
+        "invalid": "The request could not be read.",
+        "unsupported_media_type": "The request is in a format the server does not read. It expects JSON.",
+        "not_acceptable": "The server cannot answer in the requested format. It only answers with JSON.",
+        "rejected": "The server rejected the request (status {{status}})."
       },
       "server": {
         "error": "An error occurred on the server. The error ID in the technical details finds it in the log."
@@ -1750,6 +1761,8 @@
         "self_demote": "You cannot remove your own administrator role.",
         "self_disable": "You cannot disable your own account.",
         "self_delete": "You cannot delete your own account.",
+        "self_password": "You cannot set your own password here. Change it under “My account”, with your current password.",
+        "self_reset_2fa": "You cannot reset your own two-factor sign-in here. Manage it under “My account”.",
         "not_found": "This account does not exist.",
         "role_has_content": "This account has application data of its own and therefore cannot become an administrator account."
       },
@@ -1837,7 +1850,10 @@
         "unsupported_task": "This AI task is not known."
       },
       "attachment": {
-        "not_found": "One of the chosen attachments no longer exists. Check the selection of attachments and save again."
+        "not_found": "One of the chosen attachments no longer exists. Check the selection of attachments and save again.",
+        "too_much_data": "The attachment \"{{title}}\" is not included: the PDF file contains data packed so tightly that it would unpack to more than {{maxMegabytes}} MB. Remove the attachment from this application, save the file again (for example with the 'Print to PDF' function) and upload it again.",
+        "image_too_large": "The attachment \"{{title}}\" is not included: it contains an image with {{megapixels}} megapixels, at most {{maxMegapixels}} are allowed. Remove the attachment from this application and upload it again at a lower resolution.",
+        "encrypted": "The attachment \"{{title}}\" is not included: the PDF file is encrypted (for example protected against editing), so its unpacked size can only be estimated. The estimate comes to more than {{maxMegabytes}} MB, or the data is packed more than once and cannot be estimated at all. Remove the attachment from this application, save the file again without protection (for example with the 'Print to PDF' function) and upload it again."
       },
       "coverLetter": {
         "not_found": "The chosen cover letter no longer exists. Choose another cover letter or none."
@@ -1866,6 +1882,9 @@
         "unreadable_pdf": "This PDF file cannot be read. It is damaged or protected by a password.",
         "too_many_pages": "This PDF file has {{pages}} pages. At most {{max}} pages are allowed per attachment.",
         "not_renderable": "This file cannot be included in an application dossier. Please save it again (for example with the 'Print to PDF' function) and upload it again.",
+        "pdf_too_much_data": "This PDF file contains data packed so tightly that it would unpack to more than {{maxMegabytes}} MB. Please save it again (for example with the 'Print to PDF' function) and upload it again.",
+        "pdf_image_too_large": "This PDF file contains an image with {{megapixels}} megapixels, at most {{maxMegapixels}} are allowed. Please save or scan it again at a lower resolution and upload it again.",
+        "pdf_encrypted": "This PDF file is encrypted (for example protected against editing), so its unpacked size can only be estimated. The estimate comes to more than {{maxMegabytes}} MB, or the data is packed more than once and cannot be estimated at all. Please save it again without protection (for example with the 'Print to PDF' function) and upload it again.",
         "quota_exceeded": "The attachment storage of this account is used up (at most {{quotaMegabytes}} MB). Please delete an attachment first."
       },
       "updates": {

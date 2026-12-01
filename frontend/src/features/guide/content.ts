@@ -54,6 +54,12 @@ export interface GuideContent {
     stepOf: (current: number, total: number) => string
     /** The first question, before the number of questions is known. */
     stepFirst: string
+    /**
+     * The room of a question, in rem, at least the height of the tallest question of this language at the narrowest supported window
+     * (1024 px, sidebar open): the card is as tall in every step, so the buttons below it never move. Measured with the question
+     * "Gibt es etwas zu erklären?" / "Is there anything to explain?" (the one with the most cards); e2e/guide.spec.ts checks it.
+     */
+    questionRoomRem: number
     saveFailed: string
     situation: QuestionText<GuideSituation>
     years: {

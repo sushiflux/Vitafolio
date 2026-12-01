@@ -10,6 +10,8 @@ COPY branding.json ./
 COPY branding ./branding
 COPY frontend/package.json frontend/package-lock.json ./frontend/
 RUN cd frontend && npm ci --no-fund --no-audit --ignore-scripts
+# The frontend unit tests import these script files and are typechecked by the build (tsc -b); they stay in this stage only
+COPY scripts/handbook-anchors.ts scripts/license-policy.ts scripts/license-policy.json ./scripts/
 COPY frontend ./frontend
 RUN cd frontend && npm run build
 
@@ -37,7 +39,9 @@ ARG REPOSITORY=sushiflux/Vitafolio
 ARG IMAGE_TAG=
 ARG VCS_REF=unknown
 ARG BUILD_DATE=unknown
+# The description is set here on purpose: without it the image inherits the one of the base image, which the package page would show
 LABEL org.opencontainers.image.title="${APP_TITLE}" \
+      org.opencontainers.image.description="${APP_TITLE} is a free, open-source app for writing job applications: a CV built from blocks, cover letters, attachments, PDF and Word export and an application tracker." \
       org.opencontainers.image.version="${IMAGE_TAG:-$APP_VERSION}" \
       org.opencontainers.image.source="https://github.com/${REPOSITORY}" \
       org.opencontainers.image.created="${BUILD_DATE}" \
