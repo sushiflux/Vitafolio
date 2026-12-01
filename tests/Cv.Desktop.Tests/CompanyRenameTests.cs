@@ -102,7 +102,7 @@ public sealed class CompanyRenameTests : IDisposable
 
         // Another program has the database open (no sharing): the rename of the folder cannot succeed
         using var held = new FileStream(Path.Combine(OldFolder, "app.db"), FileMode.Open, FileAccess.Read, FileShare.None);
-        var result = Paths().PrepareDataFolder();
+        var result = Paths().PrepareDataFolder(ShortRetry);
 
         Assert.NotNull(result.Problem);
         Assert.Equal(OldFolder, result.Problem.From);
@@ -118,6 +118,85 @@ public sealed class CompanyRenameTests : IDisposable
         var again = Paths().PrepareDataFolder();
         Assert.Null(again.Problem);
         Assert.Equal("database", File.ReadAllText(Path.Combine(NewFolder, "app.db")));
+    }
+
+    /// <summary>Short enough that a test with a handle that never goes away stays fast; still several attempts.</summary>
+    private static readonly DesktopPaths.MoveRetry ShortRetry = new(TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(100));
+
+    [Fact]
+    public async Task A_file_held_for_a_moment_after_the_previous_program_ended_is_waited_for_and_the_move_succeeds()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows refuses to rename a folder with an open file; other systems do not");
+        FillOld();
+
+        // The leftover of the previous program (its WebView2 browser process) still has a file of its profile open and lets go a moment later
+        var held = new FileStream(Path.Combine(OldFolder, "webview", "EBWebView", "cookies"), FileMode.Open, FileAccess.Read, FileShare.None);
+        var cancel = TestContext.Current.CancellationToken;
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(700), cancel);
+            await held.DisposeAsync();
+        }, cancel);
+
+        // The move blocks while it waits; it runs beside the release, as at a real start
+        var result = await Task.Run(() => Paths().PrepareDataFolder(new DesktopPaths.MoveRetry(TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100))), cancel);
+        await release;
+
+        Assert.Null(result.Problem);
+        Assert.Equal(NewFolder, result.Paths.DataDirectory);
+        Assert.Equal("database", File.ReadAllText(Path.Combine(NewFolder, "app.db")));
+        Assert.Equal("cookie", File.ReadAllText(Path.Combine(NewFolder, "webview", "EBWebView", "cookies")));
+        Assert.False(Directory.Exists(OldFolder));
+        Assert.Matches(@"\d+ Versuche in \d+,\d Sekunden", result.LogMessage);
+    }
+
+    [Fact]
+    public void A_handle_that_stays_open_ends_the_bounded_retry_with_nothing_moved_and_the_attempts_in_the_log()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows refuses to rename a folder with an open file; other systems do not");
+        FillOld();
+
+        // Shared for reading, writing and deleting - Windows still refuses the folder rename while it is open
+        using var held = new FileStream(Path.Combine(OldFolder, "keys", "jwt-signing.key"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var result = Paths().PrepareDataFolder(ShortRetry);
+        clock.Stop();
+
+        Assert.NotNull(result.Problem);
+        Assert.Equal(OldFolder, result.Problem.From);
+        Assert.Equal(OldFolder, result.Paths.DataDirectory);
+        Assert.False(Directory.Exists(NewFolder), "nothing arrived half-way");
+        Assert.Equal("database", File.ReadAllText(Path.Combine(OldFolder, "app.db")));
+        Assert.Equal("backup", File.ReadAllText(Path.Combine(OldFolder, "backups", "one.zip")));
+        Assert.Equal("cookie", File.ReadAllText(Path.Combine(OldFolder, "webview", "EBWebView", "cookies")));
+        Assert.Matches(@"\(\d+ Versuche in \d+,\d Sekunden\)", result.LogMessage);
+        Assert.Contains("beim nächsten Start", result.LogMessage);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"the retry is bounded (took {clock.Elapsed})");
+    }
+
+    [Fact]
+    public void Without_anything_holding_the_folder_the_move_succeeds_at_the_first_attempt_without_waiting()
+    {
+        FillOld();
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var result = Paths().PrepareDataFolder();
+        clock.Stop();
+
+        Assert.Null(result.Problem);
+        Assert.Contains("1 Versuch)", result.LogMessage);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(2), $"no waiting in the normal case (took {clock.Elapsed})");
+    }
+
+    [Fact]
+    public void Only_failures_caused_by_another_process_are_retried()
+    {
+        Assert.True(DesktopPaths.IsHeldByAnotherProcess(new UnauthorizedAccessException()));
+        Assert.True(DesktopPaths.IsHeldByAnotherProcess(new IOException("denied", unchecked((int)0x80070005))));
+        Assert.True(DesktopPaths.IsHeldByAnotherProcess(new IOException("sharing", unchecked((int)0x80070020))));
+        Assert.False(DesktopPaths.IsHeldByAnotherProcess(new IOException("exists", unchecked((int)0x800700B7))));
+        Assert.False(DesktopPaths.IsHeldByAnotherProcess(new IOException("other drive", unchecked((int)0x80070011))));
+        Assert.False(DesktopPaths.IsHeldByAnotherProcess(new DirectoryNotFoundException()));
     }
 
     [Fact]
@@ -199,7 +278,7 @@ public sealed class CompanyRenameTests : IDisposable
         FillTwo(DateTime.UtcNow.AddDays(-9), DateTime.UtcNow.AddDays(-1));
 
         using var held = new FileStream(Path.Combine(SecondOld, "app.db"), FileMode.Open, FileAccess.Read, FileShare.None);
-        var result = TwoPrevious().PrepareDataFolder();
+        var result = TwoPrevious().PrepareDataFolder(ShortRetry);
 
         Assert.NotNull(result.Problem);
         Assert.Equal(SecondOld, result.Problem.From);

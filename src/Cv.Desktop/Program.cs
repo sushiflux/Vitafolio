@@ -33,7 +33,8 @@ internal static class Program
         }
 
         // The data folder hangs on the company name: after a rename the folder of the earlier name is moved once, before anything opens it. Before the log
-        // is opened (the log folder is one of the moved entries). A failed move leaves everything where it was and the program runs on the old folder.
+        // is opened (the log folder is one of the moved entries). While a leftover of the previous program (its WebView2 processes) still holds a file in
+        // the old folder the rename is retried for a few seconds. A failed move leaves everything where it was and the program runs on the old folder.
         var prepared = DesktopPaths.Resolve(options).PrepareDataFolder();
         var paths = prepared.Paths;
         DesktopLog.Init(paths.LogDirectory);

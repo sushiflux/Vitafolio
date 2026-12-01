@@ -70,7 +70,7 @@ public sealed class VelopackInstallerTests : IDisposable
     public async Task A_nightly_install_downloads_a_full_release_from_the_win_feed_of_that_release()
     {
         // The package channel is the release's, not the installed copy's: this is what lets a nightly user receive full releases
-        var (installer, downloader) = Create("2026.11.10-alpha.3.50", "v2026.11.12", "win", "2026.11.12", "Vitafolio-2026.11.12-full.nupkg", Package());
+        var (installer, downloader) = Create("2026.11.10-3.50.Nightly", "v2026.11.12", "win", "2026.11.12", "Vitafolio-2026.11.12-full.nupkg", Package());
         var reported = new List<int>();
         await installer.PrepareAsync(new UpdateTarget("v2026.11.12", "win"), reported.Add, Ct);
         Assert.Contains(downloader.Urls, u => u.EndsWith("/v2026.11.12/releases.win.json", StringComparison.Ordinal));
@@ -82,7 +82,7 @@ public sealed class VelopackInstallerTests : IDisposable
     [Fact]
     public async Task A_switch_to_the_beta_channel_loads_the_beta_feed()
     {
-        var (installer, downloader) = Create("2026.11.10", "v2026.11.12.13.557-beta", "beta", "2026.11.12-beta.13.557", "Vitafolio-2026.11.12-beta.13.557-beta-full.nupkg", Package());
+        var (installer, downloader) = Create("2026.11.10", "v2026.11.12.13.557-beta", "beta", "2026.11.12-13.557.Beta", "Vitafolio-2026.11.12-13.557.Beta-beta-full.nupkg", Package());
         await installer.PrepareAsync(new UpdateTarget("v2026.11.12.13.557-beta", "beta"), _ => { }, Ct);
         Assert.Contains(downloader.Urls, u => u.EndsWith("/releases.beta.json", StringComparison.Ordinal));
     }
@@ -150,9 +150,10 @@ public sealed class VelopackInstallerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("2026.11.12", "2026.11.12-beta.13.557")]
-    [InlineData("2026.11.12-beta.13.557", "2026.11.12-alpha.13.557")]
-    [InlineData("2026.11.13-alpha.1.1", "2026.11.12")]
+    [InlineData("2026.11.12", "2026.11.12-13.557.Beta")]
+    [InlineData("2026.11.12", "2026.11.12-13.557.Nightly")]
+    [InlineData("2026.11.13-1.1.Nightly", "2026.11.12")]
+    [InlineData("2026.11.13-1.1.Nightly", "2026.11.12-13.557.Beta")]
     public void Package_versions_sort_like_the_apps_update_rule(string newer, string older) =>
         Assert.True(SemanticVersion.Parse(newer) > SemanticVersion.Parse(older));
 

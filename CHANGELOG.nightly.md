@@ -7,6 +7,13 @@
 <a name="english"></a>
 ## English
 
+## v2026.12.14.5.331 (α) · 2026-12-01 · Docker, Windows Desktop
+
+### 🛠️ For admins
+
+**App administration**
+- 🔧 **Fix:** After an update of the Windows program, Vitafolio now moves your data to the new folder even when another program (for example a virus scanner) is still briefly accessing it. The message "Your data could not be moved" only appears if it still fails after several attempts; the data then stays in the old place, and the next start tries again.
+
 ## v2026.12.13.0.145 (α) · 2026-12-01 · Docker, Windows Desktop
 
 - ✨ **New:** Vitafolio is a free app for job applications, as a Windows program and as a Docker container for your own server (Unraid, NAS, Linux): you enter your details once in the master profile, and from them come your CV, cover letter, cover sheet and the whole application portfolio as a PDF or Word file, in 18 designs.
@@ -18,6 +25,13 @@
 
 <a name="deutsch"></a>
 ## Deutsch
+
+## v2026.12.14.5.331 (α) · 2026-12-01 · Docker, Windows Desktop
+
+### 🛠️ Für Admins
+
+**App-Administration**
+- 🔧 **Behoben:** Nach einem Update des Windows-Programms zieht Vitafolio Ihre Daten auch dann in den neuen Ordner um, wenn ein anderes Programm (zum Beispiel ein Virenscanner) kurz noch darauf zugreift. Die Meldung „Ihre Daten konnten nicht verschoben werden“ erscheint nur noch, wenn es nach mehreren Versuchen nicht klappt; die Daten bleiben dann am alten Ort, und der nächste Start versucht es erneut.
 
 ## v2026.12.13.0.145 (α) · 2026-12-01 · Docker, Windows Desktop
 

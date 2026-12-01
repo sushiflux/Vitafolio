@@ -82,21 +82,47 @@ internal sealed class DesktopPaths(string dataDirectory, string? legacyDirectory
     internal sealed record DataMoveProblem(string From, string To, string Reason);
 
     /// <summary>
+    /// How long the rename of the data folder keeps trying while something still holds a file in it. Windows refuses to rename a folder while any
+    /// handle below it is open - whatever its sharing mode, even a folder watcher on a sub-folder - and answers "access denied". Shortly after the
+    /// previous program ended such a handle is often a leftover: the WebView2 browser processes (their profile is the <c>webview</c> folder inside
+    /// the data folder) outlive their host by a few hundred milliseconds; a virus scanner looking at the files the final backup just wrote can take
+    /// a few seconds. <see cref="Default"/>: up to 6 s, a new attempt every 250 ms - many times the usual WebView2 teardown and
+    /// above the 4 s Velopack itself retries its own folder renames with, yet short enough that a start without a window for a moment does not look
+    /// like a hang. Only happens once (the move is one-time); the normal case renames at the first attempt without any wait.
+    /// </summary>
+    internal sealed record MoveRetry(TimeSpan Budget, TimeSpan Delay)
+    {
+        public static MoveRetry Default { get; } = new(TimeSpan.FromSeconds(6), TimeSpan.FromMilliseconds(250));
+    }
+
+    /// <summary>The rename of the data folder still failed when <see cref="MoveRetry.Budget"/> ran out; nothing was moved.</summary>
+    internal sealed class DataMoveException(int attempts, TimeSpan elapsed, Exception inner) : IOException(inner.Message, inner)
+    {
+        public int Attempts { get; } = attempts;
+
+        public TimeSpan Elapsed { get; } = elapsed;
+    }
+
+    /// <summary>
     /// Brings the data to its place before anything opens it: first the folder of an earlier company name, then the old place inside the installer's
     /// folder. Called at the start, after the single-instance check, so no other copy of the program is running. If a move fails the program runs
-    /// on the old folder for this start (<see cref="DataFolderResult.Paths"/>) and the problem is reported; the next start tries again.
+    /// on the old folder for this start (<see cref="DataFolderResult.Paths"/>) and the problem is reported; the next start tries again (nothing in
+    /// this start creates the new folder: everything uses <see cref="DataFolderResult.Paths"/>, so the next start still finds it missing).
     /// </summary>
-    public DataFolderResult PrepareDataFolder()
+    public DataFolderResult PrepareDataFolder(MoveRetry? retry = null)
     {
         var messages = new List<string>();
         try
         {
-            if (MovePreviousCompany(PreviousDirectories, DataDirectory) is { } moved) messages.Add(moved);
+            if (MovePreviousCompany(PreviousDirectories, DataDirectory, retry) is { } moved) messages.Add(moved);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             var from = PickPreviousHolder(PreviousDirectories, DataDirectory) ?? PreviousDirectories.FirstOrDefault() ?? string.Empty;
-            return new DataFolderResult(new DesktopPaths(from, LegacyDirectory, PreviousDirectories), $"Der Datenordner des früheren Firmennamens {from} ließ sich nicht nach {DataDirectory} verschieben: {ex.Message}. Das Programm benutzt vorerst den alten Ordner.", new DataMoveProblem(from, DataDirectory, ex.Message));
+            var tries = ex is DataMoveException failed ? $" ({Attempts(failed.Attempts)} in {Seconds(failed.Elapsed)})" : string.Empty;
+            return new DataFolderResult(new DesktopPaths(from, LegacyDirectory, PreviousDirectories),
+                $"Der Datenordner des früheren Firmennamens {from} ließ sich nicht nach {DataDirectory} verschieben{tries}: {ex.Message} Das Programm benutzt vorerst den alten Ordner; beim nächsten Start wird das Verschieben erneut versucht.",
+                new DataMoveProblem(from, DataDirectory, ex.Message));
         }
         try
         {
@@ -131,10 +157,11 @@ internal sealed class DesktopPaths(string dataDirectory, string? legacyDirectory
     /// and an earlier folder really holds data, as ONE rename of the whole folder (same drive), so a failure leaves everything where it was. If the
     /// target exists as well it is never merged or overwritten; the old folder stays untouched and the message says so. If several earlier folders
     /// hold data only the newest one (<see cref="PickPreviousHolder"/>) moves, the others stay untouched and are named in the message. Returns a
-    /// German line for the log, null when there was nothing to do; throws <see cref="IOException"/> / <see cref="UnauthorizedAccessException"/>
-    /// when the rename fails.
+    /// German line for the log, null when there was nothing to do. While something still holds a file in the old folder the rename is tried again
+    /// within <paramref name="retry"/> (default <see cref="MoveRetry.Default"/>); when that runs out it throws <see cref="DataMoveException"/>, any
+    /// other failure throws <see cref="IOException"/> / <see cref="UnauthorizedAccessException"/> at once.
     /// </summary>
-    public static string? MovePreviousCompany(IReadOnlyList<string> previous, string target)
+    public static string? MovePreviousCompany(IReadOnlyList<string> previous, string target, MoveRetry? retry = null)
     {
         var holders = previous.Where(folder => !SamePath(folder, target) && Directory.Exists(folder) && HoldsData(folder)).ToList();
         if (holders.Count == 0) return null;
@@ -147,7 +174,7 @@ internal sealed class DesktopPaths(string dataDirectory, string? legacyDirectory
 
         var source = PickPreviousHolder(previous, target)!;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(target))!);
-        Directory.Move(source, target);
+        var (attempts, elapsed) = RenameWithRetry(source, target, retry ?? MoveRetry.Default);
 
         // The company folder is empty now (the product folder was its only content): tidy up, best effort
         try
@@ -159,12 +186,58 @@ internal sealed class DesktopPaths(string dataDirectory, string? legacyDirectory
         {
             // An empty folder left behind does no harm
         }
-        var message = $"Daten vom Ordner des früheren Firmennamens {source} nach {target} verschoben (einmalig, der ganze Ordner auf einmal).";
+        var tries = attempts == 1
+            ? "1 Versuch"
+            : $"{Attempts(attempts)} in {Seconds(elapsed)}, der alte Ordner war kurz noch von einem anderen Prozess belegt";
+        var message = $"Daten vom Ordner des früheren Firmennamens {source} nach {target} verschoben (einmalig, der ganze Ordner auf einmal; {tries}).";
         var left = holders.Where(folder => !SamePath(folder, source)).ToList();
         return left.Count == 0
             ? message
             : message + $" Der Ordner {string.Join(", ", left)} enthält ebenfalls Daten (älter) und blieb unverändert; es wird nichts zusammengeführt.";
     }
+
+    /// <summary>
+    /// One rename of the whole folder - all or nothing at every attempt - tried again while the failure says "something holds a file in there".
+    /// Returns the number of attempts and the time taken; throws <see cref="DataMoveException"/> when <see cref="MoveRetry.Budget"/> runs out.
+    /// </summary>
+    private static (int Attempts, TimeSpan Elapsed) RenameWithRetry(string source, string target, MoveRetry retry)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(source, target);
+                return (attempt, clock.Elapsed);
+            }
+            catch (Exception ex) when (IsHeldByAnotherProcess(ex))
+            {
+                // Out of time (or the next wait would overrun it): give up, nothing has moved
+                if (clock.Elapsed + retry.Delay > retry.Budget) throw new DataMoveException(attempt, clock.Elapsed, ex);
+                Thread.Sleep(retry.Delay);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The failures that go away once another process lets go of a file in the folder. A directory rename with an open handle below it fails with
+    /// ERROR_ACCESS_DENIED, which .NET reports as an <see cref="IOException"/> with that code (or an <see cref="UnauthorizedAccessException"/>);
+    /// sharing and lock violations are the same situation. Everything else (target exists, path gone, another drive) is final and not retried.
+    /// </summary>
+    internal static bool IsHeldByAnotherProcess(Exception ex) => ex switch
+    {
+        UnauthorizedAccessException => true,
+        IOException io => (io.HResult & 0xFFFF) is ErrorAccessDenied or ErrorSharingViolation or ErrorLockViolation,
+        _ => false,
+    };
+
+    private const int ErrorAccessDenied = 5;
+    private const int ErrorSharingViolation = 32;
+    private const int ErrorLockViolation = 33;
+
+    private static string Attempts(int count) => count == 1 ? "1 Versuch" : $"{count} Versuche";
+
+    private static string Seconds(TimeSpan elapsed) => $"{elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("de-DE"))} Sekunden";
 
 
     private static bool SamePath(string a, string b) =>

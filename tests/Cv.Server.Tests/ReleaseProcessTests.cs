@@ -1195,16 +1195,51 @@ public sealed class ReleaseWorkflowTests
     [Fact]
     public void The_nightly_package_label_matches_the_nightly_tag()
     {
-        // Package version 2026.11.12-alpha.13.557 <-> tag v2026.11.12.13.557-nightly: the build script packs nightlies as "alpha" (SemVer sorts
-        // alpha < beta < none, like the app ranks nightly < beta < release of one commit), the update check parses the tag
+        // Package version 2026.11.12-13.557.Nightly <-> tag v2026.11.12.13.557-nightly: the channel word comes last like in the name of the installer
+        // (Velopack takes exactly three core parts, so the counters sit in the pre-release label); the update check parses the tag
         var script = ReleaseFiles.Read("scripts", "build-windows.ps1");
-        Assert.Contains("$label = if ($channel -eq 'nightly') { 'alpha' } else { $channel }", script);
+        Assert.Contains("$label = if ($channel -eq 'nightly') { 'Nightly' } else { 'Beta' }", script);
         Assert.Contains("'--channel', $channel", script);
+        Assert.DoesNotContain("'alpha'", script);
         var nightly = ReleaseVersion.Parse("v2026.11.12.13.557-nightly")!.Value;
         var beta = ReleaseVersion.Parse("v2026.11.12.13.557-beta")!.Value;
         var release = ReleaseVersion.Parse("v2026.11.12")!.Value;
         Assert.True(nightly < beta && beta < release);
         Assert.Equal("nightly", UpdateChannels.PackageChannel(nightly));
+    }
+
+    [Theory]
+    [InlineData("nightly", "v2026.12.13\nv2026.12.13.0.145\n", "2026.12.13-0.145.Nightly", "Vitafolio.2026.12.13.0.145.Nightly.exe")]
+    [InlineData("beta", "v2026.12.13\nv2026.12.13.0.145\n", "2026.12.13-0.145.Beta", "Vitafolio.2026.12.13.0.145.Beta.exe")]
+    [InlineData("release", "v2026.12.13\nv2026.12.13.0.145\n", "2026.12.13", "Vitafolio.2026.12.13.exe")]
+    [InlineData("nightly", "v2026.11.12\nv2026.11.12.13.557\n", "2026.11.12-13.557.Nightly", "Vitafolio.2026.11.12.13.557.Nightly.exe")]
+    [InlineData("nightly", "v2026.11.12\n", "2026.11.12-Nightly", "Vitafolio.2026.11.12.Nightly.exe")]
+    // Only ASCII digits count (a .NET \d also matches e.g. Arabic-Indic digits) and a counter has no leading zero (the Rust semver crate of Velopack's setup refuses it)
+    [InlineData("nightly", "v\u0662\u0660\u0662\u0666.12.13\nv\u0662\u0660\u0662\u0666.12.13.0.145\n", "0.0.1", "Vitafolio.0.0.1.Nightly.exe")]
+    [InlineData("nightly", "v2026.12.13\nv2026.12.13.0.\u0661\u0664\u0665\n", "2026.12.13-Nightly", "Vitafolio.2026.12.13.Nightly.exe")]
+    [InlineData("nightly", "v2026.12.13\nv2026.12.13.007.145\n", "2026.12.13-Nightly", "Vitafolio.2026.12.13.Nightly.exe")]
+    [InlineData("nightly", "v2026.12.13;calc\nv2026.12.13.0.145\n", "0.0.1", "Vitafolio.0.0.1.Nightly.exe")]
+    public void The_build_script_derives_package_version_and_installer_name_from_version_txt(string channel, string versionTxt, string package, string installer)
+    {
+        var script = ReleaseFiles.Read("scripts", "build-windows.ps1").Replace("\r\n", "\n", StringComparison.Ordinal);
+        var from = script.IndexOf("$versionFile = Join-Path", StringComparison.Ordinal);
+        var to = script.IndexOf("Write-Host \"== $product $semver", StringComparison.Ordinal);
+        Assert.True(from >= 0 && to > from, "version block not found in build-windows.ps1");
+        var block = script[from..to];
+        var root = Path.Combine(Path.GetTempPath(), "cv-version-block", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            // With a byte order mark: Windows PowerShell reads a file without one in the ANSI code page, which would hide non-ASCII digits
+            File.WriteAllText(Path.Combine(root, "version.txt"), versionTxt, new UTF8Encoding(true));
+            var suffix = "$suffix = switch ($channel) { 'beta' { '.Beta' } 'nightly' { '.Nightly' } default { '' } }";
+            var output = RunPowerShell($"$WarningPreference = 'SilentlyContinue'; $root = '{root}'; $channel = '{channel}'; $product = 'Vitafolio'\n{block}\n{suffix}\nWrite-Output \"$semver|$product.$fileVersion$($suffix).exe\"");
+            Assert.Equal($"{package}|{installer}", output);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]

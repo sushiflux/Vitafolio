@@ -2,7 +2,7 @@
   Builds the Windows program and its installer:
 
     artifacts\windows\<Product>.<version>[.Beta|.Nightly].exe    the installer (Velopack; installs per user, no administrator rights needed)
-    artifacts\windows\<Product>-<version>-<channel>-full.nupkg, releases.<channel>.json, RELEASES-<channel> (RELEASES for a release), assets.<channel>.json
+    artifacts\windows\<Product>-<package version>-<channel>-full.nupkg, releases.<channel>.json, RELEASES-<channel> (RELEASES for a release), assets.<channel>.json
                                                                  the update feed files
     artifacts\windows\<Product>-<channel>-Portable.zip           the program as a plain ZIP (no installation)
 
@@ -20,13 +20,19 @@
   The product name is read from branding.json - it is never typed here. The version comes from version.txt (written by the pre-commit hook);
   without it (before the first commit) 0.0.1 is used and a warning is printed.
 
-  Switches: -Beta     channel "beta"     (package version 2026.11.12-beta.13.557, release tag v2026.11.12.13.557-beta)
-            -Nightly  channel "nightly"  (package version 2026.11.12-alpha.13.557, release tag v2026.11.12.13.557-nightly)
+  Switches: -Beta     channel "beta"     (package version 2026.11.12-13.557.Beta, release tag v2026.11.12.13.557-beta)
+            -Nightly  channel "nightly"  (package version 2026.11.12-13.557.Nightly, release tag v2026.11.12.13.557-nightly)
             -SkipFrontend  do not run "npm run build" first (frontend\dist must exist then)
   Without a switch the channel is "release" (package version 2026.11.12, release tag v2026.11.12). There is no installer for a development build:
-  that runs from the source folder. "alpha" is the package label of a nightly on purpose: the package version is compared as a SemVer, which sorts
-  pre-release labels alphabetically (alpha < beta < none), and the program's own update rule ranks a nightly below the beta and the release of the
-  same commit in the same way.
+  that runs from the source folder.
+  The package version is what Velopack's setup dialog ("Version X is installed, update to version Y?") shows, so it reads like the name of the installer:
+  the core of the tag, then the two build counters, then the channel word last. The shape is fixed by Velopack 1.2.161: "vpk pack --packVersion" accepts
+  exactly three numeric core parts (a fourth, 2026.11.12.13.557.Nightly, is refused) and the setup program parses the version with the Rust "semver" crate,
+  so the label may only hold ASCII letters, digits, "-" and "." (no alpha symbol), and a number in it may not start with a zero. The counters are
+  therefore dot-separated parts of the pre-release label. Order: the core (year.month.commit) grows with every build and decides first; a label sorts below
+  the release of the same core. A nightly and a beta of the same core do not occur (every commit word makes a new commit); if they did, the counters
+  would decide and then the word, not the channel (the program's own update rule works on the tag and ranks the channel first).
+  The Windows entry in "Installed apps" shows only the core (Velopack writes major.minor.patch there), there is no override for it.
   The program folder carries LICENSE, THIRD-PARTY-NOTICES.md and the three customer changelogs CHANGELOG.md, CHANGELOG.beta.md, CHANGELOG.nightly.md (checked below), so every installer contains the licence texts.
   Not signed: the exe and the installer carry no code signature, so Windows SmartScreen warns on first start. Signing needs a certificate
   and is a separate step of the release process.
@@ -67,18 +73,19 @@ $semver = '0.0.1'
 # The version of the tag without "v" and without the channel suffix (2026.11.12 for a release, 2026.11.12.13.557 for a beta or a nightly): in the name of the installer
 $fileVersion = $semver
 if (Test-Path -LiteralPath $versionFile) {
-    $lines = @(Get-Content -LiteralPath $versionFile | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-    if ($lines.Count -gt 0 -and $lines[0] -match '^v?(\d+\.\d+\.\d+)$') {
+    # [0-9], not \d: .NET's \d also matches other scripts' digits, which must never reach the package version or the file name
+    $lines =@(Get-Content -LiteralPath $versionFile | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ($lines.Count -gt 0 -and $lines[0] -match '^v?([0-9]+\.[0-9]+\.[0-9]+)$') {
         $semver = $Matches[1]
         $fileVersion = $semver
         if ($channel -ne 'release') {
             $counters = ''
-            if ($lines.Count -gt 1 -and $lines[1] -match ('^v?' + [regex]::Escape($semver) + '\.(\d+)\.(\d+)$')) { $counters = ".$($Matches[1]).$($Matches[2])" }
-            $fileVersion = "$semver$counters"
-            # SemVer sorts pre-release labels alphabetically: "alpha" makes a nightly older than the beta of the same commit, as the app's update rule says.
-            # (The Velopack channel stays "nightly": only the package version carries the label.)
-            $label = if ($channel -eq 'nightly') { 'alpha' } else { $channel }
-            $semver = "$semver-$label$counters"
+            if ($lines.Count -gt 1 -and $lines[1] -match ('^v?' + [regex]::Escape($semver) + '\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')) { $counters = "$($Matches[1]).$($Matches[2])" }
+            $fileVersion = if ($counters) { "$semver.$counters" } else { $semver }
+            # Package version: core, counters, channel word last (2026.11.12-13.557.Nightly); see the header for why it is not 2026.11.12.13.557.Nightly.
+            # (The Velopack channel stays lower case: only the package version carries the capitalised word.)
+            $label = if ($channel -eq 'nightly') { 'Nightly' } else { 'Beta' }
+            $semver = if ($counters) { "$semver-$counters.$label" } else { "$semver-$label" }
         }
     }
     else { Write-Warning "version.txt Zeile 1 hat nicht die Form vJahr.Monat.Commit - es wird $semver verwendet." }
