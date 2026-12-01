@@ -1,4 +1,4 @@
-// Copyright (c) 2026 SushiFlux Development
+// Copyright (c) 2026 SushiFlux
 // Licensed under the AGPL-3.0-only.
 
 using Cv.Server.Auth;
@@ -33,7 +33,7 @@ public sealed record UpdateAttachmentRequest(
 
 [ApiController]
 [Route("api/attachments")]
-[Authorize]
+[Authorize(Policy = AuthConstants.ContentPolicy)]
 public sealed class AttachmentsController(
     AppDbContext db,
     ServerSettings settings,

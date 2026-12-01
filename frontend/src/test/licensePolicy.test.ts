@@ -1,4 +1,4 @@
-// Copyright (c) 2026 SushiFlux Development
+// Copyright (c) 2026 SushiFlux
 import { describe, expect, it } from 'vitest'
 import licenses from '../../public/third-party-licenses.json'
 import policyFile from '../../../scripts/license-policy.json'

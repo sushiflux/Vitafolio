@@ -122,7 +122,7 @@ public sealed class BackupRetentionTests
     {
         var now = new DateTime(2026, 11, 4, 12, 0, 0);
         var recent = Enumerable.Range(0, 25).Select(i => $"/b/recent/app-{now.AddHours(-i):yyyyMMdd-HHmmss}-scheduled.db").Append("/b/recent/notes.db").ToList();
-        var daily = new[] { $"/b/daily/app-{now.AddDays(-59):yyyyMMdd}-020000-start.db", $"/b/daily/app-{now.AddDays(-61):yyyyMMdd}-020000-manual.db", "/b/daily/manual.db" };
+        var daily = new[] { $"/b/daily/app-{now.AddDays(-59):yyyyMMdd}-020000-start.db", $"/b/daily/app-{now.AddDays(-61):yyyyMMdd}-020000-scheduled.db", "/b/daily/manual.db" };
 
         var deleted = BackupService.Retention.ToDelete(recent, daily, now, keepRecent: 20, keepDailyDays: 60).ToList();
 

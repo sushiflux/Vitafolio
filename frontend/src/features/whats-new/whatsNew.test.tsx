@@ -11,7 +11,7 @@ import { WhatsNewHost } from './WhatsNewHost'
 import { WhatsNewViewer } from './WhatsNewViewer'
 
 vi.mock('../../api/endpoints', () => ({
-  whatsNewApi: { pending: vi.fn(), current: vi.fn(), markSeen: vi.fn() },
+  whatsNewApi: { pending: vi.fn(), current: vi.fn(), markSeen: vi.fn(), history: vi.fn() },
   publicApi: { version: vi.fn() },
 }))
 
@@ -57,20 +57,24 @@ describe('inline markdown', () => {
 })
 
 describe('"What is new" after an update', () => {
-  it('opens by itself when the notes are due: version heading, one block per category, bold rendered', async () => {
+  it('opens by itself when the notes are due: version heading, one block per product area, general last, every line with its category badge', async () => {
     vi.mocked(whatsNewApi.pending).mockResolvedValue(notesOf())
     renderInApp(<WhatsNewHost />)
 
     const dialog = await screen.findByRole('dialog', { name: 'Neu in v2026.12.1 (4.200)' })
-    expect(within(dialog).getByRole('region', { name: 'Neu' })).toHaveTextContent('Der Lebenslauf hat ein neues Design.')
-    expect(within(dialog).getByRole('region', { name: 'Behoben' })).toHaveTextContent('Ein Absturz beim Speichern.')
+    const resume = within(dialog).getByRole('region', { name: 'Lebenslauf' })
+    expect(resume).toHaveTextContent('Der Lebenslauf hat ein neues Design.')
+    expect(within(resume).getAllByTestId('change-badge')[0]).toHaveTextContent('Neu')
+    expect(within(within(dialog).getByRole('region', { name: 'Export' })).getByTestId('change-badge')).toHaveTextContent('Behoben')
+    expect(within(dialog).getAllByTestId('changes-area').map((area) => area.getAttribute('aria-label'))).toEqual(['Lebenslauf', 'Export', 'Allgemein'])
+    expect(within(dialog).getByRole('region', { name: 'Allgemein' })).toHaveTextContent('Mehrere kleine Fehler behoben.')
     expect(dialog.querySelector('strong')).toHaveTextContent('Lebenslauf')
     expect(dialog.querySelector('code')).toHaveTextContent('docker pull')
     expect(whatsNewApi.pending).toHaveBeenCalledWith('de')
   })
 
   it('shows nothing when the server says there is nothing due', async () => {
-    vi.mocked(whatsNewApi.pending).mockResolvedValue(notesOf({ show: false, sections: [] }))
+    vi.mocked(whatsNewApi.pending).mockResolvedValue(notesOf({ show: false, lines: [] }))
     renderInApp(<WhatsNewHost />)
     await waitFor(() => expect(whatsNewApi.pending).toHaveBeenCalled())
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -113,7 +117,7 @@ describe('"What is new" after an update', () => {
 
   it('does not show notes written as HTML as markup', async () => {
     vi.mocked(whatsNewApi.pending).mockResolvedValue(
-      notesOf({ summary: '<b>Zusammenfassung</b>', sections: [{ category: 'new', title: 'Neu', items: ['<img src=x onerror=alert(1)>'] }] }),
+      notesOf({ summary: '<b>Zusammenfassung</b>', lines: [{ area: null, category: 'new', text: '<img src=x onerror=alert(1)>', audience: 'all', maintenance: false }] }),
     )
     renderInApp(<WhatsNewHost />)
     const dialog = await screen.findByRole('dialog')
@@ -123,11 +127,84 @@ describe('"What is new" after an update', () => {
   })
 
   it('keeps the notes readable by scrolling inside the dialog (long content stays inside the body)', async () => {
-    const items = Array.from({ length: 60 }, (_, index) => `Eintrag ${index}`)
-    vi.mocked(whatsNewApi.pending).mockResolvedValue(notesOf({ sections: [{ category: 'new', title: 'Neu', items }] }))
+    const lines = Array.from({ length: 60 }, (_, index) => ({ area: 'Lebenslauf', category: 'new', text: `Eintrag ${index}`, audience: 'all', maintenance: false }))
+    vi.mocked(whatsNewApi.pending).mockResolvedValue(notesOf({ lines }))
     renderInApp(<WhatsNewHost />)
     const body = await screen.findByTestId('whats-new-body')
     expect(body.parentElement?.className).toContain('overflow-y-auto')
+  })
+})
+
+describe('the lines for administrators', () => {
+  const lines = [
+    { area: 'Skizze', category: 'new', text: 'Für alle.', audience: 'all', maintenance: false },
+    { area: 'Einstellungen', category: 'fixed', text: 'Nur für Verwalter.', audience: 'admin', maintenance: false },
+  ]
+
+  it('stand in their own block after the user lines, with their areas', async () => {
+    vi.mocked(whatsNewApi.pending).mockResolvedValue(notesOf({ lines }))
+    renderInApp(<WhatsNewHost />)
+    const dialog = await screen.findByRole('dialog')
+    const admin = within(dialog).getByTestId('changes-admin')
+    expect(admin).toHaveTextContent('Für Administratoren')
+    expect(admin).toHaveTextContent('Einstellungen')
+    expect(admin).toHaveTextContent('Nur für Verwalter.')
+    expect(within(dialog).getByRole('region', { name: 'Skizze' })).not.toHaveTextContent('Nur für Verwalter.')
+  })
+
+  it('are not there when the server sent none (a person who is not an admin)', async () => {
+    vi.mocked(whatsNewApi.pending).mockResolvedValue(notesOf({ lines: lines.slice(0, 1) }))
+    renderInApp(<WhatsNewHost />)
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByTestId('changes-admin')).toBeNull()
+  })
+})
+
+describe('"All changes"', () => {
+  const HISTORY = {
+    language: 'de',
+    channel: 'beta',
+    entries: [
+      { version: 'v2026.12.1 (4.200)', date: '2026-12-01', summary: 'Eine Zusammenfassung.', lines: [{ area: 'Skizze', category: 'new', text: 'Neu in der Skizze.', audience: 'all', maintenance: false }] },
+      { version: 'v2026.11.7 (0.11 α)', date: null, summary: null, lines: [{ area: null, category: 'changed', text: 'Ein älterer Eintrag.', audience: 'all', maintenance: false }] },
+    ],
+  }
+
+  it('opens from "What is new" with every entry of the channel under its version and date, newest first', async () => {
+    vi.mocked(whatsNewApi.current).mockResolvedValue(notesOf({ show: false }))
+    vi.mocked(whatsNewApi.history).mockResolvedValue(HISTORY)
+    renderInApp(<WhatsNewViewer open onClose={() => undefined} />)
+    fireEvent.click(await screen.findByTestId('whats-new-all'))
+
+    const all = await screen.findByRole('dialog', { name: 'Alle Änderungen' })
+    expect(whatsNewApi.history).toHaveBeenCalledWith('de')
+    const entries = await within(all).findAllByTestId('all-changes-entry')
+    expect(entries.map((entry) => entry.getAttribute('aria-label'))).toEqual(['v2026.12.1 (4.200)', 'v2026.11.7 (0.11 α)'])
+    expect(entries[0]).toHaveTextContent('01.12.2026')
+    expect(entries[0]).toHaveTextContent('Eine Zusammenfassung.')
+    expect(within(entries[0]!).getByTestId('change-badge')).toHaveTextContent('Neu')
+    // An older entry without areas and without a date stays readable
+    expect(entries[1]).toHaveTextContent('Ein älterer Eintrag.')
+    expect(within(entries[1]!).getByTestId('change-badge')).toHaveTextContent('Geändert')
+  })
+
+  it('says calmly when the program ships no changelog', async () => {
+    vi.mocked(whatsNewApi.current).mockResolvedValue(notesOf({ show: false }))
+    vi.mocked(whatsNewApi.history).mockRejectedValue(new ApiError(404, { code: 'whats_new.not_available', detail: 'none' }))
+    renderInApp(<WhatsNewViewer open onClose={() => undefined} />)
+    fireEvent.click(await screen.findByTestId('whats-new-all'))
+    expect(await screen.findByText('Dieses Programm enthält keinen Änderungsverlauf.')).toBeInTheDocument()
+  })
+
+  it('is also reachable from the window that opens by itself, and returns to it', async () => {
+    vi.mocked(whatsNewApi.pending).mockResolvedValue(notesOf())
+    vi.mocked(whatsNewApi.history).mockResolvedValue(HISTORY)
+    renderInApp(<WhatsNewHost />)
+    fireEvent.click(await screen.findByTestId('whats-new-all'))
+    const all = await screen.findByRole('dialog', { name: 'Alle Änderungen' })
+    fireEvent.click(within(all).getByRole('button', { name: 'Verstanden' }))
+    expect(await screen.findByRole('dialog', { name: /Neu in/ })).toBeInTheDocument()
+    expect(whatsNewApi.markSeen).not.toHaveBeenCalled()
   })
 })
 

@@ -120,7 +120,7 @@ public sealed partial class BackupService(
 
     private static readonly byte[] SqliteHeader = "SQLite format 3\0"u8.ToArray();
 
-    [GeneratedRegex(@"^app-(\d{8}-\d{6})-(start|shutdown|scheduled|manual|pre-restore|pre-update|uploaded)\.(?:zip|db)$")]
+    [GeneratedRegex(@"^app-(\d{8}-\d{6})-(start|shutdown|scheduled|manual|pre-restore|pre-update|uploaded)\.(?:zip|db)\z")]
     private static partial Regex NamePattern();
 
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -208,7 +208,8 @@ public sealed partial class BackupService(
             File.Move(tempArchive, final);
             tempArchive = null;
             await File.WriteAllTextAsync(HashFile, hash, ct);
-            if (options.KeepDailyDays > 0 && !BackupKinds.IsSafetyCopy(kind) && !Directory.GetFiles(Dir(TierDaily), DayPattern(now)).Any(f => Parse(f) is not null))
+            // A manual copy stays in recent/ for good, a second copy in daily/ would only double its space
+            if (options.KeepDailyDays > 0 && !BackupKinds.IsSafetyCopy(kind) && kind != BackupKinds.Manual && !Directory.GetFiles(Dir(TierDaily), DayPattern(now)).Any(f => Parse(f) is not null))
             {
                 File.Copy(final, Path.Combine(Dir(TierDaily), Path.GetFileName(final)));
             }
@@ -711,15 +712,22 @@ public sealed partial class BackupService(
     /// <summary>The retention rules on file names (no clock or disk access, so they can be unit-tested).</summary>
     public static class Retention
     {
+        /// <summary>
+        /// Safety copies and manual backups are outside the rotation: they neither count towards the kept number nor are they ever deleted here.
+        /// Somebody who pressed "back up now" wants exactly that copy to stay (like an uploaded one); if manual copies counted, a few of them would
+        /// push the automatic ones out. Safety copies go by their own rule (see BackupService.RemoveOlderSafetyBackups).
+        /// </summary>
+        private static bool IsKept(string kind) => kind == BackupKinds.Manual || BackupKinds.IsSafetyCopy(kind);
+
         public static IEnumerable<string> ToDelete(IEnumerable<string> recent, IEnumerable<string> daily, DateTime now, int keepRecent, int keepDailyDays)
         {
-            // The safety backup before a restore is outside the rotation: it neither counts towards the kept number nor is it
-            // pruned here (see BackupService.RemoveOlderSafetyBackups for when it goes)
             var sortedRecent = recent.Select(path => (path, parsed: Parse(path)))
-                .Where(e => e.parsed is not null && !BackupKinds.IsSafetyCopy(e.parsed.Value.Kind))
+                .Where(e => e.parsed is not null && !IsKept(e.parsed.Value.Kind))
                 .OrderByDescending(e => e.parsed!.Value.Stamp).ToList();
             foreach (var (path, _) in sortedRecent.Skip(keepRecent)) yield return path;
 
+            // The manual exemption is for the recent tier only: a manual copy no longer gets a daily copy, so any manual file in the daily tier
+            // is a leftover of an earlier version and expires like the rest; only safety copies stay out of every rotation
             var cutoff = now.Date.AddDays(-keepDailyDays);
             foreach (var path in daily)
             {

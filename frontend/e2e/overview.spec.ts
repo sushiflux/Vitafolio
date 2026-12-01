@@ -32,7 +32,7 @@ test.describe('without an application', () => {
     await expect(page).toHaveURL(/\/guide/)
     await open(member)
     await page.getByTestId('start-application').click()
-    await expect(page).toHaveURL(/\/applications$/)
+    await expect(page).toHaveURL(/\/applications\?new=1$/)
     await expect(page.getByRole('dialog', { name: t('applications.createTitle') })).toBeVisible()
   })
 })
@@ -54,7 +54,7 @@ test.describe('with applications', () => {
     await createApplication(member, { jobTitle: 'Teamleiterin IT', company: 'Beta AG', status: 'draft' })
     await open(member)
 
-    await page.getByRole('button', { name: 'Teamleiterin IT' }).click()
+    await page.getByRole('button', { name: 'Teamleiterin IT', exact: true }).click()
     const details = page.getByRole('dialog', { name: 'Teamleiterin IT – Beta AG' })
     await expect(details).toBeVisible()
     await details.getByLabel(t('applications.fields.status')).selectOption('interview')
@@ -74,8 +74,10 @@ test.describe('with applications', () => {
     await expect(strip).toBeVisible()
     await strip.getByRole('link', { name: /Teamleiterin IT/ }).click()
     await expect(page.getByRole('dialog', { name: 'Teamleiterin IT – Beta AG' })).toBeVisible()
-    // The marker is gone from the address, so a reload does not open it again
-    await expect(page).toHaveURL(/\/applications$/)
+    // The one-off marker became the standing parameter, so a reload keeps the dialog open
+    await expect(page).toHaveURL(/\/applications\?application=[^&]+$/)
+    await page.reload()
+    await expect(page.getByRole('dialog', { name: 'Teamleiterin IT – Beta AG' })).toBeVisible()
   })
 
   test('the filter links of the applications page still work', async ({ member }) => {
@@ -84,7 +86,7 @@ test.describe('with applications', () => {
     await createApplication(member, { jobTitle: 'Entwicklerin', company: 'Alpha GmbH', status: 'draft' })
     await open(member, '/applications?status=interview')
     await expect(page.getByRole('combobox', { name: t('applications.filter.status') })).toHaveValue('interview')
-    await expect(page.getByRole('button', { name: 'Teamleiterin IT' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Teamleiterin IT', exact: true })).toBeVisible()
     await expect(page.getByText('Entwicklerin')).toHaveCount(0)
   })
 
@@ -103,7 +105,7 @@ test.describe('with applications', () => {
     const { page } = member
     await createApplication(member, { jobTitle: 'Teamleiterin IT', company: 'Beta AG', status: 'interview' })
     await open(member)
-    await expect(page.getByRole('button', { name: 'Teamleiterin IT' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Teamleiterin IT', exact: true })).toBeVisible()
     const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, window: document.documentElement.clientWidth }))
     expect(widths.page, 'the page has a horizontal scrollbar').toBeLessThanOrEqual(widths.window)
   })
@@ -133,7 +135,7 @@ test.describe('the sidebar', () => {
     expect(signOut.height, 'sign out keeps the 48 px target through its hit area, the box itself stays compact').toBeLessThan(48)
 
     await page.getByTestId('open-about').click()
-    await expect(page).toHaveURL(/\/settings\?tab=about$/)
+    await expect(page).toHaveURL(/\/about$/)
     await expect(page.getByTestId('about-version')).toBeVisible()
     await expect(page.getByTestId('about-credit')).toContainText('♥')
   })

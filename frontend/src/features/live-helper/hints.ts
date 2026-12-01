@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react'
  * The screens that have hints. A screen is a page of the app, or a distinct view of one (the preview tab of the profile, the
  * editor of a cover letter). Each shows its hints by itself on the first visit.
  */
-export type HintScreen = 'overview' | 'guide' | 'guideOverview' | 'profile' | 'experiences' | 'preview' | 'coverLetters' | 'coverLetterEditor' | 'applications' | 'export' | 'settings'
+export type HintScreen = 'overview' | 'guide' | 'guideOverview' | 'profile' | 'experiences' | 'preview' | 'coverLetters' | 'coverLetterEditor' | 'applications' | 'export' | 'settings' | 'admin' | 'about'
 
 export interface HintDefinition {
   /** Value of the data-hint attribute on the real control. */
@@ -27,8 +27,8 @@ export const HINTS: Record<HintScreen, readonly HintDefinition[]> = {
     { target: 'nav-export', id: 'navExport' },
     { target: 'nav-guide', id: 'navGuide' },
     { target: 'shell-ai', id: 'shellAi' },
+    { target: 'page-help', id: 'pageHelp' },
     { target: 'shell-handbook', id: 'shellHandbook' },
-    { target: 'shell-help', id: 'shellHelp' },
     { target: 'shell-collapse', id: 'shellCollapse' },
   ],
   guide: [
@@ -85,10 +85,26 @@ export const HINTS: Record<HintScreen, readonly HintDefinition[]> = {
     { target: 'settings-tabs', id: 'settingsTabs' },
     { target: 'settings-helper', id: 'settingsHelper' },
   ],
+  // The administration: its topics in the sidebar tree (the tab bar in the slim rail), the new-user button, the two topics an admin
+  // looks for most, then the help every admin screen has (no application data, so no tour of it).
+  admin: [
+    { target: 'sidebar-sections', id: 'adminSections' },
+    { target: 'admin-users-new', id: 'adminUsersNew' },
+    { target: 'admin-tab-backups', id: 'adminBackups' },
+    { target: 'admin-tab-updates', id: 'adminUpdates' },
+    { target: 'page-help', id: 'pageHelp' },
+    { target: 'shell-handbook', id: 'shellHandbook' },
+  ],
+  // The About page: the update slot (only an administrator has it), what is new in this version, the licences of the parts the program is made of.
+  about: [
+    { target: 'about-update-slot', id: 'aboutUpdate' },
+    { target: 'about-whats-new', id: 'aboutWhatsNew' },
+    { target: 'about-licenses', id: 'aboutLicenses' },
+  ],
 }
 
 /** The pages of the signed-in app; the introduction only opens on one of them (never on an error page). */
-const MAIN_PATHS: readonly string[] = ['/', '/profile', '/cover-letters', '/applications', '/export', '/guide', '/settings', '/admin']
+const MAIN_PATHS: readonly string[] = ['/', '/profile', '/cover-letters', '/applications', '/export', '/guide', '/settings', '/admin', '/about']
 
 export function isMainPath(pathname: string): boolean {
   return MAIN_PATHS.includes(pathname)
@@ -120,6 +136,10 @@ export function screenOf(pathname: string, search: string, override: HintScreen 
       return params.get('tab') === 'cv' ? 'preview' : 'export'
     case '/settings':
       return 'settings'
+    case '/admin':
+      return 'admin'
+    case '/about':
+      return 'about'
     default:
       return null
   }

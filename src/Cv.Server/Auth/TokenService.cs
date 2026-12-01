@@ -1,5 +1,8 @@
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using Cv.Server.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -31,7 +34,11 @@ public sealed class SigningKeyStore
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger<SigningKeyStore>();
         var file = _file = Path.Combine(settings.KeysDirectory, FileName);
-        KeyStorage.EnsurePrivateDirectory(settings.KeysDirectory);
+        if (KeyStorage.EnsurePrivateDirectory(settings.KeysDirectory) is { } problem)
+        {
+            _logger.LogWarning("Die Zugriffsrechte des Schlüsselordners {Keys} ließen sich nicht auf den aktuellen Windows-Benutzer beschränken ({Problem}); es gelten die vom Datenordner geerbten Rechte.",
+                settings.KeysDirectory, problem);
+        }
         byte[] key;
         if (File.Exists(file))
         {
@@ -111,24 +118,93 @@ public sealed class SigningKeyStore
     private static SymmetricSecurityKey Create(byte[] key) => new(key) { KeyId = Convert.ToHexStringLower(SHA256.HashData(key))[..16] };
 }
 
+/// <summary>
+/// Files and the key folder only the app's own user can read: Linux mode 600 / 700, Windows an ACL with the current user alone and no
+/// inheritance (the profile folder's ACL also names SYSTEM and the administrators; for the setup and emergency codes and the signing key
+/// the app's user is the whole circle). Used for the signing key, the setup code and the emergency code.
+/// </summary>
 internal static class KeyStorage
 {
-    public static void EnsurePrivateDirectory(string directory)
+    /// <summary>
+    /// Creates the folder (or tightens an existing one) so that only the current user can use it. On Windows an existing folder keeps working even
+    /// when its permissions cannot be changed (it was created by another account): the problem is returned so the caller can log it, and the
+    /// inherited permissions of the profile folder stay as they were.
+    /// </summary>
+    public static string? EnsurePrivateDirectory(string directory)
     {
+        if (OperatingSystem.IsWindows()) return EnsureOwnerOnlyDirectory(directory);
         Directory.CreateDirectory(directory);
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
+        File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return null;
     }
 
     public static void WritePrivateFile(string file, string content)
     {
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        using var stream = new FileStream(file, options);
+        using var stream = OperatingSystem.IsWindows() ? CreateOwnerOnlyFile(file) : CreateUnixFile(file);
         using var writer = new StreamWriter(stream, new UTF8Encoding(false));
         writer.Write(content);
+    }
+
+    [UnsupportedOSPlatform("windows")]
+    private static FileStream CreateUnixFile(string file) => new(file, new FileStreamOptions
+    {
+        Mode = FileMode.CreateNew,
+        Access = FileAccess.Write,
+        Share = FileShare.None,
+        UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+    });
+
+    /// <summary>The file is created with its final ACL in one step, so there is no moment in which it is readable by anybody else.</summary>
+    [SupportedOSPlatform("windows")]
+    private static FileStream CreateOwnerOnlyFile(string file)
+    {
+        var security = new FileSecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.AddAccessRule(new FileSystemAccessRule(CurrentUser(), FileSystemRights.FullControl, AccessControlType.Allow));
+        return new FileInfo(file).Create(FileMode.CreateNew, FileSystemRights.Write, FileShare.None, 4096, FileOptions.None, security);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static string? EnsureOwnerOnlyDirectory(string directory)
+    {
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        // Inherited by everything below it (the key ring folder, the key files), so a file written later is private without further work
+        security.AddAccessRule(new FileSystemAccessRule(CurrentUser(), FileSystemRights.FullControl,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        var info = new DirectoryInfo(directory);
+        if (!info.Exists)
+        {
+            try
+            {
+                info.Create(security);
+                return null;
+            }
+            catch (Exception ex) when (ex is NotSupportedException or PlatformNotSupportedException or ArgumentException)
+            {
+                // No ACLs on this file system: the folder is still needed, it just keeps the inherited rights
+                Directory.CreateDirectory(directory);
+                return ex.Message;
+            }
+        }
+        try
+        {
+            info.SetAccessControl(security);
+            return null;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or InvalidOperationException
+            or NotSupportedException or PlatformNotSupportedException or ArgumentException)
+        {
+            // Also a file system without ACLs (a FAT or network share): the caller carries on with the rights the folder inherits
+            return ex.Message;
+        }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static SecurityIdentifier CurrentUser()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return identity.User ?? throw new InvalidOperationException("The Windows user of this process has no security identifier.");
     }
 }
 

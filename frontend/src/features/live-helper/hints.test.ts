@@ -30,15 +30,25 @@ describe('which screen an address shows', () => {
     expect(screenOf(path, search, override)).toBe(screen)
   })
 
-  it('has no hints for the assistant view of the profile, the questions of the guide, the administration and unknown addresses', () => {
+  it('has no hints for the assistant view of the profile, the questions of the guide and unknown addresses', () => {
     expect(screenOf('/profile', '?view=wizard', null)).toBeNull()
     expect(screenOf('/guide', '?view=wizard', null)).toBeNull()
-    expect(screenOf('/admin', '', null)).toBeNull()
     expect(screenOf('/error/404', '', null)).toBeNull()
   })
 
+  it('has hints for the administration of an admin (no tour of application data, only the screen\'s own hints)', () => {
+    expect(screenOf('/admin', '?tab=users', null)).toBe('admin')
+    // The topics, the new-user button, the two topics an admin looks for most, then the help every screen has (the page's own help icons, the manual, the live helper).
+    expect(HINTS.admin.map((hint) => hint.target)).toEqual(['sidebar-sections', 'admin-users-new', 'admin-tab-backups', 'admin-tab-updates', 'page-help', 'shell-handbook'])
+  })
+
+  it('has hints for the About page: the update slot, what is new and the licences', () => {
+    expect(screenOf('/about', '', null)).toBe('about')
+    expect(HINTS.about.map((hint) => hint.target)).toEqual(['about-update-slot', 'about-whats-new', 'about-licenses'])
+  })
+
   it('opens the introduction only on the pages of the app', () => {
-    for (const path of ['/', '/profile', '/cover-letters', '/applications', '/export', '/guide', '/settings', '/admin']) expect(isMainPath(path)).toBe(true)
+    for (const path of ['/', '/profile', '/cover-letters', '/applications', '/export', '/guide', '/settings', '/admin', '/about']) expect(isMainPath(path)).toBe(true)
     for (const path of ['/login', '/setup', '/error/503', '/nonsense']) expect(isMainPath(path)).toBe(false)
   })
 })
@@ -86,6 +96,14 @@ describe('the hints', () => {
     control('applications-board', { width: 300, height: 300 })
     control('applications-new', { width: 120, height: 36 })
     expect(findHintTargets('applications').map((hint) => hint.id)).toEqual(['applicationsNew', 'applicationsBoard'])
+  })
+
+  it('skip the update slot on the About page of a person who has none, and keep what is new and the licences', () => {
+    control('about-whats-new', { width: 160, height: 24 })
+    control('about-licenses', { width: 900, height: 300 })
+    expect(findHintTargets('about').map((hint) => hint.id)).toEqual(['aboutWhatsNew', 'aboutLicenses'])
+    control('about-update-slot', { width: 900, height: 120 })
+    expect(findHintTargets('about').map((hint) => hint.id)).toEqual(['aboutUpdate', 'aboutWhatsNew', 'aboutLicenses'])
   })
 
   it('the guide entry is skipped when the navigation does not have it', () => {

@@ -8,6 +8,7 @@
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Not possible",
+    "retry": "Try again",
     "loading": "Loading …",
     "on": "On",
     "off": "Off",
@@ -54,32 +55,8 @@
     }
   },
   "brand": {
-    "panelLabel": "What {{product}} does",
     "tagline": "Applications that look the part.",
-    "subline": "CV, cover letter and application tracker in one app – free and open source.",
-    "features": {
-      "cv": {
-        "title": "CV from building blocks",
-        "text": "Maintain it once in your master profile, use it for every application."
-      },
-      "letter": {
-        "title": "Cover letter and title page",
-        "text": "Following DIN 5008, with a matching title page."
-      },
-      "designs": {
-        "title": "Designs from classic to modern",
-        "text": "One click changes the design without retyping anything."
-      },
-      "export": {
-        "title": "PDF and Word export",
-        "text": "The whole portfolio as PDF, CV and cover letter as Word."
-      },
-      "tracker": {
-        "title": "Application tracker",
-        "text": "Status, interviews and the exact version you sent, at a glance."
-      }
-    },
-    "ai": "AI help is optional: with your own key, a local model, or by copy and paste."
+    "subline": "CV, cover letter and application tracker in one app – free and open source."
   },
   "fields": {
     "username": "Username",
@@ -183,9 +160,21 @@
   "setup": {
     "title": "Welcome to {{product}}",
     "intro": "Create the first account to get started.",
-    "adminHint": "This first account automatically becomes the administrator. You create further accounts yourself later.",
+    "adminHint": "This first account automatically becomes the administrator. You create further accounts yourself later. The administrator account only manages the app and has no application data of its own.",
     "submit": "Create account",
-    "tokenHint": "It is in the server’s log at the first start – on Unraid under Docker → {{product}} → Logs."
+    "tokenHint": "It is in the server’s log at the first start – on Unraid under Docker → {{product}} → Logs.",
+    "introNoAdmin": "There is no administrator yet. Create the administrator account to manage the app.",
+    "desktop": {
+      "intro": "First the admin account, then your own account: you will sign in with it from now on.",
+      "introAdminOnly": "Create the admin account. Other people then register on the sign-in page.",
+      "adminHint": "The admin account only manages the app (accounts, backups, updates) and has no application data of its own. Everybody works on their applications in their own account.",
+      "adminTitle": "Admin account",
+      "adminText": "You manage the app with this account. Keep the password safe.",
+      "adminUsernameHint": "Fixed: this is how you sign in as admin.",
+      "personTitle": "Your account",
+      "personText": "You work on your applications with it and sign in with it from now on.",
+      "legacyHint": "The existing data of this program belongs to this account from now on."
+    }
   },
   "login": {
     "title": "Sign in",
@@ -197,7 +186,9 @@
     "codeHint": "Without the app, a recovery code works too (once).",
     "codeSubmit": "Confirm",
     "back": "Back to sign-in",
-    "emergencyResetLink": "Forgot password? (Administrator emergency reset)"
+    "emergencyResetLink": "Forgot password? (Administrator emergency reset)",
+    "noAdmin": "No admin account yet: without one nobody can manage accounts and settings. The setup code is in the server’s log.",
+    "noAdminLink": "Go to the setup"
   },
   "register": {
     "title": "Register",
@@ -241,13 +232,14 @@
     "signOut": "Sign out",
     "handbook": "Manual",
     "collapse": "Collapse sidebar",
-    "expand": "Expand sidebar"
+    "expand": "Expand sidebar",
+    "account": "My account"
   },
   "shell": {
     "theme": "Change appearance",
-    "localAccount": "Local account",
     "signOutFailed": "Signing out did not work.",
-    "versionLink": "About {{product}}: licence, source code and what is new in this version"
+    "versionLink": "About {{product}}: licence, source code and what is new in this version",
+    "infoState": "Info · {{state}}"
   },
   "roles": {
     "admin": "Administrator",
@@ -722,6 +714,7 @@
     "editTitle": "Edit Cover Letter",
     "empty": "No cover letters yet. Create your first cover letter!",
     "deleteConfirm": "Do you really want to delete the cover letter \"{{title}}\"?",
+    "deleteNamed": "Delete cover letter “{{title}}”",
     "tabs": {
       "editor": "Content",
       "preview": "PDF Preview",
@@ -822,6 +815,7 @@
     "empty": "No job applications yet. Create your first application!",
     "noResults": "No applications found matching your criteria.",
     "deleteConfirm": "Do you really want to delete the application at \"{{company}}\" for \"{{jobTitle}}\"?",
+    "deleteNamed": "Delete application at “{{company}}” for “{{jobTitle}}”",
     "views": {
       "kanban": "Kanban Board",
       "list": "List View",
@@ -1292,10 +1286,7 @@
     "subtitle": "Your personal settings.",
     "tabs": {
       "appearance": "Appearance",
-      "security": "Security",
-      "backups": "Backups",
-      "updates": "Updates",
-      "about": "About"
+      "security": "Security"
     },
     "theme": {
       "title": "Colour scheme",
@@ -1362,7 +1353,8 @@
       "confirmText": "{{device}} ({{ip}}) will be signed out and has to sign in again.",
       "loadFailed": "The sessions could not be loaded:",
       "revokeFailed": "The session could not be ended:"
-    }
+    },
+    "accountTitle": "My account"
   },
   "admin": {
     "title": "App administration",
@@ -1384,7 +1376,7 @@
       "role": "Role",
       "roleHint": {
         "user": "Works with their own application data.",
-        "admin": "Manages accounts and the app. Cannot see anybody else's application data."
+        "admin": "Manages accounts and the app. Has no application data of its own and cannot see anybody else’s."
       },
       "status": "Status",
       "active": "Active",
@@ -1410,7 +1402,8 @@
       "deleteText": "The account {{name}} ({{username}}) is deleted with all its data. This cannot be undone.",
       "deleteSelf": "Your own account cannot be deleted",
       "deleteFailed": "The account could not be deleted:",
-      "loadFailed": "The users could not be loaded:"
+      "loadFailed": "The users could not be loaded:",
+      "roleLocked": "This account has application data of its own and therefore cannot become an administrator."
     },
     "settings": {
       "accessTitle": "Access",
@@ -1447,7 +1440,8 @@
       "stepUpTitle": "Change the AI access of the server?",
       "stepUpAction": "Save",
       "stepUpText": "This setting decides where the application data of all accounts is sent and under whose key that happens. Confirm it with your password."
-    }
+    },
+    "sections": "Sections of the app administration"
   },
   "activity": {
     "filterAction": "Action",
@@ -1478,7 +1472,8 @@
         "twofactor_failed": "Two-factor code wrong"
       },
       "setup": {
-        "completed": "Setup completed"
+        "completed": "Setup completed",
+        "legacy_owner_converted": "Earlier data of the program assigned to this account"
       },
       "admin": {
         "emergency_reset": "Password and 2FA reset via emergency reset"
@@ -1493,7 +1488,8 @@
         "disabled": "Account disabled",
         "enabled": "Account enabled",
         "role_changed": "Role changed",
-        "password_set": "Password set"
+        "password_set": "Password set",
+        "role_auto_user": "Admin account with its own data turned into a normal account"
       },
       "backup": {
         "created": "Backup created",
@@ -1606,7 +1602,6 @@
     "backupNow": "Back up now",
     "backupNowFailed": "The backup failed:",
     "downloadCurrent": "Download current state",
-    "downloadFailed": "The download failed:",
     "upload": "Upload backup",
     "download": "Download",
     "restore": "Restore",
@@ -1652,7 +1647,6 @@
       "restoreIntro": "The backup from {{date}} ({{kind}}) is restored. This is what happens:",
       "restoreSafety": "The current state is saved as a backup of its own first (“Before restore”) – so you can get it back.",
       "restoreSignOut": "Everybody is signed out and has to sign in again.",
-      "restoreReloadDesktop": "The program then reloads and shows the restored state.",
       "restoreReplace": "All data created after this backup is no longer in the running app afterwards.",
       "restoreDatabaseOnly": "This older backup contains only the database: photos, signatures, attachments and saved dossiers stay as they are now.",
       "deleteTitle": "Delete backup",
@@ -1661,36 +1655,6 @@
     },
     "databaseOnly": "Database only",
     "deleteFailed": "The backup could not be deleted:"
-  },
-  "errorScreen": {
-    "401": {
-      "title": "Not signed in",
-      "text": "You have to be signed in for this. Please sign in."
-    },
-    "403": {
-      "title": "No access",
-      "text": "You do not have permission for this page."
-    },
-    "404": {
-      "title": "Page not found",
-      "text": "This address does not exist (any more). Maybe there is a typo."
-    },
-    "429": {
-      "title": "Too many requests",
-      "text": "Too many requests came in a short time. Please wait about {{seconds}} seconds and try again."
-    },
-    "500": {
-      "title": "That did not work",
-      "text": "An error occurred on the server. Please try again."
-    },
-    "503": {
-      "title": "Not reachable",
-      "text": "The server is not answering right now or is being maintained. Please try again in a moment."
-    },
-    "noAnswer": "Offline",
-    "retry": "Try again",
-    "home": "To the overview",
-    "signIn": "To sign-in"
   },
   "errors": {
     "unexpected": "An unexpected error occurred.",
@@ -1702,8 +1666,9 @@
       "heading": "Technical details",
       "code": "Error code",
       "detail": "Message of the server",
+      "exception": "Exception",
       "field": "Field",
-      "traceId": "Trace id"
+      "traceId": "Error ID"
     },
     "codes": {
       "network": "The server cannot be reached. Check the connection and try again.",
@@ -1716,7 +1681,7 @@
         "invalid": "The request could not be read."
       },
       "server": {
-        "error": "An error occurred on the server. The trace id in the technical details finds it in the log."
+        "error": "An error occurred on the server. The error ID in the technical details finds it in the log."
       },
       "status": {
         "401": "You are not signed in.",
@@ -1762,7 +1727,8 @@
         "challenge_invalid": "The sign-in has expired. Please start again with username and password.",
         "refresh_invalid": "The sign-in has ended. Please sign in again.",
         "refresh_reused": "This session was ended for security reasons. Please sign in again.",
-        "reauth_failed": "Password or code does not match. Nothing was changed."
+        "reauth_failed": "Password or code does not match. Nothing was changed.",
+        "admin_no_content": "Administrator accounts only manage the app and have no application data of their own. Sign in with a normal account to work on applications."
       },
       "password": {
         "current_invalid": "The current password is wrong."
@@ -1784,7 +1750,8 @@
         "self_demote": "You cannot remove your own administrator role.",
         "self_disable": "You cannot disable your own account.",
         "self_delete": "You cannot delete your own account.",
-        "not_found": "This account does not exist."
+        "not_found": "This account does not exist.",
+        "role_has_content": "This account has application data of its own and therefore cannot become an administrator account."
       },
       "twofactor": {
         "already_enabled": "Two-factor sign-in is already on.",
@@ -1913,6 +1880,8 @@
         "checksum_failed": "The downloaded update is not intact (its checksum does not match) and was therefore not installed. Try again. Your version and your data are unchanged.",
         "backup_failed": "The backup before the update failed, so nothing was installed. Your version and your data are unchanged.",
         "no_package": "This version has no installation package for the chosen channel. Your version and your data are unchanged.",
+        "on_exit_dropped": "The update booked for closing was not installed because the backup before the update did not finish. Your version and your data are unchanged. The update will be offered again.",
+        "channel_fixed": "With Docker and Unraid the channel follows the tag of the image and cannot be changed here.",
         "failed": "The update failed. Your version and your data are unchanged. The technical details help to find the cause."
       },
       "whats_new": {
@@ -1920,6 +1889,9 @@
       },
       "handbook": {
         "not_available": "The manual is not part of this program."
+      },
+      "desktop": {
+        "access_denied": "The request did not come from the program’s window and was refused. Please use the program window itself."
       }
     }
   },
@@ -1931,7 +1903,6 @@
     "checkNow": "Check for updates",
     "lastCheckedAt": "Last checked: {{time}}",
     "throttledHint": "The last check was performed less than 30 seconds ago. Result returned from memory cache.",
-    "availableBadge": "New update available",
     "viewOnGitHub": "View release notes on GitHub",
     "publishedAt": "Published on {{date}}",
     "instructionsServerTitle": "Updating the Docker container (Unraid / Server)",
@@ -1940,9 +1911,7 @@
     "instructionsServerStep3": "Next to the {{product}} container, click \"Update\". The container is updated with the newest image; all data and settings are kept.",
     "instructionsDesktopTitle": "Updating the Windows desktop application",
     "openReleases": "Go to GitHub Releases",
-    "updateAvailablePill": "Update available",
     "checkFailed": "The update check failed.",
-    "tabBadge": "New",
     "neverChecked": "Not checked for updates yet.",
     "state": {
       "devBuild": "This is a development build. It does not look for updates on its own and offers none.",
@@ -1950,33 +1919,16 @@
       "upToDate": "You are running the newest version of this channel."
     },
     "install": {
-      "button": "Install update",
-      "running": "The update is being installed right now.",
-      "confirmTitle": "Install update {{version}}?",
-      "confirmText": "The program downloads the new version and checks it. Then it makes a backup of your data, closes and restarts in the new version. This takes a moment.",
-      "unsavedWarning": "Careful: some of your input is not saved yet. Input in an open window is lost when the program restarts. Input marked “Not saved” stays as a copy on this computer and is back after the restart.",
-      "confirmAction": "Install",
-      "confirmAnyway": "Install anyway",
-      "startFailed": "The update could not be started."
+      "startFailed": "The update could not be started.",
+      "scheduleFailed": "The booking could not be changed.",
+      "retryFailed": "The download could not be started."
     },
     "progress": {
-      "title": "Update to {{version}}",
-      "failedTitle": "Update failed",
       "failedNotice": "The update was not installed.",
-      "retry": "Try again",
-      "untouched": "Your installed version and your data are unchanged.",
-      "untouchedWithBackup": "Your installed version and your data are unchanged. The backup made before the update is called {{file}}.",
-      "steps": {
-        "downloading": "Download and check the update",
-        "backingUp": "Back up your data",
-        "restarting": "Close and restart the program"
-      },
-      "backingUpText": "Your data is being backed up. Please do not close the program yourself.",
-      "restartingText": "The program is closing now and will start again in the new version in a moment."
+      "untouchedWithBackup": "Your installed version and your data are unchanged. The backup made before the update is called {{file}}."
     },
     "instructionsServerIntro": "On a server you update the container, not the app itself. For the chosen channel the container must use the image tag \"{{tag}}\".",
     "instructionsServerCompose": "With Docker Compose: \"docker compose pull\" and then \"docker compose up -d\". On any other server the command above is enough, then recreate the container.",
-    "instructionsDesktopOneClick": "When an update is available, a notice appears in the navigation. One click downloads the new version, makes a backup and restarts the program. Nothing is installed without your click.",
     "instructionsDesktopManual": "This program was not installed with the setup program, so it cannot update itself. Download the newest version from the releases page and run the setup.",
     "channel": {
       "title": "Update channel",
@@ -1988,12 +1940,117 @@
       "betaText": "Beta channel: you get beta versions to try out and all finished versions as well. Betas may still contain errors.",
       "nightlyText": "Nightly channel: you get every change as soon as possible and all finished versions as well. Nightlies are hardly tested and may contain errors.",
       "notSaved": "No channel chosen yet: the standard applies.",
-      "dockerNote": "Docker and Unraid: the container has to use the image \"{{image}}\" for this. In Unraid enter it under \"Edit\" in the \"Repository\" field. Choosing it here alone does not change what Docker downloads.",
       "desktopNote": "The Windows program downloads the package of the chosen channel by itself.",
-      "saveFailed": "The update channel could not be saved."
+      "saveFailed": "The update channel could not be saved.",
+      "serverText": "The channel follows the image the container runs. It is only shown here.",
+      "readOnlyNote": "To change it, give the container another image tag (latest, beta or nightly), in Unraid under “Edit” in the “Repository” field. Currently: “{{image}}”."
     },
     "whatsNewButton": "What is new in this version",
-    "allReleases": "All releases"
+    "allReleases": "All releases",
+    "checkNowAction": "Check for updates now",
+    "mark": {
+      "available": "Update available",
+      "downloading": "Downloading update {{progress}} %",
+      "ready": "Update ready",
+      "restarting": "Installing update",
+      "onExit": "Update installs when the program closes",
+      "downloadFailed": "Update download failed",
+      "checkFailed": "Update check failed"
+    },
+    "slot": {
+      "label": "Update status",
+      "details": "Details",
+      "showProgress": "Show progress",
+      "restart": "Restart now",
+      "cancelBooking": "Cancel booking",
+      "retry": "Try again",
+      "checkDisabled": "While the update is downloading or installing, checking is locked.",
+      "progressLabel": "Progress of the update",
+      "unknown": {
+        "title": "Not checked for updates yet",
+        "detail": "Check now whether a newer version exists."
+      },
+      "checking": {
+        "title": "Checking for updates …"
+      },
+      "upToDate": {
+        "title": "You are running the newest version",
+        "detail": "Last checked: {{time}}."
+      },
+      "available": {
+        "title": "Update available · {{version}}",
+        "detailAuto": "It is downloaded and verified in the background. You can keep working.",
+        "detailManual": "You install this update yourself. “Details” shows the steps."
+      },
+      "downloading": {
+        "title": "Downloading update · {{progress}} %",
+        "detail": "{{what}}. You can keep working."
+      },
+      "ready": {
+        "title": "Update ready · {{version}}",
+        "detail": "Downloaded and verified. A backup of your data is made before the restart.",
+        "detailFailed": "The backup before the update did not work, the update stays ready: {{error}}"
+      },
+      "onExit": {
+        "title": "Installs when the program closes · {{version}}",
+        "detail": "As soon as you close the program, a backup is made first and then the update is installed."
+      },
+      "restarting": {
+        "title": "The program is restarting",
+        "detail": "Your data is being backed up, then the update installs itself. The program starts again by itself."
+      },
+      "downloadFailed": {
+        "title": "Download failed",
+        "detail": "The update could not be downloaded: {{error}} Your installed version and your data are unchanged. The next check tries again by itself."
+      },
+      "checkFailed": {
+        "title": "Update check failed",
+        "detail": "The last check you started failed. “Details” shows the reason."
+      },
+      "devBuild": {
+        "title": "Development build"
+      }
+    },
+    "window": {
+      "title": "Update to {{version}}",
+      "titleNone": "Update",
+      "installed": "Installed",
+      "new": "New",
+      "later": "Later",
+      "whatsNew": "What is new",
+      "noNotes": "There are no release notes for this update.",
+      "state": {
+        "downloading": "Downloading and verifying …",
+        "ready": "Downloaded and verified, ready to install.",
+        "onExit": "Installs when the program closes.",
+        "restarting": "The backup is being made, then the program restarts …",
+        "downloadFailed": "The download failed."
+      }
+    },
+    "restart": {
+      "title": "There is unsaved input",
+      "unsaved": "Input in an open window is lost when the program restarts. Input marked “Not saved” stays as a copy on this computer and is back after the restart.",
+      "explain": "A backup of your data is made first when the program restarts. You can also let the update install when you close the program.",
+      "onExit": "Install when closing",
+      "discard": "Discard and restart"
+    },
+    "auto": {
+      "title": "Check for updates automatically",
+      "text": "When the program looks for new versions by itself. Checking by hand always works.",
+      "startup": "At every program start",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "manual": "Manually only",
+      "startupText": "At every program start: the program checks at start and then every few hours while it runs.",
+      "dailyText": "Daily: the program checks at most once a day, also across a restart.",
+      "weeklyText": "Weekly: the program checks at most once a week, also across a restart.",
+      "manualText": "Manually only: the program never checks by itself. An update is only found when you check for updates.",
+      "saveFailed": "The setting could not be saved."
+    },
+    "settings": {
+      "whereText": "Whether an update is waiting and how it is installed is shown on the page",
+      "whereLink": "About the program"
+    }
   },
   "colorPicker": {
     "custom": "Custom color",
@@ -2051,14 +2108,27 @@
     "close": "Got it",
     "empty": "There are no entries for this version.",
     "notAvailable": "There are no release notes for this version.",
-    "loadFailed": "The release notes could not be loaded."
+    "loadFailed": "The release notes could not be loaded.",
+    "allTitle": "All changes",
+    "showAll": "Show all changes",
+    "allNotAvailable": "This program does not contain a changelog.",
+    "general": "General",
+    "forAdmins": "For administrators",
+    "category": {
+      "new": "New",
+      "changed": "Change",
+      "fixed": "Fix",
+      "security": "Security",
+      "removed": "Removed",
+      "deprecated": "Deprecated",
+      "other": "Note"
+    }
   },
   "dragWindow": {
     "handle": "Move window: use the arrow keys to move it, hold Shift for larger steps. With the mouse, drag the header.",
     "reset": "Reset position"
   },
   "liveHelper": {
-    "helpButton": "Help for this page",
     "settings": {
       "title": "Introduction and hints",
       "text": "Shows the short introduction again and brings back the hints on every page.",
@@ -2115,7 +2185,7 @@
         },
         "help": {
           "title": "Help when you need it",
-          "text": "On every page, \"Help for this page\" in the sidebar shows short hints right at the controls.",
+          "text": "On every page, the question mark at the top right next to the title shows short hints right at the controls, and the book beside it opens the manual at the matching place.",
           "point1": "The manual explains everything in detail and can be downloaded as a PDF.",
           "point2": "In the settings you restart this introduction and all hints at any time.",
           "point3": "You set up the AI under \"AI Settings\": your own key, a local model, or copy and paste."
@@ -2169,13 +2239,25 @@
         "title": "AI Settings",
         "text": "The AI help is optional. Here you set up how it works: with your own key, with a local model, or by copy and paste."
       },
+      "pageHelp": {
+        "title": "Help for this page",
+        "text": "The book opens the manual exactly where this page is explained, the question mark shows these hints again. Both are at the top right of every page."
+      },
       "shellHandbook": {
         "title": "Manual",
         "text": "The detailed manual, in German and English. You read it in the app or download it as a PDF."
       },
-      "shellHelp": {
-        "title": "Help for this page",
-        "text": "Shows the hints of the page you are on. On pages without hints, the introduction starts."
+      "aboutUpdate": {
+        "title": "Updates",
+        "text": "Here you see whether a new version is available and look for one by hand. Only administrators have this slot."
+      },
+      "aboutWhatsNew": {
+        "title": "What is new",
+        "text": "Shows what this version changes compared with the previous one. \"Show all changes\" opens the whole history."
+      },
+      "aboutLicenses": {
+        "title": "Components used",
+        "text": "The program is also made of other people's software. Search for a part here and read the text of its licence."
       },
       "shellCollapse": {
         "title": "Collapse and expand the sidebar",
@@ -2304,21 +2386,44 @@
       "settingsHelper": {
         "title": "Introduction and hints",
         "text": "This button shows the introduction and all hints once more."
+      },
+      "adminSections": {
+        "title": "The sections of the administration",
+        "text": "Switch here between users, settings, updates, activity log and backups."
+      },
+      "adminUsersNew": {
+        "title": "Create a user",
+        "text": "Create a new account here and choose its role."
+      },
+      "adminBackups": {
+        "title": "Backups",
+        "text": "Back up the data of the whole installation here, restore a backup and set when backups are made automatically."
+      },
+      "adminUpdates": {
+        "title": "Updates",
+        "text": "See here which version is running and whether a newer one is available."
       }
     }
   },
   "handbook": {
     "title": "Manual",
-    "frame": "Manual as PDF",
+    "frame": "Manual",
+    "loading": "Loading the manual ...",
+    "loadFailed": "The manual could not be opened.",
     "language": "Language of the manual",
     "languages": {
       "de": "Deutsch",
       "en": "English"
     },
-    "openInTab": "Open in new tab",
-    "download": "Download",
+    "download": "Download as PDF",
+    "downloadFailed": "The manual could not be downloaded.",
     "notAvailableTitle": "The manual is not part of this program",
     "notAvailableText": "This version does not include the manual in the chosen language. You can find it on the releases page."
+  },
+  "pageHelp": {
+    "label": "Help for this page",
+    "manual": "Manual for this page",
+    "hints": "Hints for this page"
   },
   "about": {
     "title": "About {{product}}",
@@ -2338,7 +2443,9 @@
     "search": "Search components",
     "searchPlaceholder": "Name, licence or part of the program",
     "licensesCount": "{{shown}} of {{total}} components",
-    "licensesNone": "No component matches this search."
+    "licensesNone": "No component matches this search.",
+    "showWhatsNew": "Show what is new",
+    "updateSettings": "Update settings"
   },
   "dates": {
     "placeholder": {
@@ -2353,5 +2460,11 @@
         "iso": "YYYY-MM"
       }
     }
+  },
+  "channels": {
+    "nightly": "Nightly",
+    "beta": "Beta",
+    "release": "Release",
+    "dev": "Dev"
   }
 }

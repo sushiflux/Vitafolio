@@ -21,6 +21,7 @@ internal sealed class VelopackInstaller(string repository, Action requestClose, 
     private readonly Lazy<bool> _isInstalled = new(() => CheckInstalled(repository, locator, downloader));
     private UpdateManager? _manager;
     private VelopackAsset? _asset;
+    private volatile bool _applyOnExit;
 
     public bool IsAvailable => _isInstalled.Value;
 
@@ -87,14 +88,24 @@ internal sealed class VelopackInstaller(string repository, Action requestClose, 
         requestClose();
     }
 
+    public void SetApplyOnExit(bool apply)
+    {
+        if (apply && (_manager is null || _asset is null)) throw new UpdateInstallException("updates.failed", "No update has been prepared.");
+        _applyOnExit = apply;
+    }
+
+    /// <summary>The update is booked for the next time the program closes ("Beim Beenden installieren").</summary>
+    internal bool ApplyOnExit => _applyOnExit && _manager is not null && _asset is not null;
+
     /// <summary>
-    /// Called by the window once the server has stopped: starts the installer, which waits for this process to end, replaces the program and starts it
-    /// again. False when no update is prepared. Throws when the installer cannot be started; the program that is installed stays as it is.
+    /// Called by the window once the server has stopped: starts the installer, which waits for this process to end, replaces the program and, with
+    /// <paramref name="restart"/>, starts it again (the restart button); an update booked for the close installs without starting the program. False when
+    /// no update is prepared. Throws when the installer cannot be started; the program that is installed stays as it is.
     /// </summary>
-    internal bool ApplyPrepared()
+    internal bool ApplyPrepared(bool restart = true)
     {
         if (_manager is null || _asset is null) return false;
-        _manager.WaitExitThenApplyUpdates(_asset, silent: false, restart: true, restartArgs: []);
+        _manager.WaitExitThenApplyUpdates(_asset, silent: !restart, restart: restart, restartArgs: []);
         return true;
     }
 }

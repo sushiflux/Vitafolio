@@ -37,9 +37,33 @@ later installation. Delete that folder by hand to remove all data.
 
 Set the environment variable `CV_DEV_MONITOR` before starting the program. The window and every dialog then open centred on that monitor
 and never take the focus or come to the front (so a test run does not disturb what is in use on the main screen); the window position is
-neither restored nor saved. The value is matched, case-insensitively as a substring, against the monitor's hardware id
-(`MONITOR\<vendor+product code>\...`, stable when Windows renumbers displays) and then against its device name (`\\.\DISPLAY1`). If nothing
-matches, the first non-primary screen is used. Not set: normal behaviour.
+neither restored nor saved. The value is the monitor's hardware id (`MONITOR\<vendor+product code>\...`, stable when Windows renumbers
+displays; matched case-insensitively as a substring) or its device name (`\\.\DISPLAY2`, matched exactly first; device names change when
+monitors are plugged in, so `auto` is the recommended value). `auto`, a value that matches nothing and a value that names the PRIMARY screen all
+pick the largest landscape screen that is not the primary one (the largest other screen when none is in landscape), with one log line saying so;
+the primary screen is never used while another one exists. With no second screen the primary one is used, except in a test run of the real
+program (`CV_TEST_WINDOW=inactive`): that one shows no window at all and ends with a log line. `start.ps1 -Desktop` and
+`scripts/e2e-desktop.ps1` resolve the screen before the program starts (`scripts/monitor-pick.ps1`, from `dev.local.json` `devMonitor`, missing
+key = `auto`) and pass its device name. Not set: normal behaviour.
+
+### End-to-end tests of the real program
+
+`.\scripts\e2e-desktop.ps1 [-SkipBuild] [Playwright arguments]` (or `npm run test:e2e:desktop` in `frontend/`) builds the program into
+`artifacts/e2e-desktop` and runs `frontend/e2e-desktop` with Playwright against the program's own WebView2: the program is started once per
+test, Playwright attaches over the DevTools protocol (`chromium.connectOverCDP`, see <https://playwright.dev/docs/webview2>; no browser is
+downloaded). The runner needs a second monitor and starts nothing otherwise.
+
+- **Own data.** Every test gets a new folder in the temp folder (`DATA_DIR`, `BACKUP_DIR`), removed afterwards. A folder that could be the real one
+  (anything in `%LOCALAPPDATA%` outside its `Temp` folder, the product folders of every company name in `branding.json`) is refused.
+- **Own instance.** `DATA_DIR` is part of the single-instance name (`SingleInstance.Id`): a test copy never hands over to an installed program
+  and never blocks it. Without `DATA_DIR` the names are unchanged.
+- **No focus.** With `CV_DEV_MONITOR` and `CV_TEST_WINDOW=inactive` (honoured only together) the main window and every dialog are visible on that
+  monitor, can never be activated (`WS_EX_NOACTIVATE`) and have no taskbar button (`DevMonitor.TestWindowInactive`). The suite checks this on
+  the real windows, reads the foreground window before, during and after every test, and stops the run when it changes. Keys and clicks only go
+  through Playwright, never through the operating system.
+- **Debugging port.** The test process starts the program with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=5247` in its
+  environment; the program itself never opens a debugging port. The port listens on `127.0.0.1` only (checked).
+- **Clean end.** After each test the program, its WebView2 processes and the data folder are gone; whatever survives is ended and reported.
 
 ## Layout
 

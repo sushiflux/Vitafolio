@@ -1,6 +1,6 @@
 import { chromium, expect, test } from '@playwright/test'
 import type { Browser, Page } from '@playwright/test'
-import { apiOk, createUser, removeUsers, signedInContext } from './support'
+import { ADMIN_STATE, apiOk, createUser, removeUsers, signedInContext } from './support'
 
 /**
  * The PDF preview is an <iframe src="blob:..."> (components/ui/PdfPreview.tsx). The server's CSP allows `frame-src blob:` and
@@ -55,19 +55,19 @@ async function shellBrowser(): Promise<Browser | null> {
 
 test.describe('PDF preview under the content security policy', () => {
   test.beforeAll(async ({ browser }) => {
-    const owner = await browser.newContext({ storageState: 'e2e/.auth/owner.json' })
-    const page = await owner.newPage()
+    const admin = await browser.newContext({ storageState: ADMIN_STATE })
+    const page = await admin.newPage()
     await page.goto('/')
     await removeUsers(page, USERNAME)
     await createUser(page, USERNAME)
-    await owner.close()
+    await admin.close()
   })
   test.afterAll(async ({ browser }) => {
-    const owner = await browser.newContext({ storageState: 'e2e/.auth/owner.json' })
-    const page = await owner.newPage()
+    const admin = await browser.newContext({ storageState: ADMIN_STATE })
+    const page = await admin.newPage()
     await page.goto('/')
     await removeUsers(page, USERNAME)
-    await owner.close()
+    await admin.close()
   })
 
   test('the server sends exactly the policy the preview depends on', async ({ page }) => {

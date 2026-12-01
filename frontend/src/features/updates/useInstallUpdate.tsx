@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { updatesApi } from '../../api/endpoints'
 import type { UpdateStatusDto } from '../../api/types'
-import { useConfirm } from '../../components/ui/ConfirmDialog'
+import { Button } from '../../components/ui/Button'
+import { Dialog } from '../../components/ui/Dialog'
 import { useErrorDialog } from '../../components/ui/ErrorDialog'
 import { hasUnsavedChanges } from '../../hooks/unsavedRegistry'
 import { flushAllAutoSaves } from '../../hooks/useAutoSave'
@@ -25,45 +27,52 @@ async function unsentInput(): Promise<boolean> {
   return !sent || hasUnsavedChanges()
 }
 
+type Answer = 'cancel' | 'onExit' | 'discard'
+
 /**
- * The one-click update of the Windows program, from the first question to the start of the run. Asks with the app's own
- * dialog (what happens: the program closes, restarts, a backup is made first) and says before that when input is still
- * unsaved - input in an open window is lost by the restart, input that could not be sent stays as a local copy. After the answer "yes" the server starts the run; the progress dialog follows it.
- * A refusal (a backup is running, a restore, another update) is shown with the specific reason.
+ * What the person does with a downloaded update of the Windows program: restart now, install when the program closes, take that
+ * back, retry a failed download. The warning comes only after the click on "Jetzt neu starten", and only when running work would
+ * be lost (input that is not saved): then it says so in the app's own dialog (focus on "Abbrechen") and offers "Beim Beenden
+ * installieren", "Abbrechen" and the destructive "Verwerfen und neu starten". Without such work the program restarts at once.
+ * A refusal (a backup is running, a restore) is shown with the specific reason. The caller renders `node` once.
  */
 export function useInstallUpdate() {
   const { t } = useTranslation()
-  const confirm = useConfirm()
   const showError = useErrorDialog()
   const queryClient = useQueryClient()
+  const [asking, setAsking] = useState<((answer: Answer) => void) | null>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+
+  const store = (status: UpdateStatusDto) => queryClient.setQueryData<UpdateStatusDto>(UPDATE_STATUS_KEY, status)
 
   const install = useMutation({
     mutationFn: updatesApi.install,
-    onSuccess: (status) => queryClient.setQueryData<UpdateStatusDto>(UPDATE_STATUS_KEY, status),
+    onSuccess: store,
     onError: (error) => showError(error, t('updates.install.startFailed')),
   })
+  const onExit = useMutation({
+    mutationFn: (enabled: boolean) => updatesApi.installOnExit(enabled),
+    onSuccess: store,
+    onError: (error) => showError(error, t('updates.install.scheduleFailed')),
+  })
+  const retry = useMutation({
+    mutationFn: updatesApi.download,
+    onSuccess: store,
+    onError: (error) => showError(error, t('updates.install.retryFailed')),
+  })
 
-  /** Resolves when the question was answered; true when the run was started. */
-  async function start(status: UpdateStatusDto): Promise<boolean> {
-    const version = status.available?.display ?? ''
+  /** Resolves when the restart was started (true) or the person decided otherwise (false). */
+  async function restart(): Promise<boolean> {
     // Read at the moment of the click, after what is waiting was sent: whatever is still open counts.
-    const unsaved = await unsentInput()
-    const accepted = await confirm({
-      title: t('updates.install.confirmTitle', { version }),
-      message: (
-        <div className="space-y-3">
-          <p>{t('updates.install.confirmText', { version })}</p>
-          {unsaved && (
-            <p className="font-semibold text-danger-soft-ink" data-testid="install-unsaved-warning">
-              {t('updates.install.unsavedWarning')}
-            </p>
-          )}
-        </div>
-      ),
-      confirmLabel: unsaved ? t('updates.install.confirmAnyway') : t('updates.install.confirmAction'),
-      tone: unsaved ? 'danger' : 'default',
-    })
-    if (!accepted) return false
+    if (await unsentInput()) {
+      const answer = await new Promise<Answer>((resolve) => setAsking(() => resolve))
+      setAsking(null)
+      if (answer === 'cancel') return false
+      if (answer === 'onExit') {
+        await onExit.mutateAsync(true).catch(() => undefined)
+        return false
+      }
+    }
     try {
       await install.mutateAsync()
       return true
@@ -73,5 +82,48 @@ export function useInstallUpdate() {
     }
   }
 
-  return { start, starting: install.isPending }
+  const node = (
+    <Dialog
+      open={asking !== null}
+      onClose={() => asking?.('cancel')}
+      title={t('updates.restart.title')}
+      icon="alertTriangle"
+      tone="danger"
+      role="alertdialog"
+      size="md"
+      initialFocus={cancelRef}
+      closeOnBackdrop={false}
+      hideCloseButton
+      footer={
+        <>
+          <Button ref={cancelRef} onClick={() => asking?.('cancel')} data-testid="restart-cancel">
+            {t('common.cancel')}
+          </Button>
+          <Button onClick={() => asking?.('onExit')} data-testid="restart-on-exit">
+            {t('updates.restart.onExit')}
+          </Button>
+          <Button variant="danger" onClick={() => asking?.('discard')} data-testid="restart-discard">
+            {t('updates.restart.discard')}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm leading-relaxed">
+        <p data-testid="install-unsaved-warning" className="font-semibold text-danger-soft-ink">
+          {t('updates.restart.unsaved')}
+        </p>
+        <p>{t('updates.restart.explain')}</p>
+      </div>
+    </Dialog>
+  )
+
+  return {
+    restart,
+    installOnExit: (enabled: boolean) => onExit.mutateAsync(enabled).then(() => true, () => false),
+    retryDownload: () => retry.mutateAsync().then(() => true, () => false),
+    restarting: install.isPending,
+    scheduling: onExit.isPending,
+    retrying: retry.isPending,
+    node,
+  }
 }

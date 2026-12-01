@@ -88,7 +88,7 @@ export function UsersTab() {
     <div>
       <div className="mb-4 flex items-center justify-between gap-4">
         <p className="text-sm text-ink-muted">{t('admin.users.count', { count: users.data.length })}</p>
-        <Button variant="create" icon="userPlus" onClick={() => open({ kind: 'create' })} data-testid="create-user">
+        <Button variant="create" icon="userPlus" onClick={() => open({ kind: 'create' })} data-testid="create-user" data-hint="admin-users-new">
           {t('admin.users.create')}
         </Button>
       </div>

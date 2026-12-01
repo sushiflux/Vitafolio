@@ -9,6 +9,8 @@ export interface TabItem<T extends string = string> {
   icon?: IconName
   /** A small count or marker after the label ("Snapshot", the number of events). */
   badge?: string | number | undefined
+  /** The data-hint of the tab button, so the live helper can point at it. */
+  hint?: string | undefined
 }
 
 interface TabsProps<T extends string> {
@@ -21,7 +23,7 @@ interface TabsProps<T extends string> {
 
 /**
  * The shared tab bar (settings, administration, details): one connected thin bar in one row, the active tab tinted (the
- * "selection" category) with the gold straight line under its label. When the tabs do not fit at full length the bar becomes a
+ * "selection" category) with the primary-blue straight line under its label. When the tabs do not fit at full length the bar becomes a
  * connected vertical list in the same style (useFitInRow) - never cut or scrolled sideways. Use {@link useTabParam} to keep the
  * active tab in the address (?tab=...). A page with many sections (the master profile) does not use it: its sections are the
  * sub-pages of its entry in the sidebar (see SidebarNav).
@@ -40,6 +42,7 @@ export function Tabs<T extends string>({ tabs, active, onChange, label }: TabsPr
             id={`tab-${tab.id}`}
             aria-selected={selected}
             aria-controls={`panel-${tab.id}`}
+            data-hint={tab.hint}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tab.id)}
             onKeyDown={(event) => {

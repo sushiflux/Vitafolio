@@ -8,6 +8,7 @@
     "copy": "Kopieren",
     "copied": "Kopiert",
     "copyFailed": "Nicht möglich",
+    "retry": "Noch einmal versuchen",
     "loading": "Wird geladen …",
     "on": "Ein",
     "off": "Aus",
@@ -54,32 +55,8 @@
     }
   },
   "brand": {
-    "panelLabel": "Was {{product}} kann",
     "tagline": "Bewerbungen, die gut aussehen.",
-    "subline": "Lebenslauf, Anschreiben und Bewerbungs-Tracker in einer App – kostenlos und Open Source.",
-    "features": {
-      "cv": {
-        "title": "Lebenslauf aus Bausteinen",
-        "text": "Einmal im Stammprofil pflegen, für jede Bewerbung nutzen."
-      },
-      "letter": {
-        "title": "Anschreiben und Deckblatt",
-        "text": "Angelehnt an DIN 5008, mit passendem Deckblatt."
-      },
-      "designs": {
-        "title": "Designs von klassisch bis modern",
-        "text": "Ein Klick wechselt das Design, ohne etwas neu zu tippen."
-      },
-      "export": {
-        "title": "PDF- und Word-Export",
-        "text": "Die ganze Mappe als PDF, Lebenslauf und Anschreiben als Word."
-      },
-      "tracker": {
-        "title": "Bewerbungs-Tracker",
-        "text": "Status, Gespräche und die genau so verschickte Fassung im Blick."
-      }
-    },
-    "ai": "KI-Hilfe ist freiwillig: mit eigenem Schlüssel, lokalem Modell oder per Kopieren und Einfügen."
+    "subline": "Lebenslauf, Anschreiben und Bewerbungs-Tracker in einer App – kostenlos und Open Source."
   },
   "fields": {
     "username": "Benutzername",
@@ -183,9 +160,21 @@
   "setup": {
     "title": "Willkommen bei {{product}}",
     "intro": "Legen Sie das erste Konto an, um zu beginnen.",
-    "adminHint": "Dieses erste Konto wird automatisch Administrator. Weitere Konten legen Sie später selbst an.",
+    "adminHint": "Dieses erste Konto wird automatisch Administrator. Weitere Konten legen Sie später selbst an. Das Administrator-Konto verwaltet nur die App und hat keine eigenen Bewerbungsdaten.",
     "submit": "Konto anlegen",
-    "tokenHint": "Steht beim ersten Start im Protokoll des Servers – auf Unraid unter Docker → {{product}} → Logs."
+    "tokenHint": "Steht beim ersten Start im Protokoll des Servers – auf Unraid unter Docker → {{product}} → Logs.",
+    "introNoAdmin": "Es gibt noch keinen Administrator. Legen Sie das Administrator-Konto an, um die App zu verwalten.",
+    "desktop": {
+      "intro": "Zuerst das Admin-Konto, dann Ihr eigenes Konto: Damit melden Sie sich künftig an.",
+      "introAdminOnly": "Legen Sie das Admin-Konto an. Weitere Personen registrieren sich danach auf der Anmeldeseite.",
+      "adminHint": "Das Admin-Konto verwaltet nur die App (Konten, Sicherungen, Updates) und hat keine eigenen Bewerbungsdaten. Bewerbungen bearbeitet jede Person in ihrem eigenen Konto.",
+      "adminTitle": "Admin-Konto",
+      "adminText": "Mit diesem Konto verwalten Sie die App. Merken Sie sich das Passwort gut.",
+      "adminUsernameHint": "Fest vorgegeben: Damit melden Sie sich als Admin an.",
+      "personTitle": "Ihr Konto",
+      "personText": "Damit arbeiten Sie an Ihren Bewerbungen und melden sich künftig an.",
+      "legacyHint": "Die bisherigen Daten dieses Programms gehören ab jetzt zu diesem Konto."
+    }
   },
   "login": {
     "title": "Anmelden",
@@ -197,7 +186,9 @@
     "codeHint": "Ohne App: ein Wiederherstellungscode funktioniert auch (einmalig).",
     "codeSubmit": "Bestätigen",
     "back": "Zurück zur Anmeldung",
-    "emergencyResetLink": "Passwort vergessen? (Administrator-Notfallzugang)"
+    "emergencyResetLink": "Passwort vergessen? (Administrator-Notfallzugang)",
+    "noAdmin": "Noch kein Admin-Konto: Ohne eines kann niemand Konten und Einstellungen verwalten. Der Einrichtungscode steht im Protokoll des Servers.",
+    "noAdminLink": "Zur Einrichtung"
   },
   "register": {
     "title": "Registrieren",
@@ -241,13 +232,14 @@
     "signOut": "Abmelden",
     "handbook": "Handbuch",
     "collapse": "Seitenleiste einklappen",
-    "expand": "Seitenleiste ausklappen"
+    "expand": "Seitenleiste ausklappen",
+    "account": "Mein Konto"
   },
   "shell": {
     "theme": "Darstellung wechseln",
-    "localAccount": "Lokales Konto",
     "signOutFailed": "Abmelden hat nicht geklappt.",
-    "versionLink": "Über {{product}}: Lizenz, Quellcode und Neuerungen dieser Version"
+    "versionLink": "Über {{product}}: Lizenz, Quellcode und Neuerungen dieser Version",
+    "infoState": "Info · {{state}}"
   },
   "roles": {
     "admin": "Administrator",
@@ -722,6 +714,7 @@
     "editTitle": "Anschreiben bearbeiten",
     "empty": "Noch keine Anschreiben vorhanden. Erstellen Sie Ihr erstes Anschreiben!",
     "deleteConfirm": "Möchten Sie das Anschreiben \"{{title}}\" wirklich löschen?",
+    "deleteNamed": "Anschreiben „{{title}}“ löschen",
     "tabs": {
       "editor": "Inhalt",
       "preview": "PDF-Vorschau",
@@ -822,6 +815,7 @@
     "empty": "Noch keine Bewerbungen vorhanden. Legen Sie Ihre erste Bewerbung an!",
     "noResults": "Keine Bewerbungen gefunden, die den Kriterien entsprechen.",
     "deleteConfirm": "Möchten Sie die Bewerbung bei \"{{company}}\" als \"{{jobTitle}}\" wirklich löschen?",
+    "deleteNamed": "Bewerbung bei „{{company}}“ als „{{jobTitle}}“ löschen",
     "views": {
       "kanban": "Kanban-Board",
       "list": "Listenansicht",
@@ -1292,10 +1286,7 @@
     "subtitle": "Ihre persönlichen Einstellungen.",
     "tabs": {
       "appearance": "Darstellung",
-      "security": "Sicherheit",
-      "backups": "Datensicherung",
-      "updates": "Updates",
-      "about": "Über"
+      "security": "Sicherheit"
     },
     "theme": {
       "title": "Farbschema",
@@ -1362,7 +1353,8 @@
       "confirmText": "{{device}} ({{ip}}) wird abgemeldet und muss sich neu anmelden.",
       "loadFailed": "Die Sitzungen konnten nicht geladen werden:",
       "revokeFailed": "Die Sitzung konnte nicht beendet werden:"
-    }
+    },
+    "accountTitle": "Mein Konto"
   },
   "admin": {
     "title": "App-Administration",
@@ -1384,7 +1376,7 @@
       "role": "Rolle",
       "roleHint": {
         "user": "Arbeitet mit den eigenen Bewerbungsdaten.",
-        "admin": "Verwaltet Konten und die App. Sieht keine Bewerbungsdaten anderer."
+        "admin": "Verwaltet Konten und die App. Hat keine eigenen Bewerbungsdaten und sieht keine fremden."
       },
       "status": "Status",
       "active": "Aktiv",
@@ -1410,7 +1402,8 @@
       "deleteText": "Das Konto {{name}} ({{username}}) wird mit allen Daten gelöscht. Das lässt sich nicht rückgängig machen.",
       "deleteSelf": "Das eigene Konto kann nicht gelöscht werden",
       "deleteFailed": "Das Konto konnte nicht gelöscht werden:",
-      "loadFailed": "Die Benutzer konnten nicht geladen werden:"
+      "loadFailed": "Die Benutzer konnten nicht geladen werden:",
+      "roleLocked": "Dieses Konto hat eigene Bewerbungsdaten und kann deshalb kein Administrator werden."
     },
     "settings": {
       "accessTitle": "Zugang",
@@ -1447,7 +1440,8 @@
       "stepUpTitle": "KI-Zugang des Servers ändern?",
       "stepUpAction": "Speichern",
       "stepUpText": "Diese Einstellung bestimmt, wohin die Bewerbungsdaten aller Konten geschickt werden und über wessen Schlüssel das läuft. Bestätigen Sie sie deshalb mit Ihrem Passwort."
-    }
+    },
+    "sections": "Bereiche der App-Administration"
   },
   "activity": {
     "filterAction": "Aktion",
@@ -1478,7 +1472,8 @@
         "twofactor_failed": "Zwei-Faktor-Code falsch"
       },
       "setup": {
-        "completed": "Einrichtung abgeschlossen"
+        "completed": "Einrichtung abgeschlossen",
+        "legacy_owner_converted": "Bisherige Daten des Programms diesem Konto zugeordnet"
       },
       "admin": {
         "emergency_reset": "Passwort und 2FA per Notfall-Reset zurückgesetzt"
@@ -1493,7 +1488,8 @@
         "disabled": "Konto gesperrt",
         "enabled": "Konto entsperrt",
         "role_changed": "Rolle geändert",
-        "password_set": "Passwort gesetzt"
+        "password_set": "Passwort gesetzt",
+        "role_auto_user": "Admin-Konto mit eigenen Daten zum normalen Konto gemacht"
       },
       "backup": {
         "created": "Sicherung erstellt",
@@ -1606,7 +1602,6 @@
     "backupNow": "Jetzt sichern",
     "backupNowFailed": "Die Sicherung ist fehlgeschlagen:",
     "downloadCurrent": "Aktuellen Stand herunterladen",
-    "downloadFailed": "Der Download ist fehlgeschlagen:",
     "upload": "Sicherung hochladen",
     "download": "Herunterladen",
     "restore": "Wiederherstellen",
@@ -1652,7 +1647,6 @@
       "restoreIntro": "Es wird die Sicherung vom {{date}} ({{kind}}) wiederhergestellt. Das passiert:",
       "restoreSafety": "Der aktuelle Stand wird vorher selbst als Sicherung gespeichert („Vor Wiederherstellung“) – Sie können ihn also zurückholen.",
       "restoreSignOut": "Alle werden abgemeldet und müssen sich neu anmelden.",
-      "restoreReloadDesktop": "Das Programm lädt danach neu und zeigt den wiederhergestellten Stand.",
       "restoreReplace": "Alle Daten, die nach dieser Sicherung entstanden sind, sind danach nicht mehr in der laufenden App.",
       "restoreDatabaseOnly": "Diese ältere Sicherung enthält nur die Datenbank: Fotos, Unterschriften, Anlagen und gespeicherte Mappen bleiben, wie sie jetzt sind.",
       "deleteTitle": "Sicherung löschen",
@@ -1661,36 +1655,6 @@
     },
     "databaseOnly": "Nur Datenbank",
     "deleteFailed": "Die Sicherung konnte nicht gelöscht werden:"
-  },
-  "errorScreen": {
-    "401": {
-      "title": "Nicht angemeldet",
-      "text": "Dafür müssen Sie angemeldet sein. Bitte melden Sie sich an."
-    },
-    "403": {
-      "title": "Kein Zugriff",
-      "text": "Für diese Seite fehlt Ihnen die Berechtigung."
-    },
-    "404": {
-      "title": "Seite nicht gefunden",
-      "text": "Diese Adresse gibt es nicht (mehr). Vielleicht hat sich ein Tippfehler eingeschlichen."
-    },
-    "429": {
-      "title": "Zu viele Anfragen",
-      "text": "Es kamen zu viele Anfragen in kurzer Zeit. Bitte warten Sie etwa {{seconds}} Sekunden und versuchen Sie es dann noch einmal."
-    },
-    "500": {
-      "title": "Das hat nicht geklappt",
-      "text": "Auf dem Server ist ein Fehler aufgetreten. Bitte versuchen Sie es noch einmal."
-    },
-    "503": {
-      "title": "Nicht erreichbar",
-      "text": "Der Server antwortet gerade nicht oder wird gewartet. Bitte versuchen Sie es gleich noch einmal."
-    },
-    "noAnswer": "Offline",
-    "retry": "Noch einmal versuchen",
-    "home": "Zur Übersicht",
-    "signIn": "Zur Anmeldung"
   },
   "errors": {
     "unexpected": "Es ist ein unerwarteter Fehler aufgetreten.",
@@ -1702,8 +1666,9 @@
       "heading": "Technische Details",
       "code": "Fehlercode",
       "detail": "Meldung des Servers",
+      "exception": "Ausnahme",
       "field": "Feld",
-      "traceId": "Ablaufkennung"
+      "traceId": "Fehler-ID"
     },
     "codes": {
       "network": "Der Server ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es noch einmal.",
@@ -1716,7 +1681,7 @@
         "invalid": "Die Anfrage konnte nicht gelesen werden."
       },
       "server": {
-        "error": "Auf dem Server ist ein Fehler aufgetreten. Mit der Ablaufkennung in den technischen Details lässt er sich im Protokoll finden."
+        "error": "Auf dem Server ist ein Fehler aufgetreten. Mit der Fehler-ID in den technischen Details lässt er sich im Protokoll finden."
       },
       "status": {
         "401": "Sie sind nicht angemeldet.",
@@ -1762,7 +1727,8 @@
         "challenge_invalid": "Die Anmeldung ist abgelaufen. Bitte beginnen Sie noch einmal mit Benutzername und Passwort.",
         "refresh_invalid": "Die Anmeldung wurde beendet. Bitte melden Sie sich neu an.",
         "refresh_reused": "Aus Sicherheitsgründen wurde diese Sitzung beendet. Bitte melden Sie sich neu an.",
-        "reauth_failed": "Passwort oder Code stimmt nicht. Es wurde nichts verändert."
+        "reauth_failed": "Passwort oder Code stimmt nicht. Es wurde nichts verändert.",
+        "admin_no_content": "Administrator-Konten verwalten nur die App und haben keine eigenen Bewerbungsdaten. Melden Sie sich mit einem normalen Konto an, um Bewerbungen zu bearbeiten."
       },
       "password": {
         "current_invalid": "Das aktuelle Passwort ist falsch."
@@ -1784,7 +1750,8 @@
         "self_demote": "Sie können sich Ihre eigene Administrator-Rolle nicht nehmen.",
         "self_disable": "Sie können Ihr eigenes Konto nicht sperren.",
         "self_delete": "Sie können Ihr eigenes Konto nicht löschen.",
-        "not_found": "Dieses Konto gibt es nicht."
+        "not_found": "Dieses Konto gibt es nicht.",
+        "role_has_content": "Dieses Konto hat eigene Bewerbungsdaten und kann deshalb kein Administrator-Konto werden."
       },
       "twofactor": {
         "already_enabled": "Die Zwei-Faktor-Anmeldung ist schon eingeschaltet.",
@@ -1913,6 +1880,8 @@
         "checksum_failed": "Das heruntergeladene Update ist nicht in Ordnung (die Prüfsumme stimmt nicht) und wurde deshalb nicht installiert. Versuchen Sie es noch einmal. Ihre Version und Ihre Daten sind unverändert.",
         "backup_failed": "Die Sicherung vor dem Update ist fehlgeschlagen, deshalb wurde nicht installiert. Ihre Version und Ihre Daten sind unverändert.",
         "no_package": "Zu dieser Version gibt es kein Installationspaket für den gewählten Kanal. Ihre Version und Ihre Daten sind unverändert.",
+        "on_exit_dropped": "Das beim Beenden vorgemerkte Update wurde nicht installiert, weil die Sicherung vor dem Update nicht fertig wurde. Ihre Version und Ihre Daten sind unverändert. Das Update wird Ihnen erneut angeboten.",
+        "channel_fixed": "Bei Docker und Unraid folgt der Kanal dem Tag des Images und lässt sich hier nicht ändern.",
         "failed": "Das Update ist fehlgeschlagen. Ihre Version und Ihre Daten sind unverändert. Die technischen Einzelheiten helfen bei der Fehlersuche."
       },
       "whats_new": {
@@ -1920,6 +1889,9 @@
       },
       "handbook": {
         "not_available": "Das Handbuch ist in diesem Programm nicht enthalten."
+      },
+      "desktop": {
+        "access_denied": "Die Anfrage kam nicht aus dem Fenster des Programms und wurde abgelehnt. Bitte nutzen Sie das Programmfenster selbst."
       }
     }
   },
@@ -1931,7 +1903,6 @@
     "checkNow": "Nach Updates suchen",
     "lastCheckedAt": "Zuletzt geprüft: {{time}}",
     "throttledHint": "Die letzte manuelle Prüfung erfolgte vor weniger als 30 Sekunden. Ergebnis stammt aus dem Zwischenspeicher.",
-    "availableBadge": "Neues Update verfügbar",
     "viewOnGitHub": "Versionshinweise auf GitHub ansehen",
     "publishedAt": "Veröffentlicht am {{date}}",
     "instructionsServerTitle": "Aktualisierung des Docker-Containers (Unraid / Server)",
@@ -1940,9 +1911,7 @@
     "instructionsServerStep3": "Klicken Sie neben dem {{product}}-Container auf „Update“. Der Container wird mit dem neuesten Image aktualisiert; alle Daten und Einstellungen bleiben erhalten.",
     "instructionsDesktopTitle": "Aktualisierung des Windows Desktop-Programms",
     "openReleases": "Zu den GitHub Releases",
-    "updateAvailablePill": "Update verfügbar",
     "checkFailed": "Die Update-Prüfung ist fehlgeschlagen.",
-    "tabBadge": "Neu",
     "neverChecked": "Noch nicht nach Updates gesucht.",
     "state": {
       "devBuild": "Dies ist ein Entwicklungsstand. Er sucht nicht selbst nach Updates und bietet keine an.",
@@ -1950,33 +1919,16 @@
       "upToDate": "Sie nutzen die neueste Version dieses Kanals."
     },
     "install": {
-      "button": "Update installieren",
-      "running": "Das Update wird gerade installiert.",
-      "confirmTitle": "Update auf {{version}} installieren?",
-      "confirmText": "Das Programm lädt die neue Version herunter und prüft sie. Danach legt es eine Sicherung Ihrer Daten an, schließt sich und startet in der neuen Version neu. Das dauert einen Moment.",
-      "unsavedWarning": "Achtung: Es gibt noch Eingaben, die nicht gespeichert sind. Eingaben in einem offenen Fenster gehen beim Neustart verloren. Eingaben, bei denen „Nicht gespeichert“ steht, bleiben als Kopie auf diesem Rechner und sind nach dem Neustart wieder da.",
-      "confirmAction": "Installieren",
-      "confirmAnyway": "Trotzdem installieren",
-      "startFailed": "Das Update konnte nicht gestartet werden."
+      "startFailed": "Das Update konnte nicht gestartet werden.",
+      "scheduleFailed": "Die Vormerkung konnte nicht geändert werden.",
+      "retryFailed": "Der Download konnte nicht gestartet werden."
     },
     "progress": {
-      "title": "Update auf {{version}}",
-      "failedTitle": "Update fehlgeschlagen",
       "failedNotice": "Das Update wurde nicht installiert.",
-      "retry": "Noch einmal versuchen",
-      "untouched": "Ihre installierte Version und Ihre Daten sind unverändert.",
-      "untouchedWithBackup": "Ihre installierte Version und Ihre Daten sind unverändert. Die Sicherung vor dem Update heißt {{file}}.",
-      "steps": {
-        "downloading": "Update herunterladen und prüfen",
-        "backingUp": "Sicherung der Daten anlegen",
-        "restarting": "Programm schließen und neu starten"
-      },
-      "backingUpText": "Ihre Daten werden gesichert. Bitte schließen Sie das Programm nicht selbst.",
-      "restartingText": "Das Programm schließt sich jetzt und startet gleich in der neuen Version."
+      "untouchedWithBackup": "Ihre installierte Version und Ihre Daten sind unverändert. Die Sicherung vor dem Update heißt {{file}}."
     },
     "instructionsServerIntro": "Auf einem Server aktualisieren Sie den Container, nicht die App selbst. Für den gewählten Kanal muss der Container das Image-Tag „{{tag}}“ verwenden.",
     "instructionsServerCompose": "Mit Docker Compose: „docker compose pull“ und danach „docker compose up -d“. Auf einem anderen Server genügt der Befehl oben, danach den Container neu erstellen.",
-    "instructionsDesktopOneClick": "Ist ein Update da, erscheint in der Navigation ein Hinweis. Ein Klick darauf lädt die neue Version, legt eine Sicherung an und startet das Programm neu. Ohne Ihren Klick wird nichts installiert.",
     "instructionsDesktopManual": "Dieses Programm wurde nicht mit dem Setup-Programm installiert und kann sich deshalb nicht selbst aktualisieren. Laden Sie die neueste Version von der Seite der Veröffentlichungen und führen Sie das Setup aus.",
     "channel": {
       "title": "Update-Kanal",
@@ -1988,12 +1940,117 @@
       "betaText": "Beta-Kanal: Sie bekommen Beta-Versionen zum Ausprobieren und außerdem alle fertigen Versionen. Betas können noch Fehler enthalten.",
       "nightlyText": "Nightly-Kanal: Sie bekommen jede Änderung so schnell wie möglich und außerdem alle fertigen Versionen. Nightlies sind kaum getestet und können Fehler enthalten.",
       "notSaved": "Noch kein Kanal gewählt: Es gilt der Standard.",
-      "dockerNote": "Docker und Unraid: Dafür muss der Container das Image „{{image}}“ verwenden. Tragen Sie es in Unraid unter „Edit“ im Feld „Repository“ ein. Die Wahl hier allein ändert nicht, was Docker herunterlädt.",
       "desktopNote": "Das Windows-Programm lädt das Paket des gewählten Kanals selbst.",
-      "saveFailed": "Der Update-Kanal konnte nicht gespeichert werden."
+      "saveFailed": "Der Update-Kanal konnte nicht gespeichert werden.",
+      "serverText": "Der Kanal ergibt sich aus dem Image, mit dem der Container läuft. Er wird hier nur angezeigt.",
+      "readOnlyNote": "Zum Wechseln tragen Sie beim Container ein anderes Image-Tag ein (latest, beta oder nightly), in Unraid unter „Edit“ im Feld „Repository“. Aktuell: „{{image}}“."
     },
     "whatsNewButton": "Neuerungen dieser Version",
-    "allReleases": "Alle Veröffentlichungen"
+    "allReleases": "Alle Veröffentlichungen",
+    "checkNowAction": "Jetzt nach Updates suchen",
+    "mark": {
+      "available": "Update verfügbar",
+      "downloading": "Update wird geladen {{progress}} %",
+      "ready": "Update bereit",
+      "restarting": "Update wird installiert",
+      "onExit": "Update wird beim Beenden installiert",
+      "downloadFailed": "Update-Download fehlgeschlagen",
+      "checkFailed": "Update-Suche fehlgeschlagen"
+    },
+    "slot": {
+      "label": "Update-Status",
+      "details": "Details",
+      "showProgress": "Fortschritt anzeigen",
+      "restart": "Jetzt neu starten",
+      "cancelBooking": "Vormerkung aufheben",
+      "retry": "Erneut versuchen",
+      "checkDisabled": "Während das Update geladen oder installiert wird, ist die Suche gesperrt.",
+      "progressLabel": "Fortschritt des Updates",
+      "unknown": {
+        "title": "Noch nicht nach Updates gesucht",
+        "detail": "Suchen Sie jetzt, ob eine neuere Version vorliegt."
+      },
+      "checking": {
+        "title": "Es wird nach Updates gesucht …"
+      },
+      "upToDate": {
+        "title": "Sie nutzen die neueste Version",
+        "detail": "Zuletzt geprüft: {{time}}."
+      },
+      "available": {
+        "title": "Update verfügbar · {{version}}",
+        "detailAuto": "Es wird im Hintergrund heruntergeladen und geprüft. Sie können weiterarbeiten.",
+        "detailManual": "Dieses Update installieren Sie selbst. Unter „Details“ stehen die Schritte."
+      },
+      "downloading": {
+        "title": "Update wird geladen · {{progress}} %",
+        "detail": "{{what}}. Sie können weiterarbeiten."
+      },
+      "ready": {
+        "title": "Update bereit · {{version}}",
+        "detail": "Heruntergeladen und geprüft. Vor dem Neustart wird eine Sicherung Ihrer Daten angelegt.",
+        "detailFailed": "Die Sicherung vor dem Update ist nicht gelungen, das Update bleibt bereit: {{error}}"
+      },
+      "onExit": {
+        "title": "Wird beim Beenden installiert · {{version}}",
+        "detail": "Sobald Sie das Programm schließen, wird zuerst eine Sicherung angelegt und dann das Update installiert."
+      },
+      "restarting": {
+        "title": "Programm wird neu gestartet",
+        "detail": "Ihre Daten werden gesichert, dann installiert sich das Update. Das Programm startet danach von selbst."
+      },
+      "downloadFailed": {
+        "title": "Download fehlgeschlagen",
+        "detail": "Das Update konnte nicht geladen werden: {{error}} Ihre installierte Version und Ihre Daten sind unverändert. Die nächste Suche versucht es von selbst noch einmal."
+      },
+      "checkFailed": {
+        "title": "Update-Suche fehlgeschlagen",
+        "detail": "Die letzte Suche, die Sie gestartet haben, ist fehlgeschlagen. Unter „Details“ steht der Grund."
+      },
+      "devBuild": {
+        "title": "Entwicklungsstand"
+      }
+    },
+    "window": {
+      "title": "Update auf {{version}}",
+      "titleNone": "Update",
+      "installed": "Installiert",
+      "new": "Neu",
+      "later": "Später",
+      "whatsNew": "Das ist neu",
+      "noNotes": "Zu diesem Update liegen keine Versionshinweise vor.",
+      "state": {
+        "downloading": "Wird heruntergeladen und geprüft …",
+        "ready": "Heruntergeladen und geprüft, bereit zur Installation.",
+        "onExit": "Wird beim Beenden installiert.",
+        "restarting": "Die Sicherung wird angelegt, danach startet das Programm neu …",
+        "downloadFailed": "Der Download ist fehlgeschlagen."
+      }
+    },
+    "restart": {
+      "title": "Es gibt ungespeicherte Eingaben",
+      "unsaved": "Eingaben in einem offenen Fenster gehen beim Neustart verloren. Eingaben, bei denen „Nicht gespeichert“ steht, bleiben als Kopie auf diesem Rechner und sind nach dem Neustart wieder da.",
+      "explain": "Beim Neustart wird zuerst eine Sicherung Ihrer Daten angelegt. Sie können das Update auch erst installieren lassen, wenn Sie das Programm schließen.",
+      "onExit": "Beim Beenden installieren",
+      "discard": "Verwerfen und neu starten"
+    },
+    "auto": {
+      "title": "Automatisch nach Updates suchen",
+      "text": "Wann das Programm von selbst nach neuen Versionen sucht. Das Suchen von Hand funktioniert immer.",
+      "startup": "Bei jedem Programmstart",
+      "daily": "Täglich",
+      "weekly": "Wöchentlich",
+      "manual": "Nur von Hand",
+      "startupText": "Bei jedem Programmstart: Das Programm sucht beim Start und danach alle paar Stunden, solange es läuft.",
+      "dailyText": "Täglich: Das Programm sucht höchstens einmal am Tag, auch über einen Neustart hinweg.",
+      "weeklyText": "Wöchentlich: Das Programm sucht höchstens einmal in der Woche, auch über einen Neustart hinweg.",
+      "manualText": "Nur von Hand: Das Programm sucht nie von selbst. Ein Update wird erst gefunden, wenn Sie nach Updates suchen.",
+      "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
+    },
+    "settings": {
+      "whereText": "Ob ein Update bereitsteht und wie es installiert wird, steht auf der Seite",
+      "whereLink": "Über das Programm"
+    }
   },
   "colorPicker": {
     "custom": "Eigene Farbe",
@@ -2051,14 +2108,27 @@
     "close": "Verstanden",
     "empty": "Zu dieser Version gibt es keine Einträge.",
     "notAvailable": "Für diese Version gibt es keine Versionshinweise.",
-    "loadFailed": "Die Versionshinweise konnten nicht geladen werden."
+    "loadFailed": "Die Versionshinweise konnten nicht geladen werden.",
+    "allTitle": "Alle Änderungen",
+    "showAll": "Alle Änderungen anzeigen",
+    "allNotAvailable": "Dieses Programm enthält keinen Änderungsverlauf.",
+    "general": "Allgemein",
+    "forAdmins": "Für Administratoren",
+    "category": {
+      "new": "Neu",
+      "changed": "Geändert",
+      "fixed": "Behoben",
+      "security": "Sicherheit",
+      "removed": "Entfernt",
+      "deprecated": "Veraltet",
+      "other": "Hinweis"
+    }
   },
   "dragWindow": {
     "handle": "Fenster verschieben: Mit den Pfeiltasten bewegen Sie es, mit gedrückter Umschalttaste in größeren Schritten. Mit der Maus ziehen Sie an der Kopfzeile.",
     "reset": "Position zurücksetzen"
   },
   "liveHelper": {
-    "helpButton": "Hilfe zu dieser Seite",
     "settings": {
       "title": "Einführung und Hinweise",
       "text": "Zeigt die kurze Einführung noch einmal und holt die Hinweise auf allen Seiten zurück.",
@@ -2115,7 +2185,7 @@
         },
         "help": {
           "title": "Hilfe, wenn Sie sie brauchen",
-          "text": "Auf jeder Seite zeigt „Hilfe zu dieser Seite“ in der Seitenleiste kurze Hinweise direkt an den Bedienelementen.",
+          "text": "Auf jeder Seite zeigt das Fragezeichen oben rechts neben dem Titel kurze Hinweise direkt an den Bedienelementen, das Buch daneben öffnet das Handbuch an der passenden Stelle.",
           "point1": "Das Handbuch erklärt alles ausführlich und lässt sich als PDF herunterladen.",
           "point2": "In den Einstellungen starten Sie diese Einführung und alle Hinweise jederzeit neu.",
           "point3": "Die KI richten Sie unter „KI-Einstellungen“ ein: eigener Schlüssel, lokales Modell oder Kopieren und Einfügen."
@@ -2169,13 +2239,25 @@
         "title": "KI-Einstellungen",
         "text": "Die KI-Hilfe ist freiwillig. Hier richten Sie ein, wie sie arbeitet: mit eigenem Schlüssel, mit einem lokalen Modell oder per Kopieren und Einfügen."
       },
+      "pageHelp": {
+        "title": "Hilfe zu dieser Seite",
+        "text": "Das Buch öffnet das Handbuch genau an der Stelle, die zu dieser Seite gehört, das Fragezeichen zeigt diese Hinweise noch einmal. Beides steht auf jeder Seite rechts oben."
+      },
       "shellHandbook": {
         "title": "Handbuch",
         "text": "Das ausführliche Handbuch, in Deutsch und Englisch. Sie lesen es in der App oder laden es als PDF herunter."
       },
-      "shellHelp": {
-        "title": "Hilfe zu dieser Seite",
-        "text": "Zeigt die Hinweise der Seite, auf der Sie gerade sind. Auf Seiten ohne Hinweise startet die Einführung."
+      "aboutUpdate": {
+        "title": "Updates",
+        "text": "Hier sehen Sie, ob eine neue Version bereitsteht, und suchen von Hand danach. Den Platz sehen nur Administratoren."
+      },
+      "aboutWhatsNew": {
+        "title": "Was ist neu",
+        "text": "Zeigt, was diese Version gegenüber der vorigen ändert. Mit „Alle Änderungen anzeigen“ sehen Sie den ganzen Verlauf."
+      },
+      "aboutLicenses": {
+        "title": "Verwendete Komponenten",
+        "text": "Das Programm besteht auch aus Software anderer. Hier suchen Sie ein Teil und lesen den Text seiner Lizenz."
       },
       "shellCollapse": {
         "title": "Seitenleiste ein- und ausklappen",
@@ -2304,21 +2386,44 @@
       "settingsHelper": {
         "title": "Einführung und Hinweise",
         "text": "Mit diesem Knopf sehen Sie die Einführung und alle Hinweise noch einmal."
+      },
+      "adminSections": {
+        "title": "Die Bereiche der Administration",
+        "text": "Hier wechseln Sie zwischen Benutzern, Einstellungen, Updates, Aktivitätsprotokoll und Datensicherung."
+      },
+      "adminUsersNew": {
+        "title": "Benutzer anlegen",
+        "text": "Hier legen Sie ein neues Konto an und wählen seine Rolle."
+      },
+      "adminBackups": {
+        "title": "Datensicherung",
+        "text": "Hier sichern Sie die Daten der ganzen Installation, spielen eine Sicherung zurück und stellen ein, wann automatisch gesichert wird."
+      },
+      "adminUpdates": {
+        "title": "Updates",
+        "text": "Hier sehen Sie, welche Version läuft, und ob es eine neuere gibt."
       }
     }
   },
   "handbook": {
     "title": "Handbuch",
-    "frame": "Handbuch als PDF",
+    "frame": "Handbuch",
+    "loading": "Das Handbuch wird geladen ...",
+    "loadFailed": "Das Handbuch konnte nicht geöffnet werden.",
     "language": "Sprache des Handbuchs",
     "languages": {
       "de": "Deutsch",
       "en": "English"
     },
-    "openInTab": "In neuem Tab öffnen",
-    "download": "Herunterladen",
+    "download": "Als PDF herunterladen",
+    "downloadFailed": "Das Handbuch konnte nicht heruntergeladen werden.",
     "notAvailableTitle": "Das Handbuch ist in diesem Programm nicht enthalten",
     "notAvailableText": "In dieser Version liegt das Handbuch in der gewählten Sprache nicht bei. Sie finden es auf der Seite der Veröffentlichungen."
+  },
+  "pageHelp": {
+    "label": "Hilfe zu dieser Seite",
+    "manual": "Handbuch zu dieser Seite",
+    "hints": "Hinweise zu dieser Seite"
   },
   "about": {
     "title": "Über {{product}}",
@@ -2338,7 +2443,9 @@
     "search": "Komponenten durchsuchen",
     "searchPlaceholder": "Name, Lizenz oder Teil des Programms",
     "licensesCount": "{{shown}} von {{total}} Komponenten",
-    "licensesNone": "Keine Komponente passt zu dieser Suche."
+    "licensesNone": "Keine Komponente passt zu dieser Suche.",
+    "showWhatsNew": "Was ist neu anzeigen",
+    "updateSettings": "Einstellungen für Updates"
   },
   "dates": {
     "placeholder": {
@@ -2353,5 +2460,11 @@
         "iso": "JJJJ-MM"
       }
     }
+  },
+  "channels": {
+    "nightly": "Nightly",
+    "beta": "Beta",
+    "release": "Release",
+    "dev": "Entwicklung"
   }
 }

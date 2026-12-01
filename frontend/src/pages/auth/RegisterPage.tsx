@@ -5,7 +5,7 @@ import { authApi } from '../../api/endpoints'
 import { ME_KEY } from '../../auth/useAuth'
 import type { Session } from '../../auth/useAuth'
 import { AccountForm } from '../../components/forms/AccountForm'
-import { AuthLayout } from '../../components/layout/AuthLayout'
+import { AuthHeading, AuthLayout } from '../../components/layout/AuthLayout'
 
 /** Self-registration; only reachable while the administrator has opened it. */
 export function RegisterPage() {
@@ -15,7 +15,7 @@ export function RegisterPage() {
 
   return (
     <AuthLayout>
-      <h1 className="text-[1.75rem] leading-tight">{t('register.title')}</h1>
+      <AuthHeading>{t('register.title')}</AuthHeading>
       <p className="mt-2 mb-6 text-ink-muted">{t('register.intro')}</p>
       <AccountForm
         submitLabel={t('register.submit')}

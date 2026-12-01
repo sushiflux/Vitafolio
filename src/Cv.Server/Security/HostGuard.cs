@@ -17,7 +17,7 @@ namespace Cv.Server.Security;
 /// Behind a reverse proxy listed in <c>TRUSTED_PROXIES</c> the proxy's <c>X-Forwarded-Host</c> is checked instead (the last entry, the one
 /// the nearest proxy wrote). From any other sender that header is ignored. Anything else: 400 <c>host.not_allowed</c>.
 /// Runs before the forwarded headers are applied, so the connection's own address still decides whether the sender is a trusted proxy.
-/// Desktop mode does not use this guard: there the authentication accepts only <c>127.0.0.1:&lt;port&gt;</c>.
+/// Desktop mode uses <see cref="UseDesktopHostGuard"/> instead: only <c>127.0.0.1:&lt;port&gt;</c> plus the program's per-run cookie.
 /// </summary>
 public static class HostGuard
 {
@@ -40,20 +40,46 @@ public static class HostGuard
 
     /// <summary>
     /// Desktop mode: only the exact Host <c>127.0.0.1:&lt;port&gt;</c> is answered - also the public endpoints and the UI, so a page under
-    /// another name (DNS rebinding) cannot even read version or bootstrap data from the local program.
+    /// another name (DNS rebinding) cannot even read version or bootstrap data from the local program. On top of that every <c>/api</c>
+    /// request, the anonymous ones (bootstrap, setup, sign-in, registration, emergency reset) included, must carry the per-run cookie
+    /// <c>cv_desktop</c> that only the program's own window has (constant-time compare): another program or another Windows user on the
+    /// same PC reaches neither the sign-in nor the setup. Both failures on <c>/api</c> answer 403 <c>desktop.access_denied</c>; the UI files
+    /// under a wrong host answer 400 <c>host.not_allowed</c>. The one exception is <c>/api/health</c> (no data at all): the program polls it
+    /// before its window, and so the cookie, exists.
     /// </summary>
     public static IApplicationBuilder UseDesktopHostGuard(this IApplicationBuilder app, ServerSettings settings, ILogger logger) => app.Use(async (context, next) =>
     {
         var host = context.Request.Host.Value;
-        if (string.Equals(host, settings.DesktopHost, StringComparison.Ordinal))
+        var hostOk = string.Equals(host, settings.DesktopHost, StringComparison.Ordinal);
+        if (!hostOk) LogRejected(logger, host);
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            var exempt = context.Request.Path.Equals("/api/health", StringComparison.OrdinalIgnoreCase);
+            if (hostOk && (exempt || HasDesktopCookie(context, settings)))
+            {
+                await next();
+                return;
+            }
+            await ApiProblem.WriteAsync(context, StatusCodes.Status403Forbidden, "desktop.access_denied",
+                "This request did not come from the program window.");
+            return;
+        }
+        if (hostOk)
         {
             await next();
             return;
         }
-        LogRejected(logger, host);
         await ApiProblem.WriteAsync(context, StatusCodes.Status400BadRequest, "host.not_allowed",
             "This program only answers on its own local address.", new Dictionary<string, object?> { ["host"] = Truncate(HostName(host), 253) });
     });
+
+    private static bool HasDesktopCookie(HttpContext context, ServerSettings settings)
+    {
+        var cookie = context.Request.Cookies[Auth.AuthConstants.DesktopCookie];
+        if (string.IsNullOrEmpty(cookie) || cookie.Length > 256 || settings.DesktopToken is not { } expected) return false;
+        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+            System.Text.Encoding.UTF8.GetBytes(cookie), System.Text.Encoding.UTF8.GetBytes(expected));
+    }
 
     /// <summary>The host to check: the forwarded host when the sender is a trusted proxy and sent one, else the Host header.</summary>
     public static string? EffectiveHost(string? hostHeader, string? forwardedHost, IPAddress? remote, ServerSettings settings)

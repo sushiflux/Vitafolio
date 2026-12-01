@@ -69,8 +69,8 @@ test('the user filter narrows the log to what one account did', async ({ page })
   await openApp(page, '/admin?tab=activity')
   const table = page.getByTestId('activity-table')
   await expect(rowsOf(page, NAME).first()).toContainText('Konto angelegt')
-  // Pick the account that did it (the owner) together with the action.
-  await page.getByLabel('Benutzer').selectOption({ label: 'E2E Owner (e2e-owner)' })
+  // Pick the account that did it (the shared administrator) together with the action.
+  await page.getByLabel('Benutzer').selectOption({ label: 'E2E Admin (e2e-admin)' })
   await page.getByTestId('activity-action').selectOption('user.created')
   await expect(rowsOf(page, NAME).first()).toContainText('Konto angelegt')
   // An account that never did anything has no entries.

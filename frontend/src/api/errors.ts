@@ -31,7 +31,9 @@ export function fieldErrors(t: TFunction, error: unknown): Record<string, string
 export interface ErrorDescription {
   /** What went wrong, in the user's language and specific to the failure. */
   message: string
-  /** Everything technical, complete (status, code, trace id, the server's own text, field codes). */
+  /** The stable error code of the server, shown behind the headline ("... (auth.invalid_credentials)"); absent for failures that have none. */
+  code?: string
+  /** Everything technical, complete (status, code, error id, the server's own text, field codes). */
   technical: string[]
 }
 
@@ -49,6 +51,8 @@ export function describeError(t: TFunction, error: unknown): ErrorDescription {
   if (error.status > 0) technical.push(`HTTP ${error.status}`)
   if (error.code) technical.push(`${t('errors.technical.code')}: ${error.code}`)
   if (error.detail) technical.push(`${t('errors.technical.detail')}: ${error.detail}`)
+  // Sent to administrators only: the exception behind an unexpected failure.
+  if (error.technical) technical.push(`${t('errors.technical.exception')}: ${error.technical}`)
   for (const [field, problems] of Object.entries(error.fieldErrors)) {
     technical.push(`${t('errors.technical.field')} ${field}: ${problems.map((p) => p.code).join(', ')}`)
   }
@@ -75,7 +79,7 @@ export function describeError(t: TFunction, error: unknown): ErrorDescription {
   }
   message ??= codeText(t, `status.${error.status}`, params)
   message ??= error.detail ?? t('errors.statusFallback', { status: error.status })
-  return { message, technical }
+  return { message, technical, ...(error.code ? { code: error.code } : {}) }
 }
 
 /** Shorthand for the message alone, for places that show nothing but the sentence. */

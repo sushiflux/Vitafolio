@@ -37,8 +37,15 @@ export interface Bootstrap {
   productName: string
   mode: HostMode
   setupRequired: boolean
-  /** The first account needs the one-time setup code from the server's log (only while setup is required). */
+  /** The first (admin) account needs the one-time setup code from the server's log (only while setup is required, server mode only). */
   setupTokenRequired?: boolean
+  /** There is at least one account somebody can sign in with (the former local owner of the Windows program does not count). */
+  hasAccounts: boolean
+  /** Desktop only: the setup also creates the first person account (or converts the former local owner), not only the admin. */
+  setupCreatesPersonAccount: boolean
+  /** Desktop only: display name of the former local owner, to prefill the setup; otherwise null. */
+  legacyOwnerName: string | null
+  /** Sign-up on the sign-in page: always after the setup in the desktop program, in server mode only while the admin allows it. */
   registrationOpen: boolean
   rules: Rules
   languages: LanguageCode[]
@@ -94,6 +101,8 @@ export interface AdminUser {
   role: Role
   disabled: boolean
   twoFactorEnabled: boolean
+  /** The account holds application data (profile entries, applications, letters, attachments, own AI access): it cannot become an admin. */
+  hasContent: boolean
   createdAt?: string
   lastLoginAt?: string | null
 }
@@ -111,7 +120,8 @@ export interface UpdateReleaseDto {
   channel: string
   htmlUrl?: string | null
   publishedAt?: string | null
-  notes?: string | null
+  /** Size of the download in bytes (the Windows package); null when the release does not say. */
+  downloadSize?: number | null
 }
 
 export interface UpdateStatusDto {
@@ -136,6 +146,10 @@ export interface UpdateStatusDto {
   channelSaved: boolean
   /** The image tag this channel needs on Docker/Unraid: 'latest', 'beta' or 'nightly'. */
   dockerTag: string
+  /** When the program looks for updates by itself ("Automatisch nach Updates suchen"). */
+  autoCheck: UpdateAutoCheck
+  /** The last check failed and a person started it (the warning triangle on the info icon); an automatic check that fails shows nothing. */
+  checkFailedManually: boolean
   /** Windows program, installed by the setup program, not a development run. */
   canInstall: boolean
   install: UpdateInstall
@@ -143,7 +157,13 @@ export interface UpdateStatusDto {
 
 export type UpdateChannel = 'none' | 'beta' | 'nightly'
 
-export type UpdateInstallState = 'idle' | 'downloading' | 'backingUp' | 'restarting' | 'failed'
+export type UpdateAutoCheck = 'startup' | 'daily' | 'weekly' | 'manual'
+
+/**
+ * idle: nothing is going on. downloading: the package is loaded and verified in the background. ready: downloaded, waits for "Jetzt neu starten".
+ * onExit: booked, installs when the program closes. backingUp / restarting: after "Jetzt neu starten". failed: the download failed.
+ */
+export type UpdateInstallState = 'idle' | 'downloading' | 'ready' | 'onExit' | 'backingUp' | 'restarting' | 'failed'
 
 export interface UpdateInstall {
   state: UpdateInstallState
@@ -160,12 +180,27 @@ export interface UpdateInstall {
   backupFile?: string | null
 }
 
-export interface ChangelogSection {
-  /** new | changed | fixed | security | removed | deprecated | other */
-  category: string
-  title: string
+export type ChangeCategory = 'new' | 'changed' | 'fixed' | 'security' | 'removed' | 'deprecated' | 'other'
+
+/** One line of a changelog entry; the server has already left out the lines for administrators when the person is not one. */
+export interface ChangelogLine {
+  /** The product area it belongs to; null for the general maintenance lines and the lines of older entries without areas. */
+  area: string | null
+  category: ChangeCategory | string
   /** May contain inline Markdown (**bold**). */
-  items: string[]
+  text: string
+  audience: 'all' | 'admin' | string
+  /** A general maintenance line ("Several small bugs fixed."). */
+  maintenance: boolean
+}
+
+export interface ChangelogEntry {
+  /** As written in the file without date and platform, e.g. "v2026.11.12.13.557 (β)". */
+  version: string
+  /** ISO date the entry was stamped with; null for an entry without one. */
+  date?: string | null
+  summary?: string | null
+  lines: ChangelogLine[]
 }
 
 export interface WhatsNew {
@@ -174,7 +209,22 @@ export interface WhatsNew {
   tag?: string | null
   language: string
   summary?: string | null
-  sections: ChangelogSection[]
+  lines: ChangelogLine[]
+}
+
+/** The whole changelog of the program's channel, newest entry first. */
+export interface ChangelogHistory {
+  language: string
+  channel: string
+  entries: ChangelogEntry[]
+}
+
+/** What the update on offer brings, from the text of its release. */
+export interface UpdateChanges {
+  tag: string
+  display: string
+  language: string
+  entries: ChangelogEntry[]
 }
 
 export interface AboutInfo {
@@ -183,7 +233,10 @@ export interface AboutInfo {
   sourceUrl: string
   /** Static file of the app with the third-party licences. */
   thirdPartyLicensesUrl: string
+  /** Languages the manual can be read in inside the app (HTML). */
   handbook: { de: boolean; en: boolean }
+  /** Languages the manual can be downloaded in as PDF. */
+  handbookPdf: { de: boolean; en: boolean }
 }
 
 export interface ActivityItem {
@@ -266,6 +319,8 @@ export interface ProblemDetails {
   params?: Record<string, string | number | boolean>
   errors?: Record<string, FieldProblem[]>
   traceId?: string
+  /** Only for administrators: the exception type and message behind an unexpected failure (never a stack trace). */
+  technical?: string
 }
 
 export interface Experience {

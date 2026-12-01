@@ -1,8 +1,9 @@
 import { createBrowserRouter, useParams } from 'react-router'
-import { AppGate, GuestOnly, RegistrationOnly, RequireAdmin, RequireTwoFactorSetup, RequireUser, RouteError, SetupOnly } from './auth/guards'
+import { AppGate, GuestOnly, RegistrationOnly, RequireAdmin, RequirePerson, RequireTwoFactorSetup, RequireUser, RouteError, SetupOnly } from './auth/guards'
 import { ErrorScreen } from './components/ErrorScreen'
 import type { ErrorKind } from './components/ErrorScreen'
 import { AppShell } from './components/layout/AppShell'
+import { AboutPage } from './pages/about/AboutPage'
 import { AdminPage } from './pages/admin/AdminPage'
 import { EmergencyResetPage } from './pages/auth/EmergencyResetPage'
 import { LoginPage } from './pages/auth/LoginPage'
@@ -46,13 +47,21 @@ export const router = createBrowserRouter([
           {
             element: <AppShell />,
             children: [
-              { path: '/', element: <OverviewPage /> },
-              { path: '/profile', element: <ProfilePage /> },
-              { path: '/cover-letters', element: <CoverLettersPage /> },
-              { path: '/applications', element: <ApplicationsPage /> },
-              { path: '/export', element: <ExportPage /> },
-              { path: '/guide', element: <GuidePage /> },
+              {
+                // An admin only administers: every page with application data leads on to the administration.
+                element: <RequirePerson />,
+                children: [
+                  { path: '/', element: <OverviewPage /> },
+                  { path: '/profile', element: <ProfilePage /> },
+                  { path: '/cover-letters', element: <CoverLettersPage /> },
+                  { path: '/applications', element: <ApplicationsPage /> },
+                  { path: '/export', element: <ExportPage /> },
+                  { path: '/guide', element: <GuidePage /> },
+                ],
+              },
               { path: '/settings', element: <SettingsPage /> },
+              // "Über Vitafolio": for every signed-in account, the info icon of the sidebar leads here
+              { path: '/about', element: <AboutPage /> },
               { element: <RequireAdmin />, children: [{ path: '/admin', element: <AdminPage /> }] },
             ],
           },

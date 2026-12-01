@@ -6,7 +6,24 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace Cv.Server.Auth;
 
-/// <summary>The endpoint exists only in server mode; the Windows program answers 404 (it has no sign-in and no account management).</summary>
+/// <summary>The endpoint exists only in desktop mode; a server answers 404.</summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class DesktopModeOnlyAttribute : Attribute, IResourceFilter
+{
+    public void OnResourceExecuting(ResourceExecutingContext context)
+    {
+        if (!context.HttpContext.RequestServices.GetRequiredService<ServerSettings>().IsDesktop)
+        {
+            context.Result = ServerModeOnlyAttribute.NotFound(context.HttpContext);
+        }
+    }
+
+    public void OnResourceExecuted(ResourceExecutedContext context)
+    {
+    }
+}
+
+/// <summary>The endpoint exists only in server mode; the Windows program answers 404 (e.g. the setup with a setup code).</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class ServerModeOnlyAttribute : Attribute, IResourceFilter
 {

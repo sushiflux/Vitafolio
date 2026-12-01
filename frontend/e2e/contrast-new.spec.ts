@@ -6,7 +6,7 @@ import { dateIn } from './labels'
 import { apiOk, contrastBetween, openAs, token } from './support'
 
 // WCAG 2.x for the pages and tokens that came with the profile, documents, tracker and AI helpers - in BOTH shipped themes (light, dark):
-// the status colours of the badges as token pairs (4.5:1 text, 3:1 for the gold indicator), and every visible piece of text on the new
+// the status colours of the badges as token pairs (4.5:1 text, 3:1 for the blue indicator), and every visible piece of text on the new
 // screens measured against its real background. Disabled controls are exempt (WCAG); text over a gradient and faded text is counted as
 // "unmeasured" and reported by the numbers. The older screens are in contrast-rendered.spec.ts.
 const THEMES = ['light', 'dark'] as const
@@ -31,7 +31,7 @@ for (const theme of THEMES) {
       await member.page.emulateMedia({ colorScheme: theme })
     })
 
-    test('the status colours of the badges and the gold indicator keep their contrast as token pairs', async ({ member }) => {
+    test('the status colours of the badges and the selection line keep their contrast as token pairs', async ({ member }) => {
       const { page } = member
       await openAs(page, DISPLAY_NAME, '/')
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
@@ -140,7 +140,7 @@ for (const theme of THEMES) {
       await expectReadable(member, theme, 'AI settings with a hint', 5)
     })
 
-    test('keyboard focus is visible on the new controls: a ring on buttons and tabs, the gold border on a board card (3:1)', async ({ member }) => {
+    test('keyboard focus is visible on the new controls: a ring on buttons and tabs, the primary-blue border on a board card (3:1)', async ({ member }) => {
       const { page, t } = member
       await apiOk(page, 'POST', '/api/applications', { jobTitle: 'Fokus', company: 'Ring AG', status: 'draft' })
       await openAs(page, DISPLAY_NAME, '/applications')
@@ -177,7 +177,7 @@ for (const theme of THEMES) {
         expect(await contrastBetween(page, ring.color, ring.backdrop), `${theme}: focus ring of ${name} on ${ring.backdrop}`).toBeGreaterThanOrEqual(3)
       }
 
-      // The card: its title button has no ring of its own; the card shows the focus with the gold border
+      // The card: its title button has no ring of its own; the card shows the focus with the primary-blue border
       const card = page.getByRole('button', { name: 'Fokus' })
       const item = card.locator('xpath=ancestor::li[1]')
       const idle = await item.evaluate((element) => getComputedStyle(element).borderTopColor)
@@ -199,7 +199,7 @@ for (const theme of THEMES) {
 
     test('about and the manual dialog', async ({ member }) => {
       const { page, t } = member
-      await openAs(page, DISPLAY_NAME, '/settings?tab=about')
+      await openAs(page, DISPLAY_NAME, '/about')
       await expect(page.getByTestId('license-row').first()).toBeVisible()
       await expectReadable(member, theme, 'about page')
       await page.getByTestId('open-handbook').click()

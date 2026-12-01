@@ -13,8 +13,8 @@
 -->
 <Container version="2">
   <Name>Vitafolio</Name>
-  <Repository>ghcr.io/sushiflux-development/vitafolio:latest</Repository>
-  <Registry>https://github.com/SushiFlux-Development/Vitafolio/pkgs/container/vitafolio</Registry>
+  <Repository>ghcr.io/sushiflux/vitafolio:latest</Repository>
+  <Registry>https://github.com/sushiflux/Vitafolio/pkgs/container/vitafolio</Registry>
   <DefaultTagDescription>Full releases only (recommended). / Nur Voll-Releases (empfohlen).</DefaultTagDescription>
   <Branch>
     <Tag>beta</Tag>
@@ -26,15 +26,15 @@
   </Branch>
   <Network>bridge</Network>
   <Privileged>false</Privileged>
-  <Support>https://github.com/SushiFlux-Development/Vitafolio/issues</Support>
-  <Project>https://github.com/SushiFlux-Development/Vitafolio</Project>
-  <ReadMe>https://github.com/SushiFlux-Development/Vitafolio#readme</ReadMe>
+  <Support>https://github.com/sushiflux/Vitafolio/issues</Support>
+  <Project>https://github.com/sushiflux/Vitafolio</Project>
+  <ReadMe>https://github.com/sushiflux/Vitafolio#readme</ReadMe>
   <Overview>English: Vitafolio is a free, open-source app for writing job applications that look good. Build your CV from simple blocks (experience, education, skills, languages, certificates), write cover letters, add an optional cover page and your certificates as attachments, and export the whole application as one PDF, or as a Word file to keep editing. Choose between several designs, colours and fonts. A tracker shows where each application stands and reminds you to follow up. AI help is optional and keeps your personal data out: use your own API key, a model running on your own computer, or copy a ready-made request into the AI subscription you already have. Several people can share one server, each with their own account and their own data. Backups are made automatically and can be downloaded and restored in the app. Deutsch: Vitafolio ist eine kostenlose Open-Source-App für Bewerbungen, die gut aussehen. Bauen Sie Ihren Lebenslauf aus einfachen Bausteinen (Berufserfahrung, Ausbildung, Kenntnisse, Sprachen, Zertifikate), schreiben Sie Anschreiben, fügen Sie auf Wunsch ein Deckblatt und Ihre Zeugnisse als Anlagen hinzu und exportieren Sie die ganze Bewerbung als eine PDF-Datei oder als Word-Datei zum Weiterbearbeiten. Zur Wahl stehen mehrere Designs, Farben und Schriften. Ein Tracker zeigt, wo jede Bewerbung steht, und erinnert ans Nachfassen. KI-Hilfe ist freiwillig und hält Ihre persönlichen Daten heraus: mit eigenem API-Key, mit einem Modell auf Ihrem eigenen Rechner oder indem Sie eine fertige Anfrage in das KI-Abo kopieren, das Sie schon haben. Mehrere Personen können sich einen Server teilen, jede mit eigenem Konto und eigenen Daten. Sicherungen entstehen automatisch und lassen sich in der App herunterladen und wiederherstellen.</Overview>
   <Requires>English: a folder for the data on a local drive of the server (cache or a pool, not a network share); a browser. The first account is created in the browser with a one-time setup code from the container log. AI help needs an API key, a local model or an AI subscription of your own, and is optional. If you open the app by a server name (for example http://tower:8080) instead of an IP address, enter that name under "Allowed host names". Deutsch: ein Ordner für die Daten auf einem lokalen Laufwerk des Servers (Cache oder Pool, keine Netzfreigabe); ein Browser. Das erste Konto legen Sie im Browser mit einem einmaligen Einrichtungscode aus dem Protokoll des Containers an. KI-Hilfe braucht einen eigenen API-Key, ein lokales Modell oder ein eigenes KI-Abo und ist freiwillig. Wenn Sie die App unter einem Servernamen aufrufen (zum Beispiel http://tower:8080) statt unter einer IP-Adresse, tragen Sie diesen Namen bei „Allowed host names“ ein.</Requires>
   <Category>Productivity: Office: Other:</Category>
   <WebUI>http://[IP]:[PORT:8080]</WebUI>
-  <TemplateURL>https://raw.githubusercontent.com/SushiFlux-Development/Vitafolio/master/unraid/vitafolio.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/SushiFlux-Development/Vitafolio/master/branding/logo.svg</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/sushiflux/Vitafolio/master/unraid/vitafolio.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/sushiflux/Vitafolio/master/branding/logo.svg</Icon>
   <!-- Hardening: no extra privileges, only the five capabilities the entrypoint needs while it hands /data to PUID/PGID (the app itself runs without any),
        read-only root file system with a small RAM disk for /tmp. The stop timeout of 40 seconds: the app makes a backup when it is stopped and
        needs up to 30 seconds for that (its own shutdown limit); Docker would kill it after 10 seconds without it. -->

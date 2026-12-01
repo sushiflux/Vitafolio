@@ -3,7 +3,7 @@
 Vitafolio enthält die folgenden Open-Source-Komponenten. Für sie gelten ausschließlich ihre eigenen Lizenzen.
 Vitafolio includes the following open-source components, each governed solely by its own license.
 
-© 2026 SushiFlux Development · Hauptlizenz: [GNU Affero General Public License v3.0](LICENSE)
+© 2026 SushiFlux · Hauptlizenz: [GNU Affero General Public License v3.0](LICENSE)
 
 _Automatisch erzeugt von `scripts/generate-third-party-notices.ts` – nicht von Hand bearbeiten._
 

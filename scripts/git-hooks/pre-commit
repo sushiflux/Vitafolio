@@ -4,9 +4,13 @@
 #   line 2: vYear.Month.Commit.Prompts.ChangedLines  (prompts since the last commit from .run/devbuild.json, kept by
 #           scripts/devbuild.ts; changed lines = staged insertions + deletions of this commit, binaries not counted)
 # Then it stamps the changelogs with this commit's version:
-#   - CHANGELOG.md (customer changelog, staged): the placeholder headings "## vNEXT" (release), "## vNEXT β" (beta) and "## vNEXT α"
-#     (nightly) become the readable version of this commit ("## v2026.11.12.13.557", "## v2026.11.12.13.557 (β)",
-#     "## v2026.11.12.13.557 (α)"); a suffix such as " · Unraid, Windows" is kept. Headings that are already stamped are never touched.
+#   - The customer changelogs (staged), one file per channel, each with its own placeholder heading:
+#       CHANGELOG.md          "## vNEXT"    (release)  -> "## v2026.11.12.13.557 · 2026-11-27"
+#       CHANGELOG.beta.md     "## vNEXT β"  (beta)     -> "## v2026.11.12.13.557 (β) · 2026-11-27"
+#       CHANGELOG.nightly.md  "## vNEXT α"  (nightly)  -> "## v2026.11.12.13.557 (α) · 2026-11-27"
+#     the commit's date follows the version, a platform suffix such as " · Unraid, Windows" stays behind the date. Headings that are
+#     already stamped are never touched; the placeholder of another channel inside a file stops the commit, and then none of the files
+#     is changed or staged.
 #   - intern/CHANGELOG.dev.md (private developer changelog, git-ignored, optional): the placeholder heading "## vNEXT" of each language
 #     section gets the version and the commit time. Missing file or no placeholder = nothing happens.
 
@@ -39,37 +43,67 @@ build_id="${version}.${prompts}.${changes}"
 printf '%s\n%s\n' "$version" "$build_id" > "$repo_root/version.txt"
 git add -- "$repo_root/version.txt"
 
-# ---- customer changelog: "## vNEXT" / "## vNEXT β" / "## vNEXT α" -> the readable version of this commit --------------------------
-changelog="$repo_root/CHANGELOG.md"
-if [ -f "$changelog" ] && git diff --cached --name-only | grep -qx 'CHANGELOG.md'; then
-    release_display=$(sh "$repo_root/scripts/version-display.sh" display "$version" "$build_id" release)
-    beta_display=$(sh "$repo_root/scripts/version-display.sh" display "$version" "$build_id" beta)
-    nightly_display=$(sh "$repo_root/scripts/version-display.sh" display "$version" "$build_id" nightly)
-    # " β" (U+03B2), " α" (U+03B1) and " · " (U+00B7) as bytes, so awk and this file do not depend on the locale
-    beta_mark=$(printf ' \316\262')
-    nightly_mark=$(printf ' \316\261')
-    platform_sep=$(printf ' \302\267 ')
-    tmp=$(mktemp)
-    awk -v release="$release_display" -v beta="$beta_display" -v nightly="$nightly_display" \
-        -v bmark="$beta_mark" -v nmark="$nightly_mark" -v sep="$platform_sep" '
+# ---- customer changelogs: one file per channel, each with its own placeholder heading -----------------------------------------------
+# CHANGELOG.md "## vNEXT" (release), CHANGELOG.beta.md "## vNEXT β", CHANGELOG.nightly.md "## vNEXT α" become the readable version of this
+# commit and its date. A file is only touched when it is staged, and only its own placeholder is stamped. Any other "## vNEXT" heading in such
+# a file (the placeholder of another channel) would never get its version, so the commit is refused instead.
+# Two passes: first every staged channel file is checked and its stamped text is prepared in a temporary folder; only when all of them pass,
+# the files are written and staged. A refusal therefore never leaves one file stamped and staged while another one is refused.
+release_display=$(sh "$repo_root/scripts/version-display.sh" display "$version" "$build_id" release)
+beta_display=$(sh "$repo_root/scripts/version-display.sh" display "$version" "$build_id" beta)
+nightly_display=$(sh "$repo_root/scripts/version-display.sh" display "$version" "$build_id" nightly)
+# " β" (U+03B2), " α" (U+03B1) and " · " (U+00B7) as bytes, so awk and this file do not depend on the locale
+beta_mark=$(printf ' \316\262')
+nightly_mark=$(printf ' \316\261')
+platform_sep=$(printf ' \302\267 ')
+# The date of the commit (ISO, local time): it stands between the version and an optional platform, "## v... (β) · 2026-11-27 · Unraid"
+stamp_date=$(date +%Y-%m-%d)
+
+stamp_work=$(mktemp -d)
+trap 'rm -rf "$stamp_work"' EXIT
+
+# prepare_changelog <file name> <symbol of the placeholder: empty, beta mark or nightly mark> <readable version of this commit>
+# Writes the stamped text to $stamp_work/<file name> (nothing for a file that is missing or not staged) and leaves the file itself alone;
+# a file with a placeholder it must not stamp stops the whole commit.
+prepare_changelog() {
+    name="$1"
+    mark="$2"
+    display="$3"
+    path="$repo_root/$name"
+    [ -f "$path" ] || return 0
+    git diff --cached --name-only | grep -qxF "$name" || return 0
+    status=0
+    awk -v placeholder="## vNEXT$mark" -v display="$display" -v sep="$platform_sep" -v date="$stamp_date" '
         # A CRLF line (Windows checkout) keeps its CR
-        function stamp(placeholder, display,    rest, cr) {
+        function stamp(    rest, cr) {
             if (index($0, placeholder) != 1) return 0
             rest = substr($0, length(placeholder) + 1)
             cr = sub(/\r$/, "", rest) ? "\r" : ""
             if (rest != "" && index(rest, sep) != 1) return 0
-            print "## " display rest cr
+            print "## " display sep date rest cr
             return 1
         }
-        stamp("## vNEXT" nmark, nightly) { next }
-        stamp("## vNEXT" bmark, beta) { next }
-        stamp("## vNEXT", release) { next }
+        stamp() { next }
+        index($0, "## vNEXT") == 1 { wrong = 1 }
         { print }
-    ' "$changelog" > "$tmp"
-    cat "$tmp" > "$changelog"
-    rm -f "$tmp"
-    git add -- "$changelog"
-fi
+        END { exit wrong ? 3 : 0 }
+    ' "$path" > "$stamp_work/$name" || status=$?
+    if [ "$status" -ne 0 ]; then
+        echo "Der Commit wurde abgebrochen: $name enthaelt eine Platzhalter-Ueberschrift (## vNEXT ...) eines anderen Kanals oder eine fehlerhafte." >&2
+        exit 1
+    fi
+}
+
+prepare_changelog CHANGELOG.md "" "$release_display"
+prepare_changelog CHANGELOG.beta.md "$beta_mark" "$beta_display"
+prepare_changelog CHANGELOG.nightly.md "$nightly_mark" "$nightly_display"
+
+# Every file passed: now write and stage them
+for name in CHANGELOG.md CHANGELOG.beta.md CHANGELOG.nightly.md; do
+    [ -f "$stamp_work/$name" ] || continue
+    cat "$stamp_work/$name" > "$repo_root/$name"
+    git add -- "$repo_root/$name"
+done
 
 # ---- private developer changelog (intern/, git-ignored, never part of this repository) -------------------------------------------
 # Only the placeholder "## vNEXT" is stamped, so a commit without a new entry never renames the previous one.

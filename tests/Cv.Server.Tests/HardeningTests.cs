@@ -844,9 +844,9 @@ public sealed class AiRateLimitTests(AiRateLimitFixture server) : IClassFixture<
     [Fact]
     public async Task Ai_endpoints_are_rate_limited()
     {
-        var admin = await server.AdminAsync();
-        for (var i = 0; i < 2; i++) await admin.PostAsync("/api/ai/prompt", new { task = "generate_summary", language = "de" });
-        var limited = await admin.PostAsync("/api/ai/prompt", new { task = "generate_summary", language = "de" });
+        var person = await server.PersonAsync();
+        for (var i = 0; i < 2; i++) await person.PostAsync("/api/ai/prompt", new { task = "generate_summary", language = "de" });
+        var limited = await person.PostAsync("/api/ai/prompt", new { task = "generate_summary", language = "de" });
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
     }
 }

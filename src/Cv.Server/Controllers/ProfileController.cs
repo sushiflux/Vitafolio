@@ -15,7 +15,7 @@ namespace Cv.Server.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/profile")]
-[Authorize]
+[Authorize(Policy = AuthConstants.ContentPolicy)]
 public sealed class ProfileController(
     AppDbContext db,
     Storage.DataFiles files,
@@ -1117,10 +1117,8 @@ public sealed class ProfileController(
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct)
             ?? throw new ApiException(StatusCodes.Status401Unauthorized, "auth.invalid", "The account no longer exists.");
 
-        // Split DisplayName into first/last name as an initial hint
-        var words = user.DisplayName.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        var firstName = words.Length > 0 ? words[0] : "";
-        var lastName = words.Length > 1 ? string.Join(" ", words.Skip(1)) : "";
+        // Split DisplayName into first/last name as an initial hint (Accounts.ContentOwnersAsync relies on the same split)
+        var (firstName, lastName) = Services.Accounts.SplitDisplayName(user.DisplayName);
 
         profile = new UserProfile
         {

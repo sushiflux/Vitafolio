@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { apiCall, createUser, MEMBER_PASSWORD, newBrowserContext, openAs, removeUsers, signedInContext, signIn } from './support'
 
 // Language (de/en) and theme (light/dark) against the real server: applied at once, kept after a reload, and saved to
-// the account, so another browser that signs in gets them too. A made-up account, so the owner's settings stay untouched.
+// the account, so another browser that signs in gets them too. A made-up account, so the shared accounts' settings stay untouched.
 test.describe.configure({ mode: 'serial' })
 
 const NAME = 'e2e-prefs'

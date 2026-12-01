@@ -1,6 +1,7 @@
 <#
-  One script for the development environment (dev) and the live profile on this PC (live). Windows PowerShell 5.1 compatible,
-  console output is German and ASCII-only.
+  One script for the development environment on this PC. Windows PowerShell 5.1 compatible, console output is German and ASCII-only.
+  There is no local production stack: the built program is tried by installing it (Windows) or on a Docker host (docker-compose.yml is the
+  template for those).
 
   .\start.ps1                    start (default): the server (dotnet watch) and the web UI dev server (Vite) run as hidden background
                                  processes; their PIDs are in .run\, their output in .logs\. The command returns when both answer.
@@ -8,23 +9,24 @@
                                  then the whole process trees are ended. The database in .data\ stays.
   .\start.ps1 restart            stop + start
   .\start.ps1 status             state of the processes, the ports, the version, the database and the backups
-  .\start.ps1 logs [service]     follow a log: server | frontend (dev, default server) | desktop | desktop-frontend | live
+  .\start.ps1 logs [service]     follow a log: server | frontend (default server) | desktop | desktop-frontend
 
   -Desktop                       the Windows program instead of the browser setup: Vite on its own port plus the program in development
-                                 mode (window and dialogs open on the monitor named in dev.local.json "devMonitor", without taking the
-                                 focus). "stop -Desktop" ends only this part, a plain "stop" ends everything.
-  -Env live                      the container of docker-compose.yml (Compose project vitafolio-live): "start" builds the image and runs
-                                 it, "stop" ends it (the data volume stays), "status" and "logs" look at it.
+                                 mode. Its window and dialogs never open on the main screen and never take the focus: they go to the
+                                 monitor named in dev.local.json "devMonitor": "auto" (recommended, also without the key: the largest
+                                 landscape monitor that is not the main screen), a device name such as \\.\DISPLAY3 (device names change)
+                                 or a monitor id; a named monitor that is the main screen or does not exist is replaced by the automatic
+                                 pick with a note, never used. With only one screen the start stops instead. "stop -Desktop" ends only this part, a plain "stop" ends everything.
 
   Data (dev): .data\ (database, keys). Backups (dev): .backups\auto - the server makes them itself (at start, on a schedule, when it stops
   cleanly). Restore: .\scripts\restore-db.ps1.
-  Ports are fixed (the defaults in scripts\dev-common.ps1, optionally overridden by a local file): a busy port stops the start with a message that names the
-  occupying process or container - it is never replaced by another one.
+  Ports are fixed (the defaults in scripts\dev-common.ps1; overridden only by "ports" in dev.local.json or by the file named in the environment
+  variable CV_PORTS_FILE): a busy port stops the start with a message that names the occupying process or container - it is never replaced
+  by another one.
 #>
 param(
     [Parameter(Position = 0)][ValidateSet('start', 'stop', 'restart', 'status', 'logs')][string]$Command = 'start',
     [Parameter(Position = 1)][string]$Service,
-    [ValidateSet('dev', 'live')][string]$Env = 'dev',
     [switch]$Desktop
 )
 
@@ -37,10 +39,8 @@ $ServerPort = [int]$Ports['backend']
 $FrontendPort = [int]$Ports['frontend']
 $DesktopServerPort = [int]$Ports['desktop-backend']
 $DesktopFrontendPort = [int]$Ports['desktop-frontend']
-$LivePort = [int]$Ports['live-http']
 $DataDir = Join-Path $RootDir '.data'
 $BackupDir = Join-Path $RootDir '.backups\auto'
-$ComposePrefix = 'vitafolio-live'
 
 # ======================================================================================================================================
 # development
@@ -89,26 +89,33 @@ function Start-DevFrontend([string]$ServiceName, [int]$Port, [int]$ApiPort, [str
     $null = Start-BackgroundService $ServiceName 'npm.cmd' 'run dev' (Join-Path $RootDir 'frontend') $environment
 }
 
-function Start-DesktopProgram {
+# The monitor for the windows of the Windows program: the one named in dev.local.json, otherwise "auto" (the largest landscape monitor that is
+# not the main screen). The program never opens on the main screen: with only one screen and no named monitor the start stops here.
+function Resolve-DesktopMonitor {
+    # A named monitor that is the main screen or does not exist is never used: the automatic pick, with a note; with only one screen this throws
+    $resolved = Resolve-DevMonitor (Get-DevMonitor)
+    if ($resolved.Note) { Write-Warn $resolved.Note }
+    return $resolved.Device
+}
+
+function Start-DesktopProgram([string]$Monitor) {
     $state = Assert-PortAvailable $DesktopServerPort 'Windows-Programm (Server)' 'desktop'
     if ($state -eq 'own') { Write-Ok "Das Windows-Programm laeuft bereits (Port $DesktopServerPort)."; return }
-    $environment = [ordered]@{ DOTNET_NOLOGO = '1' }
-    $monitor = Get-DevMonitor
-    if ($monitor) { $environment['CV_DEV_MONITOR'] = $monitor }
-    else { Write-Warn 'dev.local.json (devMonitor) fehlt: das Fenster oeffnet sich auf dem normalen Bildschirm und nimmt den Fokus.' }
-    Write-Step "Starte das Windows-Programm (Entwicklungsmodus, Monitor: $(if ($monitor) { $monitor } else { 'Standard' }))..."
+    $environment = [ordered]@{ DOTNET_NOLOGO = '1'; CV_DEV_MONITOR = $Monitor }
+    Write-Step "Starte das Windows-Programm (Entwicklungsmodus, Monitor: $(if ($Monitor -eq 'auto') { 'groesster Querformat-Monitor ohne Hauptbildschirm' } else { $Monitor }), ohne Fokus)..."
     $null = Start-BackgroundService 'desktop' 'dotnet.exe' 'run --project src\Cv.Desktop\Cv.Desktop.csproj -- --dev' $RootDir $environment
 }
 
 function Start-Dev {
     Write-Host "Starte $Product - Entwicklungsumgebung$(if ($Desktop) { ' (Windows-Programm)' })..." -ForegroundColor Cyan
+    $desktopMonitor = if ($Desktop) { Resolve-DesktopMonitor } else { $null }
     Initialize-Repository
     Initialize-Frontend
     $problems = 0
     if ($Desktop) {
         Start-DevFrontend 'desktop-frontend' $DesktopFrontendPort $DesktopServerPort 'Oberflaeche (Windows-Programm)'
         if (-not (Wait-ForUrl "http://127.0.0.1:$DesktopFrontendPort/" 90 'desktop-frontend')) { Write-Warn 'Die Oberflaeche antwortet nicht - Ausgabe pruefen (.\start.ps1 logs desktop-frontend).'; $problems++ }
-        Start-DesktopProgram
+        Start-DesktopProgram $desktopMonitor
         Write-Step 'Warte auf das Windows-Programm (beim ersten Start wird gebaut)...'
         if (-not (Wait-ForUrl "http://127.0.0.1:$DesktopServerPort/api/health" 240 'desktop')) { Write-Warn 'Das Programm antwortet nicht - Ausgabe pruefen (.\start.ps1 logs desktop).'; $problems++ }
     }
@@ -205,7 +212,8 @@ function Show-StatusDev {
     if (Test-Path -LiteralPath $db) { Write-Host ('  Datenbank:    {0} ({1:N0} KB)' -f $db, ((Get-Item -LiteralPath $db).Length / 1KB)) }
     else { Write-Host "  Datenbank:    $db (noch nicht angelegt - entsteht beim ersten Start)" }
     $recent = Join-Path $BackupDir 'recent'
-    $backups = @(Get-ChildItem -LiteralPath $recent -Filter 'app-*.db' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+    # Backups are ZIP archives (app-*.zip); plain database copies of earlier versions (app-*.db) count too
+    $backups = @(Get-ChildItem -LiteralPath $recent -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'app-*.zip' -or $_.Name -like 'app-*.db' } | Sort-Object LastWriteTime -Descending)
     if ($backups.Count -gt 0) { Write-Host ('  Sicherungen:  {0} in {1} (neueste: {2})' -f $backups.Count, $recent, $backups[0].LastWriteTime.ToString('yyyy-MM-dd HH:mm')) }
     else { Write-Host "  Sicherungen:  noch keine ($recent)" }
 }
@@ -218,7 +226,7 @@ function Write-LogLine([string]$Line, [bool]$IsError) {
 function Show-LogsDev {
     $name = if ($Service) { $Service } elseif ($Desktop) { 'desktop' } else { 'server' }
     if ($name -notin @('server', 'frontend', 'desktop', 'desktop-frontend')) {
-        throw "Unbekanntes Protokoll '$name'. Erlaubt: server | frontend | desktop | desktop-frontend | live (mit -Env live)."
+        throw "Unbekanntes Protokoll '$name'. Erlaubt: server | frontend | desktop | desktop-frontend."
     }
     $files = @((Join-Path $LogDir "$name.log"), (Join-Path $LogDir "$name.err.log"))
     if (@($files | Where-Object { Test-Path -LiteralPath $_ }).Count -eq 0) { throw "Noch kein Protokoll fuer '$name' vorhanden (.logs\$name.log)." }
@@ -251,105 +259,14 @@ function Show-LogsDev {
 }
 
 # ======================================================================================================================================
-# live (container)
-# ======================================================================================================================================
-
-function Invoke-Compose([string[]]$Arguments, [switch]$AllowFail) {
-    return (Invoke-Native 'docker' (@('compose', '-f', (Join-Path $RootDir 'docker-compose.yml')) + $Arguments) -AllowFail:$AllowFail)
-}
-
-function Get-LiveContainer {
-    $lines = @(Get-NativeOutput 'docker' @('ps', '-a', '--filter', "label=com.docker.compose.project=$ComposePrefix", '--format', '{{.Names}}'))
-    if ($lines.Count -gt 0) { return $lines[0] }
-    return $null
-}
-
-function Set-BuildEnvironment {
-    $lines = @(Get-VersionLines)
-    $env:APP_VERSION = $lines[0]
-    $env:APP_VERSION_DETAIL = if ($lines.Count -gt 1) { $lines[1] } else { $lines[0] }
-    $env:APP_CHANNEL = 'release'
-    $env:APP_TITLE = $Product
-    $env:APP_COMPANY = Get-BrandingValue 'company'
-    $env:REPOSITORY = Get-BrandingValue 'repository'
-    $env:APP_PORT = "$LivePort"
-    $env:BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-    $revision = @(Get-NativeOutput 'git' @('rev-parse', 'HEAD'))
-    $env:VCS_REF = if ($revision.Count -gt 0) { $revision[0] } else { 'unknown' }
-}
-
-function Start-Live {
-    Write-Host "Starte $Product - Live-Profil (Container)..." -ForegroundColor Cyan
-    Assert-DockerRunning
-    $null = Assert-PortAvailable $LivePort 'Live-Container' $null $ComposePrefix
-    Set-BuildEnvironment
-    Write-Step 'Baue das Image und starte den Container...'
-    $null = Invoke-Compose @('up', '-d', '--build', '--remove-orphans')
-    $container = Get-LiveContainer
-    Write-Step 'Warte auf den Health-Check des Containers...'
-    $deadline = (Get-Date).AddSeconds(120)
-    $health = ''
-    while ((Get-Date) -lt $deadline) {
-        $health = (Get-NativeOutput 'docker' @('inspect', '--format', '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}', $container) | Select-Object -First 1)
-        if ($health -eq 'healthy') { break }
-        Start-Sleep -Seconds 2
-    }
-    if ($health -ne 'healthy') {
-        Write-Warn "Der Container ist nicht gesund (Status: $health). Ausgabe: .\start.ps1 logs live -Env live"
-        exit 1
-    }
-    Write-Host ''
-    Write-Host '========================================================' -ForegroundColor Green
-    Write-Host "  Live-Profil: http://127.0.0.1:$LivePort  (Container $container)" -ForegroundColor Green
-    Write-Host '  Daten:       Docker-Volume vitafolio-live_data (bleibt beim Stoppen erhalten)' -ForegroundColor Green
-    Write-Host '  Beenden:     .\start.ps1 stop -Env live' -ForegroundColor Green
-    Write-Host '========================================================' -ForegroundColor Green
-}
-
-function Stop-Live {
-    Write-Host "`nFahre das Live-Profil herunter..." -ForegroundColor Yellow
-    Assert-DockerRunning
-    if (-not (Get-LiveContainer)) { Write-Ok 'Es laeuft kein Container dieses Profils.'; return }
-    Write-Step 'Beende den Container (er sichert die Datenbank vor dem Beenden)...'
-    # No "-v": the data volume must survive
-    $null = Invoke-Compose @('down', '--timeout', '40', '--remove-orphans')
-    Write-Host 'Alles sauber beendet (das Daten-Volume bleibt).' -ForegroundColor Green
-}
-
-function Show-StatusLive {
-    Write-Host "$Product - Umgebung 'live'" -ForegroundColor Cyan
-    Assert-DockerRunning
-    $container = Get-LiveContainer
-    if (-not $container) { Write-Host '  Container:    gestoppt (nicht vorhanden)'; return }
-    $state = Get-NativeOutput 'docker' @('inspect', '--format', '{{.State.Status}} / Health: {{if .State.Health}}{{.State.Health.Status}}{{else}}keiner{{end}}', $container)
-    Write-Host ('  Container:    {0}: {1}' -f $container, ($state -join ''))
-    Write-Host ('  Port:         {0} (nur Loopback)' -f $LivePort)
-    $version = Get-JsonOrNull "http://127.0.0.1:$LivePort/api/version"
-    if ($version) { Write-Host ('  Version:      {0}' -f $version.version) } else { Write-Host '  Version:      nicht erreichbar' }
-    $volumes = Get-NativeOutput 'docker' @('volume', 'ls', '--filter', "label=com.docker.compose.project=$ComposePrefix", '--format', '{{.Name}}')
-    Write-Host ('  Daten-Volume: {0}' -f ($volumes -join ', '))
-}
-
-# ======================================================================================================================================
 
 try {
-    if ($Env -eq 'live') {
-        switch ($Command) {
-            'status' { Show-StatusLive }
-            'logs' { Assert-DockerRunning; Invoke-Compose @('logs', '-f', '--tail', '100') -AllowFail | Out-Null }
-            'stop' { Stop-Live }
-            'restart' { Stop-Live; Start-Live }
-            default { Start-Live }
-        }
-    }
-    else {
-        switch ($Command) {
-            'status' { Show-StatusDev }
-            'logs' { Show-LogsDev }
-            'stop' { Stop-Dev }
-            'restart' { Stop-Dev; Start-Dev }
-            default { Start-Dev }
-        }
+    switch ($Command) {
+        'status' { Show-StatusDev }
+        'logs' { Show-LogsDev }
+        'stop' { Stop-Dev }
+        'restart' { Stop-Dev; Start-Dev }
+        default { Start-Dev }
     }
 }
 catch {

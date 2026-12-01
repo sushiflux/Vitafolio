@@ -29,6 +29,9 @@ public static class ServerApp
     /// </summary>
     public static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>The default cap of a request body: 1 MB. The largest ordinary JSON body (a saved application) stays far below it.</summary>
+    public const long MaxRequestBodyBytes = 1024 * 1024;
+
     public static WebApplication Build(ServerAppOptions options, string[]? args = null)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -39,8 +42,14 @@ public static class ServerApp
             ApplicationName = typeof(ServerApp).Assembly.GetName().Name,
         });
         if (options.Urls.Length > 0) builder.WebHost.UseUrls(options.Urls);
-        // No "Server: Kestrel" header: nothing to tell a scanner
-        builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
+        builder.WebHost.ConfigureKestrel(kestrel =>
+        {
+            // No "Server: Kestrel" header: nothing to tell a scanner
+            kestrel.AddServerHeader = false;
+            // Every request body is capped, anonymous ones (sign-in, setup) included; endpoints that really take more (uploads, the JSON import)
+            // raise the cap for themselves with [RequestSizeLimit]
+            kestrel.Limits.MaxRequestBodySize = MaxRequestBodyBytes;
+        });
 
         var settings = ServerSettings.Resolve(options, builder.Configuration, builder.Environment);
         AddServices(builder, settings, options);
@@ -57,6 +66,8 @@ public static class ServerApp
         var services = builder.Services;
         builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
         builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Migrations", LogLevel.Warning);
+        // The Windows program has no console: warnings and errors of the server (with the "Fehler-ID" of every unexpected error) go to a file
+        if (settings.IsDesktop) builder.Logging.AddProvider(new ServerLogFileProvider(Path.Combine(settings.DataDirectory, "logs", "server.log")));
 
         services.Configure<HostOptions>(host => host.ShutdownTimeout = ShutdownTimeout);
         services.AddSingleton(settings);
@@ -66,7 +77,6 @@ public static class ServerApp
         services.AddSingleton<TokenService>();
         services.AddSingleton<LoginChallengeStore>();
         services.AddSingleton<SettingsService>();
-        services.AddSingleton<DesktopOwner>();
         services.AddSingleton<SetupToken>();
         services.AddSingleton<EmergencyToken>();
         services.AddSingleton<Documents.TypstRenderer>();
@@ -96,7 +106,11 @@ public static class ServerApp
         });
         services.AddSingleton<Updates.IUpdateChannelSetting>(sp => sp.GetRequiredService<SettingsService>());
         services.AddSingleton<Updates.UpdateService>();
+        services.AddSingleton<Updates.UpdateScheduleStore>();
+        services.AddSingleton<Updates.IUpdateScheduleSetting>(sp => sp.GetRequiredService<Updates.UpdateScheduleStore>());
         services.AddSingleton<Updates.UpdateInstallCoordinator>();
+        // The coordinator also takes part in stopping: an update booked for the close gets its backup there
+        services.AddHostedService(sp => sp.GetRequiredService<Updates.UpdateInstallCoordinator>());
         services.AddSingleton<Updates.WhatsNewReader>();
         if (options.UpdateInstaller is { } installer) services.AddSingleton(installer);
         else services.AddSingleton<Updates.IUpdateInstaller, Updates.NoUpdateInstaller>();
@@ -160,8 +174,11 @@ public static class ServerApp
 
         services.AddAuthentication(AuthConstants.Scheme)
             .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, CvAuthenticationHandler>(AuthConstants.Scheme, null);
+        services.AddSingleton<IAuthorizationHandler, ContentAccessHandler>();
+        services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, ContentAccessResultHandler>();
         services.AddAuthorizationBuilder()
             .AddPolicy(AuthConstants.AdminPolicy, policy => policy.RequireAuthenticatedUser().RequireRole(Roles.Admin))
+            .AddPolicy(AuthConstants.ContentPolicy, policy => policy.RequireAuthenticatedUser().AddRequirements(new ContentAccessRequirement()))
             // Secure by default: an endpoint without [AllowAnonymous] needs a signed-in user
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
@@ -209,8 +226,10 @@ public static class ServerApp
         // Before the database is opened: a restore that was cut off (crash, power failure) is rolled back first
         RestoreWorkspace.RecoverIfNeeded(settings.DataDirectory, app.Logger);
         SqliteDatabase.Prepare(settings.DatabaseFile, app.Services, app.Logger);
-        if (settings.IsDesktop) DesktopOwner.Ensure(app.Services, app.Logger);
-        else AnnounceSetupTokenIfNeeded(app.Services);
+        AdminContentCleanup.RunAsync(app.Services, app.Logger, CancellationToken.None).GetAwaiter().GetResult();
+        if (settings.IsDesktop) EndAllSessions(app.Services, app.Logger);
+        AnnounceSetupTokenIfNeeded(app.Services, settings);
+        app.Services.GetRequiredService<EmergencyToken>().CheckTriggerFile();
         // Created now, so a broken key folder stops the start instead of the first sign-in
         app.Services.GetRequiredService<SigningKeyStore>();
         // Documents are rendered with the shipped fonts only; a package without them would silently print in a fallback font
@@ -224,18 +243,36 @@ public static class ServerApp
         app.Lifetime.ApplicationStopped.Register(Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools);
     }
 
-    /// <summary>Server mode without any account: the one-time setup code is created and written to the log (every start until setup).</summary>
-    private static void AnnounceSetupTokenIfNeeded(IServiceProvider services)
+    /// <summary>
+    /// Server mode without an active admin (first start, or every admin turned into a normal account by <see cref="AdminContentCleanup"/>):
+    /// the one-time setup code is created and written to the log, on every start until the setup is done. The Windows program needs no code.
+    /// </summary>
+    internal static void AnnounceSetupTokenIfNeeded(IServiceProvider services, ServerSettings settings)
+    {
+        if (settings.IsDesktop) return;
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (Accounts.SetupRequiredAsync(db, CancellationToken.None).GetAwaiter().GetResult()) services.GetRequiredService<SetupToken>().EnsureAndAnnounce();
+    }
+
+    /// <summary>
+    /// Windows program: a sign-in lasts as long as the program runs. Sessions left from the previous run end at start, so a restart always
+    /// asks for the password again (and a copied cookie of an earlier run is worthless).
+    /// </summary>
+    private static void EndAllSessions(IServiceProvider services, ILogger logger)
     {
         using var scope = services.CreateScope();
-        if (!scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.Any()) services.GetRequiredService<SetupToken>().EnsureAndAnnounce();
-        services.GetRequiredService<EmergencyToken>().CheckTriggerFile();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var ended = db.Sessions.Where(s => s.RevokedAt == null)
+            .ExecuteUpdate(s => s.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.RevokedReason, "desktop_start"));
+        if (ended > 0) logger.LogInformation("{Count} Anmeldung(en) aus dem letzten Programmlauf beendet.", ended);
     }
 
     private static void ConfigurePipeline(WebApplication app, ServerSettings settings)
     {
         app.UseExceptionHandler();
-        // DNS-rebinding protection first (before the UI files); desktop mode checks its exact loopback host in the authentication
+        // DNS-rebinding protection first (before the UI files); desktop mode also requires the per-run cookie on every API request
         if (settings.IsDesktop) app.UseDesktopHostGuard(settings, app.Logger);
         else app.UseHostGuard(settings, app.Logger);
         if (settings.TrustedProxies.Count > 0 || settings.TrustedNetworks.Count > 0) app.UseForwardedHeaders();

@@ -1,4 +1,4 @@
-// Copyright (c) 2026 SushiFlux Development
+// Copyright (c) 2026 SushiFlux
 // Licensed under the AGPL-3.0-only.
 
 using System.Text.Json.Serialization;
@@ -480,8 +480,12 @@ public static class JsonResumeValidator
 /// <summary>
 /// Bi-directional mapper between the profile and the JSON Resume standard format. An export read back in gives the same profile.
 /// </summary>
-public static class JsonResumeConverter
+public static partial class JsonResumeConverter
 {
+    // \z, not $: "$" would also accept a final line feed
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(\d{4}-(?:0[1-9]|1[0-2]))-(?:0[1-9]|[12]\d|3[01])(?:[T ].*)?\z")]
+    internal static partial System.Text.RegularExpressions.Regex IsoDayPattern();
+
     private static readonly (string Label, int Level)[] SkillLevels =
     [
         ("master", 5), ("expert", 4), ("advanced", 3), ("intermediate", 2), ("beginner", 1),
@@ -649,7 +653,7 @@ public static class JsonResumeConverter
     {
         var text = T(value);
         if (text is null) return null;
-        var m = System.Text.RegularExpressions.Regex.Match(text, @"^(\d{4}-(?:0[1-9]|1[0-2]))-(?:0[1-9]|[12]\d|3[01])(?:[T ].*)?$");
+        var m = IsoDayPattern().Match(text);
         return m.Success ? m.Groups[1].Value : text;
     }
 

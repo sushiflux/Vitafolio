@@ -62,6 +62,8 @@
   --color-toggle-off: var(--toggle-off);
   --color-toggle-knob: var(--toggle-knob);
   --color-heart: var(--heart);
+  --color-auth-ink: var(--auth-ink);
+  --color-auth-ink-muted: var(--auth-ink-muted);
 
   --shadow-pop: var(--elev-pop);
 }
@@ -286,10 +288,43 @@
   }
 
   /*
-   * Accents are thin straight lines with square ends (3 px), drawn as a pseudo-element and inset from rounded corners - never a
-   * thick border or an inset shadow that bends around a corner. accent-start: at the left edge (a highlighted card, a note, the
-   * active entry of a list), accent-bottom: along the foot (a chosen tile), accent-top: across the top. --accent-color changes
-   * the colour (default: the gold indicator), --accent-inset the distance from the corners.
+   * The page of everybody who is not signed in (sign-in, setup, registration, reset): one horizontally centred column on the
+   * brand gradient with two soft glows, the same in both themes (tokens --auth-*). The column starts at a FIXED top offset: the
+   * viewport is centred once around a reference height (--auth-ref-height, the normal state of the sign-in page: wordmark, claim
+   * and card), so the page looks centred, but what the card shows later (an error message, a further step) only lets it grow
+   * downward and nothing above it moves. No flex centring, whose anchor would follow the card's height.
+   */
+  .auth-page {
+    --auth-ref-height: 45rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: max(2rem, calc((100vh - var(--auth-ref-height)) / 2)) 1.5rem 1.5rem;
+    color: var(--auth-ink);
+    background:
+      radial-gradient(60rem 36rem at 12% -8%, var(--auth-glow-blue), transparent 70%),
+      radial-gradient(52rem 34rem at 100% 104%, var(--auth-glow-gold), transparent 70%),
+      linear-gradient(165deg, var(--auth-bg-from), var(--auth-bg-to));
+  }
+  /* The card is frosted glass: the theme's surface, slightly see-through, over the blurred gradient, with a hairline. */
+  .auth-card {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    backdrop-filter: blur(18px) saturate(1.15);
+    border: 1px solid color-mix(in srgb, var(--auth-ink) 22%, transparent);
+    border-radius: var(--radius-md);
+  }
+
+  /*
+   * Accents are thin straight lines with square ends (3 px) that sit flush on the edge of the element and run its full length
+   * right into the rounded corners - never inset, never a thick border or an inset shadow that bends around a corner. The line is
+   * the background of a pseudo-element that covers the whole element and takes over its radius (border-radius: inherit), so the
+   * element's own corners clip it exactly like an overflow:hidden parent would, without clipping popovers or focus rings.
+   * accent-start: at the left edge (a highlighted card, a note, the active entry of a list), accent-bottom: along the foot (a
+   * chosen tile), accent-top: across the top. --accent-color changes the colour (default: the primary blue indicator). An element
+   * with a 1px border (.card, .border) has the line cover that border too.
    */
   .accent-start,
   .accent-bottom,
@@ -301,26 +336,26 @@
   .accent-top::before {
     content: '';
     position: absolute;
-    background: var(--accent-color, var(--indicator));
+    inset: 0;
+    border-radius: inherit;
+    background-image: linear-gradient(var(--accent-color, var(--indicator)), var(--accent-color, var(--indicator)));
+    background-repeat: no-repeat;
     pointer-events: none;
   }
   .accent-start::before {
-    left: 0;
-    top: var(--accent-inset, 0.625rem);
-    bottom: var(--accent-inset, 0.625rem);
-    width: 3px;
+    background-position: left center;
+    background-size: 3px 100%;
   }
   .accent-bottom::before {
-    left: var(--accent-inset, 0.75rem);
-    right: var(--accent-inset, 0.75rem);
-    bottom: 0;
-    height: 3px;
+    background-position: center bottom;
+    background-size: 100% 3px;
   }
   .accent-top::before {
-    left: var(--accent-inset, 0.75rem);
-    right: var(--accent-inset, 0.75rem);
-    top: 0;
-    height: 3px;
+    background-position: center top;
+    background-size: 100% 3px;
+  }
+  :is(.card, .border):is(.accent-start, .accent-bottom, .accent-top)::before {
+    inset: -1px;
   }
 
   /* Cards side by side: as many columns as fit, each at least --card-min wide, together filling the row. */
@@ -396,14 +431,16 @@
   .notice {
     position: relative;
   }
+  /* Flush on the left edge over the full height, the (transparent) 1px border included; the notice's own radius clips the ends. */
   .notice::before {
     content: '';
     position: absolute;
-    left: 0;
-    top: 0.375rem;
-    bottom: 0.375rem;
-    width: 3px;
-    background: currentColor;
+    inset: -1px;
+    border-radius: inherit;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-repeat: no-repeat;
+    background-position: left center;
+    background-size: 3px 100%;
     pointer-events: none;
   }
   .notice-danger {
@@ -576,11 +613,13 @@
   .choice + .choice {
     border-left: 1px solid var(--line);
   }
-  .choice:hover:not(:disabled) {
+  .choice:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--surface-2);
     color: var(--ink);
   }
-  .choice:disabled {
+  /* A locked choice (aria-disabled, so it still takes hover and focus for the reason in its tooltip). */
+  .choice:disabled,
+  .choice[aria-disabled='true'] {
     cursor: not-allowed;
     opacity: 0.55;
   }
@@ -588,19 +627,17 @@
     background: var(--select-bg);
     color: var(--select-ink);
   }
+  /* The line sits flush on the foot of the chosen segment over its full width; the first and last segment's own radius rounds its ends into the bar's corners. */
   .choice:is([aria-selected='true'], [aria-checked='true'])::after {
     content: '';
     position: absolute;
-    left: 0.75rem;
-    right: 0.75rem;
-    bottom: 0;
-    height: 3px;
-    background: var(--indicator);
+    inset: 0;
+    border-radius: inherit;
+    background-image: linear-gradient(var(--indicator), var(--indicator));
+    background-repeat: no-repeat;
+    background-position: center bottom;
+    background-size: 100% 3px;
     pointer-events: none;
-  }
-  .choice-bar[data-compact='true'] > .choice:is([aria-selected='true'], [aria-checked='true'])::after {
-    left: 0.5rem;
-    right: 0.5rem;
   }
   .choice:focus-visible {
     outline: 2px solid var(--focus);
@@ -636,12 +673,8 @@
   }
   /* In the list the chosen entry carries its straight line at the left edge instead of under the label. */
   .choice-bar[data-stack='true'] > .choice:is([aria-selected='true'], [aria-checked='true'])::after {
-    left: 0;
-    right: auto;
-    top: 0.5rem;
-    bottom: 0.5rem;
-    width: 3px;
-    height: auto;
+    background-position: left center;
+    background-size: 3px 100%;
   }
 }
 
@@ -691,15 +724,17 @@
     color: var(--ink);
     font-weight: 600;
   }
+  /* Flush on the left edge over the full row height; the row's own radius rounds the ends. */
   .tree-row[aria-current='page']::before,
   .tree-sub[aria-current='page']::before {
     content: '';
     position: absolute;
-    left: 0;
-    top: 0.625rem;
-    bottom: 0.625rem;
-    width: 3px;
-    background: var(--indicator);
+    inset: 0;
+    border-radius: inherit;
+    background-image: linear-gradient(var(--indicator), var(--indicator));
+    background-repeat: no-repeat;
+    background-position: left center;
+    background-size: 3px 100%;
     pointer-events: none;
   }
   .tree-row:focus-visible,
@@ -728,9 +763,7 @@
   }
   /* On top of the guide line: the straight line of the current sub-page covers it. */
   .tree-sub[aria-current='page']::before {
-    left: -2px;
-    top: 0.5rem;
-    bottom: 0.5rem;
+    inset: 0 0 0 -1px;
   }
   .tree-sep {
     margin: 0.5rem 0.25rem;
@@ -759,8 +792,9 @@
     outline: 2px solid var(--focus);
     outline-offset: -2px;
   }
-  /* The name of a rail entry (and of the sidebar's icon buttons): our own tooltip, never the browser's. */
-  .rail-tip {
+  /* The name of a rail entry (and of the sidebar's icon buttons) and the reason of a locked choice: our own tooltip, never the browser's. */
+  .rail-tip,
+  .own-tip {
     position: fixed;
     z-index: 60;
     transform: translateY(-50%);
@@ -776,6 +810,10 @@
     white-space: normal;
     pointer-events: none;
     box-shadow: var(--elev-pop);
+  }
+  /* Below its element instead of beside it (the position is the top-left corner). */
+  .own-tip {
+    transform: none;
   }
 }
 

@@ -17,15 +17,17 @@ import { field, HELPER_SEEN, settledLayout, totp } from '../support'
  *   HANDBOOK_CAPTURE=1            (environment of the Playwright call; set before calling the runner it is inherited)
  *   PLAYWRIGHT_BASE_URL           (set by the runner)
  *   PLAYWRIGHT_WS_ENDPOINT        (set by the runner, optional)
- *   E2E_SETUP_CODE                (optional: the one-time setup code of the fresh server, if the server asks for one)
+ *   CV_SETUP_TOKEN               (set by the runner: the one-time setup code of the fresh server, if the server asks for one)
  * The server should run with APP_CHANNEL=release, so the version (sign-in page, About page) is a release version and not "-dev".
  *
  * What it does: one serial run. 1. Photographs the setup page of the still empty server in both languages. 2. Creates made-up
- * demo data through the API (three accounts, backups, a backup schedule, some activity). 3. For German and then English: signs in
- * as the demo administrator, fills the profile, cover letter, attachments and applications with made-up content in the language of
- * the manual, photographs the read-only screens and dialogs (profile, cover letter, tracker, attachments, AI, updates, "What is
- * new", "About"), signs out again. 4. Last, the steps that change something (setting up two-factor sign-in for the administrator
- * and removing it again, a failed sign-in), so both languages see the same data.
+ * demo data through the API (the administrator, three person accounts, backups, a backup schedule, some activity). 3. For German
+ * and then English: signs in as the demo person, fills the profile, cover letter, attachments and applications with made-up content
+ * in the language of the manual, photographs the person's screens and dialogs (main window, settings, profile, cover letter,
+ * tracker, attachments, AI), signs out, then signs in as the demo administrator (who only administers the app and has no
+ * application data) and photographs the administration (accounts, settings, log, backups, updates, "What is new", "About").
+ * 4. Last, the steps that change something (setting up two-factor sign-in for the demo person and removing it again, a failed
+ * sign-in), so both languages see the same data.
  *
  * Two screens cannot show real data on a test server and get made-up answers instead: the update page (the test server has no
  * connection to the release list) and the notes of a version ("What is new", the test server's version has no entry). Both are
@@ -40,7 +42,7 @@ type Lang = 'de' | 'en'
 const LANGS: readonly Lang[] = ['de', 'en']
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:5245'
-const SETUP_CODE = process.env.E2E_SETUP_CODE
+const SETUP_CODE = process.env.CV_SETUP_TOKEN ?? process.env.E2E_SETUP_CODE
 const HEADERS = { 'X-Cv-Request': '1' }
 const HERE = dirname(fileURLToPath(import.meta.url))
 const OUT_ROOT = resolve(HERE, '..', '..', '..', 'docs', 'handbuch')
@@ -51,11 +53,13 @@ interface Person {
   password: string
 }
 
+// The administrator only administers the app: it has no profile, letters or applications, so the manual's content screens belong to MIRA.
+const ADMIN_DEMO: Person = { username: 'administrator', displayName: 'Administrator', password: 'Ein Verwaltungs-Beispielsatz 2026' }
 const MIRA: Person = { username: 'mira', displayName: 'Mira Beispiel', password: 'Ein langer Beispielsatz 2026' }
 const JONAS: Person = { username: 'jonas', displayName: 'Jonas Muster', password: 'Noch ein Beispielsatz 2026' }
 const LENA: Person = { username: 'lena', displayName: 'Lena Probe', password: 'Dritter Beispielsatz 2026' }
 
-// Other devices of the demo administrator, so the list of signed-in devices has something to show.
+// Other devices of the demo person, so the list of signed-in devices has something to show.
 const EDGE_ON_WINDOWS =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0'
 const FIREFOX_ON_LINUX = 'Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0'
@@ -638,13 +642,13 @@ test('setup page (empty server)', async ({ browser }) => {
 
     await page.goto('/setup')
     await expect(field(page, 'username')).toBeVisible()
-    await field(page, 'username').fill(MIRA.username)
-    await field(page, 'displayName').fill(MIRA.displayName)
+    await field(page, 'username').fill(ADMIN_DEMO.username)
+    await field(page, 'displayName').fill(ADMIN_DEMO.displayName)
     // The one-time setup code (only present when the server asks for it); shown as typed dots like the passwords
-    const setupCode = field(page, 'setupCode')
-    if ((await setupCode.count()) > 0 && SETUP_CODE) await setupCode.fill(SETUP_CODE)
-    await field(page, 'password').fill(MIRA.password)
-    await field(page, 'repeat').fill(MIRA.password)
+    const setupCode = field(page, 'setupToken')
+    if ((await setupCode.count()) > 0 && SETUP_CODE) await setupCode.fill(SETUP_CODE.replaceAll('-', '').toLowerCase())
+    await field(page, 'password').fill(ADMIN_DEMO.password)
+    await field(page, 'repeat').fill(ADMIN_DEMO.password)
     await shot(page.locator('main > div').first(), lang, 'setup')
     await context.close()
   }
@@ -652,29 +656,35 @@ test('setup page (empty server)', async ({ browser }) => {
 
 // ---- 2. made-up demo data ------------------------------------------------------------------------------------------------------
 
-test('demo data: three accounts, backups, schedule, some activity', async () => {
+test('demo data: the administrator, three person accounts, backups, schedule, some activity', async () => {
   const anonymous = await apiContext()
-  const mira = await apiContext(EDGE_ON_WINDOWS)
-  const setup = await mira.post('/api/setup', {
-    data: { username: MIRA.username, displayName: MIRA.displayName, password: MIRA.password, ...(SETUP_CODE ? { setupCode: SETUP_CODE } : {}) },
+  const admin = await apiContext(EDGE_ON_WINDOWS)
+  const setup = await admin.post('/api/setup', {
+    data: {
+      username: ADMIN_DEMO.username,
+      displayName: ADMIN_DEMO.displayName,
+      password: ADMIN_DEMO.password,
+      ...(SETUP_CODE ? { setupToken: SETUP_CODE.replaceAll('-', '').toLowerCase() } : {}),
+    },
   })
   expect(setup.ok(), `setup answered ${setup.status()}`).toBe(true)
   const backup = async () => {
-    const response = await mira.post('/api/admin/backups')
+    const response = await admin.post('/api/admin/backups')
     // 409 = nothing changed since the last one: fine
     expect([201, 409]).toContain(response.status())
   }
   await backup()
 
   const create = async (person: Person) => {
-    const response = await mira.post('/api/admin/users', { data: { ...person, role: 'user' } })
+    const response = await admin.post('/api/admin/users', { data: { ...person, role: 'user' } })
     expect(response.ok(), `creating ${person.username} answered ${response.status()}`).toBe(true)
     return (await response.json()) as { id: string }
   }
+  await create(MIRA)
   await create(JONAS)
   await backup()
   const lena = await create(LENA)
-  const disable = await mira.patch(`/api/admin/users/${lena.id}`, { data: { disabled: true } })
+  const disable = await admin.patch(`/api/admin/users/${lena.id}`, { data: { disabled: true } })
   expect(disable.ok()).toBe(true)
   await backup()
 
@@ -691,7 +701,7 @@ test('demo data: three accounts, backups, schedule, some activity', async () => 
   await backup()
 
   // A schedule that is easy to read: weekdays 02:00 and 18:00
-  const settings = await mira.put('/api/admin/backups/settings', {
+  const settings = await admin.put('/api/admin/backups/settings', {
     data: {
       automaticEnabled: true,
       onStart: true,
@@ -705,19 +715,19 @@ test('demo data: three accounts, backups, schedule, some activity', async () => 
   expect(settings.ok(), `backup settings answered ${settings.status()}`).toBe(true)
 
   // An uploaded backup: download one and upload it again
-  const list = (await (await mira.get('/api/admin/backups')).json()) as { id: string }[]
+  const list = (await (await admin.get('/api/admin/backups')).json()) as { id: string }[]
   expect(list.length).toBeGreaterThan(0)
-  const download = await mira.post(`/api/admin/backups/${list[0]!.id}/download`, { data: { password: MIRA.password } })
+  const download = await admin.post(`/api/admin/backups/${list[0]!.id}/download`, { data: { password: ADMIN_DEMO.password } })
   expect(download.ok(), `download answered ${download.status()}`).toBe(true)
-  const upload = await mira.post('/api/admin/backups/upload', {
-    multipart: { file: { name: 'vitafolio-backup.db', mimeType: 'application/octet-stream', buffer: await download.body() }, password: MIRA.password },
+  const upload = await admin.post('/api/admin/backups/upload', {
+    multipart: { file: { name: 'vitafolio-backup.db', mimeType: 'application/octet-stream', buffer: await download.body() }, password: ADMIN_DEMO.password },
   })
   expect(upload.ok(), `upload answered ${upload.status()}`).toBe(true)
 
-  // More devices of the administrator (they stay signed in), then this setup session ends
+  // Another device of the demo person (it stays signed in, so the list of devices has something to show), then this setup session ends
   await (await signInApi(MIRA, FIREFOX_ON_LINUX)).dispose()
-  await mira.post('/api/auth/logout')
-  await mira.dispose()
+  await admin.post('/api/auth/logout')
+  await admin.dispose()
   await anonymous.dispose()
 })
 
@@ -741,7 +751,7 @@ for (const lang of LANGS) {
       await context.close()
     }
 
-    // Signed in as the demo administrator
+    // Signed in as the demo person: the application's own screens
     const api = await signInApi(MIRA, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
     const { context, page } = await openWindow(browser, lang, api)
     const open = async (path: string) => {
@@ -772,66 +782,6 @@ for (const lang of LANGS) {
     await shot(cards(page).nth(2), lang, 'geraete')
     await open('/settings?tab=appearance')
     await shot(page.locator('[role="tabpanel"]'), lang, 'darstellung')
-
-    // App administration: users (with the four row actions numbered), the create dialog, access switches, activity log
-    await open('/admin?tab=users')
-    const table = page.getByTestId('users-table')
-    await expect(table.locator('tbody tr')).toHaveCount(3)
-    const actions = table.locator('tbody tr').first().getByRole('button')
-    for (let index = 0; index < 4; index++) await mark(actions.nth(index), index + 1, 'above')
-    await shot(page.locator('[role="tabpanel"]'), lang, 'benutzer')
-    await clearMarks(page)
-
-    await page.getByTestId('create-user').click()
-    const create = page.getByRole('dialog')
-    await expect(create).toBeVisible()
-    await inputIn(create, 'username').fill('lukas')
-    await inputIn(create, 'displayName').fill('Lukas Demo')
-    await inputIn(create, 'password').fill('Ein vierter Beispielsatz 2026')
-    await inputIn(create, 'repeat').fill('Ein vierter Beispielsatz 2026')
-    await page.waitForTimeout(400)
-    await shot(create, lang, 'benutzer-anlegen')
-    await page.keyboard.press('Escape')
-    await expect(create).toBeHidden()
-
-    await open('/admin?tab=settings')
-    await shot(cards(page).first(), lang, 'admin-einstellungen')
-
-    await open('/admin?tab=activity')
-    await expect(page.getByTestId('activity-table').locator('tbody tr').first()).toBeVisible()
-    await shotTop(page.locator('[role="tabpanel"]'), lang, 'aktivitaetsprotokoll', 560)
-
-    // Backups: schedule (numbered), week preview, list with the three buttons (numbered), restore dialog
-    await open('/admin?tab=backups')
-    await expect(page.getByTestId('week-preview')).toBeVisible()
-    await expect(page.getByTestId('backup-table').locator('tbody tr').first()).toBeVisible()
-    await scrub(page)
-    const schedule = cards(page).nth(0)
-    await mark(schedule.locator('div.bg-surface-2').first(), 1)
-    await mark(schedule.getByRole('switch').nth(1).locator('xpath=ancestor::div[contains(@class,"flex-col")][1]'), 2)
-    await mark(schedule.getByRole('radiogroup').first(), 3)
-    await mark(schedule.getByRole('switch').nth(3).locator('xpath=ancestor::div[contains(@class,"justify-between")][1]'), 4)
-    await mark(schedule.locator('input[name="keepRecent"]').locator('xpath=ancestor::div[contains(@class,"grid")][1]'), 5)
-    await shot(schedule, lang, 'zeitplan')
-    await clearMarks(page)
-
-    await shot(cards(page).nth(1), lang, 'vorschau')
-
-    const list = cards(page).nth(2)
-    await mark(page.getByTestId('backup-now'), 1)
-    await mark(page.getByTestId('download-current'), 2)
-    await mark(page.getByTestId('upload-backup'), 3)
-    await shot(list, lang, 'sicherungen')
-    await clearMarks(page)
-
-    await page.getByTestId('restore').first().click()
-    const restore = page.getByRole('alertdialog')
-    await expect(restore).toBeVisible()
-    await inputIn(restore, 'reauthPassword').fill(MIRA.password)
-    await page.waitForTimeout(400)
-    await shot(restore, lang, 'wiederherstellen')
-    await page.keyboard.press('Escape')
-    await expect(restore).toBeHidden()
 
     // ---- Master profile (chapter 8) ----
     // Personal details and photo area
@@ -959,69 +909,145 @@ for (const lang of LANGS) {
     await shot(assistant, lang, 'ki-assistent')
     await closeDialog(page, lang, assistant)
 
-    await open('/admin?tab=settings')
-    await shot(page.getByRole('region', { name: text.aiServer }), lang, 'ki-server')
+    // ---- The administrator: the app administration (an admin account has no application data, so these screens are its whole app) ----
+    {
+      const api = await signInApi(ADMIN_DEMO, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+      const { context, page } = await openWindow(browser, lang, api)
+      const open = async (path: string) => {
+        await page.goto(path)
+        await expect(page.getByTestId('current-user')).toContainText(ADMIN_DEMO.displayName)
+      }
 
-    // ---- Updates, "What is new", About (chapters 16 and 17): invented answers for the two screens that need the internet / a changelog ----
-    const status = {
-      currentVersion: 'v2026.11.12.13.557',
-      currentTag: 'v2026.11.12',
-      currentChannel: 'release',
-      host: 'server',
-      state: 'available',
-      hasUpdate: true,
-      available: {
+      // App administration: users (with the four row actions numbered), the create dialog, access switches, activity log
+      await open('/admin?tab=users')
+      const table = page.getByTestId('users-table')
+      await expect(table.locator('tbody tr')).toHaveCount(4)
+      // The row of a person (the administrator's own row has no delete button that works)
+      const actions = table.locator('tbody tr', { hasText: MIRA.username }).getByRole('button')
+      for (let index = 0; index < 4; index++) await mark(actions.nth(index), index + 1, 'above')
+      await shot(page.locator('[role="tabpanel"]'), lang, 'benutzer')
+      await clearMarks(page)
+
+      await page.getByTestId('create-user').click()
+      const create = page.getByRole('dialog')
+      await expect(create).toBeVisible()
+      await inputIn(create, 'username').fill('lukas')
+      await inputIn(create, 'displayName').fill('Lukas Demo')
+      await inputIn(create, 'password').fill('Ein vierter Beispielsatz 2026')
+      await inputIn(create, 'repeat').fill('Ein vierter Beispielsatz 2026')
+      await page.waitForTimeout(400)
+      await shot(create, lang, 'benutzer-anlegen')
+      await page.keyboard.press('Escape')
+      await expect(create).toBeHidden()
+
+      await open('/admin?tab=settings')
+      await shot(cards(page).first(), lang, 'admin-einstellungen')
+
+      await open('/admin?tab=activity')
+      await expect(page.getByTestId('activity-table').locator('tbody tr').first()).toBeVisible()
+      await shotTop(page.locator('[role="tabpanel"]'), lang, 'aktivitaetsprotokoll', 560)
+
+      // Backups: schedule (numbered), week preview, list with the three buttons (numbered), restore dialog
+      await open('/admin?tab=backups')
+      await expect(page.getByTestId('week-preview')).toBeVisible()
+      await expect(page.getByTestId('backup-table').locator('tbody tr').first()).toBeVisible()
+      await scrub(page)
+      const schedule = cards(page).nth(0)
+      await mark(schedule.locator('div.bg-surface-2').first(), 1)
+      await mark(schedule.getByRole('switch').nth(1).locator('xpath=ancestor::div[contains(@class,"flex-col")][1]'), 2)
+      await mark(schedule.getByRole('radiogroup').first(), 3)
+      await mark(schedule.getByRole('switch').nth(3).locator('xpath=ancestor::div[contains(@class,"justify-between")][1]'), 4)
+      await mark(schedule.locator('input[name="keepRecent"]').locator('xpath=ancestor::div[contains(@class,"grid")][1]'), 5)
+      await shot(schedule, lang, 'zeitplan')
+      await clearMarks(page)
+
+      await shot(cards(page).nth(1), lang, 'vorschau')
+
+      const list = cards(page).nth(2)
+      await mark(page.getByTestId('backup-now'), 1)
+      await mark(page.getByTestId('download-current'), 2)
+      await mark(page.getByTestId('upload-backup'), 3)
+      await shot(list, lang, 'sicherungen')
+      await clearMarks(page)
+
+      await page.getByTestId('restore').first().click()
+      const restore = page.getByRole('alertdialog')
+      await expect(restore).toBeVisible()
+      await inputIn(restore, 'reauthPassword').fill(ADMIN_DEMO.password)
+      await page.waitForTimeout(400)
+      await shot(restore, lang, 'wiederherstellen')
+      await page.keyboard.press('Escape')
+      await expect(restore).toBeHidden()
+
+      await open('/admin?tab=settings')
+      await shot(page.getByRole('region', { name: text.aiServer }), lang, 'ki-server')
+
+      // ---- Updates, "What is new", About (chapters 16 and 17): invented answers for the two screens that need the internet / a changelog ----
+      const status = {
+        currentVersion: 'v2026.11.12.13.557',
+        currentTag: 'v2026.11.12',
+        currentChannel: 'release',
+        host: 'server',
+        state: 'available',
+        hasUpdate: true,
+        available: {
+          tag: 'v2026.12.3',
+          display: 'v2026.12.3.4.120',
+          channel: 'release',
+          htmlUrl: 'https://github.com/example/project/releases/tag/v2026.12.3',
+          publishedAt: '2026-12-05T08:00:00Z',
+          downloadSize: 118_000_000,
+        },
+        latestRelease: null,
+        latestBeta: null,
+        latestNightly: null,
+        checkedAt: '2026-12-05T09:30:00Z',
+        nextManualCheckAt: null,
+        throttled: false,
+        error: null,
+        dockerImage: 'ghcr.io/example/project',
+        channel: 'none',
+        channelSaved: true,
+        dockerTag: 'latest',
+        autoCheck: 'startup',
+        checkFailedManually: false,
+        canInstall: false,
+        install: { state: 'idle' },
+      }
+      const notes = {
+        show: false,
+        version: 'v2026.12.3.4.120',
         tag: 'v2026.12.3',
-        display: 'v2026.12.3.4.120',
-        channel: 'release',
-        htmlUrl: 'https://github.com/example/project/releases/tag/v2026.12.3',
-        publishedAt: '2026-12-05T08:00:00Z',
-        notes: lang === 'de' ? 'Neu: Beispielfunktion\nBehoben: Beispielfehler' : 'New: example feature\nFixed: example bug',
-      },
-      latestRelease: null,
-      latestBeta: null,
-      latestNightly: null,
-      checkedAt: '2026-12-05T09:30:00Z',
-      nextManualCheckAt: null,
-      throttled: false,
-      error: null,
-      dockerImage: 'ghcr.io/example/project',
-      channel: 'none',
-      channelSaved: true,
-      dockerTag: 'latest',
-      canInstall: false,
-      install: { state: 'idle' },
-    }
-    const notes = {
-      show: false,
-      version: 'v2026.12.3.4.120',
-      tag: 'v2026.12.3',
-      language: lang,
-      summary: null,
-      sections: [
-        { category: 'new', title: lang === 'de' ? 'Neu' : 'New', items: [lang === 'de' ? 'Eine **Beispielfunktion** für das Handbuch.' : 'An **example feature** for the manual.'] },
-        { category: 'fixed', title: lang === 'de' ? 'Behoben' : 'Fixed', items: [lang === 'de' ? 'Ein Beispielfehler wurde behoben.' : 'An example bug was fixed.'] },
-      ],
-    }
-    await context.route('**/api/updates/status', (route) => route.fulfill({ json: status }))
-    await context.route('**/api/whats-new/current**', (route) => route.fulfill({ json: notes }))
+        language: lang,
+        summary: null,
+        lines: [
+          { area: lang === 'de' ? 'Beispiele' : 'Examples', category: 'new', text: lang === 'de' ? 'Eine **Beispielfunktion** für das Handbuch.' : 'An **example feature** for the manual.', audience: 'all', maintenance: false },
+          { area: lang === 'de' ? 'Beispiele' : 'Examples', category: 'fixed', text: lang === 'de' ? 'Ein Beispielfehler wurde behoben.' : 'An example bug was fixed.', audience: 'all', maintenance: false },
+        ],
+      }
+      await context.route('**/api/updates/status', (route) => route.fulfill({ json: status }))
+      await context.route('**/api/whats-new/current**', (route) => route.fulfill({ json: notes }))
 
-    await open('/admin?tab=updates')
-    await expect(page.getByTestId('update-available')).toBeVisible()
-    await shotTop(page.getByTestId('admin-updates'), lang, 'updates', 1100)
+      await open('/admin?tab=updates')
+      await expect(page.getByTestId('admin-updates')).toBeVisible()
+      await shotTop(page.getByTestId('admin-updates'), lang, 'updates', 1100)
 
-    await open('/settings?tab=about')
-    await expect(page.getByTestId('about')).toBeVisible()
-    await shot(page.getByTestId('about').locator('section').first(), lang, 'ueber')
-    await page.getByRole('button', { name: text.whatsNew }).click()
-    const news = page.getByRole('dialog')
-    await expect(news).toBeVisible()
-    await expect(news.getByText(lang === 'de' ? 'Ein Beispielfehler wurde behoben.' : 'An example bug was fixed.')).toBeVisible()
-    await shot(news, lang, 'neuerungen')
-    await page.keyboard.press('Escape')
-    await expect(news).toBeHidden()
-    await context.unroute('**/api/updates/status')
-    await context.unroute('**/api/whats-new/current**')
+      await open('/about')
+      await expect(page.getByTestId('about')).toBeVisible()
+      await expect(page.getByTestId('update-slot')).toBeVisible()
+      await shot(page.getByTestId('update-slot'), lang, 'ueber')
+      await page.getByTestId('about-whats-new').click()
+      const news = page.getByRole('dialog')
+      await expect(news).toBeVisible()
+      await expect(news.getByText(lang === 'de' ? 'Ein Beispielfehler wurde behoben.' : 'An example bug was fixed.')).toBeVisible()
+      await shot(news, lang, 'neuerungen')
+      await page.keyboard.press('Escape')
+      await expect(news).toBeHidden()
+      await context.unroute('**/api/updates/status')
+      await context.unroute('**/api/whats-new/current**')
+
+      await endSession(context, api)
+    }
 
     await endSession(context, api)
   })

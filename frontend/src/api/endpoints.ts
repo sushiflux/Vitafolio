@@ -11,6 +11,7 @@ import type {
   AiPromptPayload,
   AiPromptResult,
   AboutInfo,
+  ChangelogHistory,
   Application,
   ApplicationEvent,
   ApplicationEventPayload,
@@ -54,6 +55,8 @@ import type {
   TotpSetup,
   UpdateAdminAiConfigPayload,
   UpdateAiConfigPayload,
+  UpdateAutoCheck,
+  UpdateChanges,
   UpdateChannel,
   UpdateStatusDto,
   UserEnvelope,
@@ -75,8 +78,15 @@ export const updatesApi = {
   status: () => get<UpdateStatusDto>('/api/updates/status'),
   check: () => post<UpdateStatusDto>('/api/admin/updates/check'),
   setChannel: (channel: UpdateChannel) => put<UpdateStatusDto>('/api/admin/updates/channel', { channel }),
-  /** Starts the one-click update of the Windows program; the run is followed through `install` in the status. */
+  setAutoCheck: (mode: UpdateAutoCheck) => put<UpdateStatusDto>('/api/admin/updates/auto-check', { mode }),
+  /** Starts the download of the available version again after a failed one (the first download starts by itself after a check). */
+  download: () => post<UpdateStatusDto>('/api/admin/updates/download'),
+  /** "Jetzt neu starten" for a downloaded update of the Windows program: backup, close, install, start again. */
   install: () => post<UpdateStatusDto>('/api/admin/updates/install'),
+  /** "Beim Beenden installieren" (true) and "Vormerkung aufheben" (false). */
+  installOnExit: (enabled: boolean) => put<UpdateStatusDto>('/api/admin/updates/install-on-exit', { enabled }),
+  /** What the update on offer brings, from its release text; 404 while nothing is on offer. */
+  changes: (lang: LanguageCode, tag?: string) => get<UpdateChanges>(`/api/admin/updates/changes?lang=${encodeURIComponent(lang)}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}`),
 }
 
 export const whatsNewApi = {
@@ -85,9 +95,18 @@ export const whatsNewApi = {
   /** The same notes for reading later; 404 `whats_new.not_available` when there are none. */
   current: (lang: LanguageCode) => get<WhatsNew>(`/api/whats-new/current?lang=${encodeURIComponent(lang)}`),
   markSeen: () => post('/api/whats-new/seen'),
+  /** The whole changelog of the program's channel from the file shipped with it (works offline); 404 `whats_new.not_available` without one. */
+  history: (lang: LanguageCode) => get<ChangelogHistory>(`/api/whats-new/history?lang=${encodeURIComponent(lang)}`),
 }
 
 export const docsApi = {
+  /**
+   * One cheap authenticated call before the manual's frame loads: the frame requests its page itself and cannot refresh an expired
+   * session, so the API client's refresh happens here (otherwise the frame would show the raw 401 answer after a long idle time).
+   */
+  keepSession: async (signal?: AbortSignal): Promise<void> => {
+    await apiResponse('GET', '/api/auth/me', undefined, signal)
+  },
   /** The manual as PDF (signed in); 404 `handbook.not_available` until it is part of the build. Availability per language: `publicApi.about`. */
   handbookPdf: async (lang: LanguageCode, signal?: AbortSignal): Promise<Blob> => {
     const res = await apiResponse('GET', `/api/docs/handbook?lang=${encodeURIComponent(lang)}`, undefined, signal)
@@ -103,8 +122,21 @@ export interface NewAccount {
   setupToken?: string
 }
 
+/**
+ * The setup of the Windows program: the admin account (its username is fixed by the server) and, when the bootstrap says so, the
+ * first person account - or the conversion of the former local owner, whose data stays with it. Without the person account only
+ * the admin password is sent.
+ */
+export interface DesktopSetup {
+  adminPassword: string
+  username?: string
+  displayName?: string
+  password?: string
+}
+
 export const authApi = {
   setup: (body: NewAccount) => post<UserEnvelope>('/api/setup', body),
+  setupDesktop: (body: DesktopSetup) => post<UserEnvelope>('/api/setup/desktop', body),
   register: (body: NewAccount) => post<UserEnvelope>('/api/auth/register', body),
   login: (body: { username: string; password: string }) => post<LoginResult>('/api/auth/login', body),
   loginTwoFactor: (body: { challengeId: string; code: string }) => post<UserEnvelope>('/api/auth/login/2fa', body),
@@ -169,7 +201,7 @@ export const adminApi = {
     post<{ restored: boolean }>(`/api/admin/backups/${encodeURIComponent(id)}/restore`, credentials),
 }
 
-/** The admin's current password (and 2FA code when 2FA is on); empty in the desktop program (no password there). */
+/** The admin's current password (and 2FA code when 2FA is on). */
 export interface Reauth {
   password?: string
   code?: string

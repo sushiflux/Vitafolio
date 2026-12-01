@@ -32,7 +32,6 @@ interface BackupListProps {
   entries: readonly BackupEntry[]
   /** The server's limit for one backup file. */
   maxUploadBytes?: number | undefined
-  desktop: boolean
   /** The signed-in account has two-factor authentication: sensitive actions ask for the code as well. */
   twoFactor: boolean
   /** Called after something changed the list (a backup was made, uploaded ...). */
@@ -47,10 +46,10 @@ function fallbackName(entry?: BackupEntry): string {
 
 /**
  * The backups: "Jetzt sichern", "Aktuellen Stand herunterladen", "Sicherung hochladen" and the list with Herunterladen and
- * Wiederherstellen per entry. Download, upload and restore expose or replace everybody's data, so in server mode they go
- * through a dialog that asks for the password (and the 2FA code); the restore dialog says exactly what will happen.
+ * Wiederherstellen per entry. Download, upload and restore expose or replace everybody's data, so they go through a dialog that
+ * asks for the admin's password (and the 2FA code), in the desktop program as well; the restore dialog says exactly what will happen.
  */
-export function BackupList({ entries, maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES, desktop, twoFactor, onChanged, language }: BackupListProps) {
+export function BackupList({ entries, maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES, twoFactor, onChanged, language }: BackupListProps) {
   const { t } = useTranslation()
   const dates = useDateFormat()
   const showError = useErrorDialog()
@@ -78,7 +77,6 @@ export function BackupList({ entries, maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
     },
   })
 
-  // Download without password in the desktop program (the local owner), through the dialog in server mode.
   async function download(entry: BackupEntry | undefined, credentials: Reauth) {
     const name = entry ? await adminApi.downloadBackup(entry.id, credentials, fallbackName(entry)) : await adminApi.downloadCurrent(credentials, 'backup.zip')
     setResult({ tone: 'success', text: t('backups.result.downloaded', { file: name }) })
@@ -86,10 +84,6 @@ export function BackupList({ entries, maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
   }
 
   function startDownload(entry?: BackupEntry) {
-    if (desktop) {
-      download(entry, {}).catch((error: unknown) => showError(error, t('backups.downloadFailed')))
-      return
-    }
     open(entry ? { kind: 'download', entry } : { kind: 'current' })
   }
 
@@ -194,8 +188,8 @@ export function BackupList({ entries, maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
           title={t('backups.dialog.downloadTitle')}
           icon="download"
           confirmLabel={t('backups.download')}
-          askPassword={!desktop}
-          askCode={!desktop && twoFactor}
+          askPassword
+          askCode={twoFactor}
           onConfirm={async (credentials) => {
             await download(action.entry, credentials)
             close()
@@ -214,8 +208,8 @@ export function BackupList({ entries, maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
           title={t('backups.dialog.currentTitle')}
           icon="download"
           confirmLabel={t('backups.downloadCurrent')}
-          askPassword={!desktop}
-          askCode={!desktop && twoFactor}
+          askPassword
+          askCode={twoFactor}
           onConfirm={async (credentials) => {
             await download(undefined, credentials)
             close()
@@ -234,8 +228,8 @@ export function BackupList({ entries, maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
           title={t('backups.dialog.uploadTitle')}
           icon="upload"
           confirmLabel={t('backups.upload')}
-          askPassword={!desktop}
-          askCode={!desktop && twoFactor}
+          askPassword
+          askCode={twoFactor}
           onConfirm={async (credentials) => {
             const entry = await adminApi.uploadBackup(action.file, credentials)
             setResult({ tone: 'success', text: t('backups.result.uploaded', { file: entry?.file ?? action.file.name }) })
@@ -257,8 +251,8 @@ export function BackupList({ entries, maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
           icon="trash"
           tone="danger"
           confirmLabel={t('common.delete')}
-          askPassword={!desktop}
-          askCode={!desktop && twoFactor}
+          askPassword
+          askCode={twoFactor}
           onConfirm={async (credentials) => {
             await adminApi.deleteBackup(action.entry.id, credentials)
             setResult({ tone: 'success', text: t('backups.result.deleted', { file: action.entry.file }) })
@@ -280,19 +274,18 @@ export function BackupList({ entries, maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
           icon="history"
           tone="danger"
           confirmLabel={t('backups.restore')}
-          askPassword={!desktop}
-          askCode={!desktop && twoFactor}
+          askPassword
+          askCode={twoFactor}
           onConfirm={async (credentials) => {
             await adminApi.restoreBackup(action.entry.id, credentials)
-            // Every session ended with the restore (server) / the program shows the restored data after a reload (desktop).
-            if (desktop) window.location.reload()
-            else window.location.assign('/login')
+            // Every session ended with the restore, in both modes: everybody signs in again.
+            window.location.assign('/login')
           }}
         >
           <p>{t('backups.dialog.restoreIntro', { date: dates.dateTime(action.entry.createdAt), kind: kindLabel(action.entry.kind) })}</p>
           <ul className="mt-3 list-disc space-y-1.5 pl-5">
             <li>{t('backups.dialog.restoreSafety')}</li>
-            <li>{desktop ? t('backups.dialog.restoreReloadDesktop') : t('backups.dialog.restoreSignOut')}</li>
+            <li>{t('backups.dialog.restoreSignOut')}</li>
             <li>{t('backups.dialog.restoreReplace')}</li>
             {action.entry.format === 'database' && <li>{t('backups.dialog.restoreDatabaseOnly')}</li>}
           </ul>

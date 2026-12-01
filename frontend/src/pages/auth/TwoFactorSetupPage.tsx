@@ -2,11 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { authApi } from '../../api/endpoints'
-import { useAppState } from '../../auth/AppState'
 import { ME_KEY, SIGNED_OUT } from '../../auth/useAuth'
 import type { Session } from '../../auth/useAuth'
 import { TotpSetup } from '../../components/forms/TotpSetup'
-import { AuthLayout } from '../../components/layout/AuthLayout'
+import { AuthHeading, AuthLayout } from '../../components/layout/AuthLayout'
 import { useErrorDialog } from '../../components/ui/ErrorDialog'
 import { Notice } from '../../components/ui/Notice'
 
@@ -16,7 +15,6 @@ import { Notice } from '../../components/ui/Notice'
  */
 export function TwoFactorSetupPage() {
   const { t } = useTranslation()
-  const { bootstrap } = useAppState()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const showError = useErrorDialog()
@@ -32,7 +30,7 @@ export function TwoFactorSetupPage() {
 
   return (
     <AuthLayout>
-      <h1 className="text-[1.75rem] leading-tight">{t('forced2fa.title')}</h1>
+      <AuthHeading>{t('forced2fa.title')}</AuthHeading>
       <p className="mt-2 mb-5 text-ink-muted">{t('forced2fa.intro')}</p>
       <div className="mb-5">
         <Notice tone="info">{t('forced2fa.hint')}</Notice>
@@ -44,11 +42,10 @@ export function TwoFactorSetupPage() {
           void queryClient.invalidateQueries({ queryKey: ME_KEY }).then(() => navigate('/', { replace: true }))
         }}
       />
-      {bootstrap.mode === 'server' && (
-        <button type="button" className="mt-6 text-sm font-semibold text-link underline" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
-          {t('nav.signOut')}
-        </button>
-      )}
+      {/* In both modes: whoever cannot finish the setup (no authenticator at hand) must be able to leave. */}
+      <button type="button" className="mt-6 text-sm font-semibold text-link underline" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
+        {t('nav.signOut')}
+      </button>
     </AuthLayout>
   )
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { saveBlob } from '../../api/download'
 import { applicationsApi, coverLettersApi } from '../../api/endpoints'
@@ -9,20 +9,31 @@ import { useErrorDialog } from '../../components/ui/ErrorDialog'
 import { ApplicationDetailsDialog } from './ApplicationDetailsDialog'
 import { DossierPreviewDialog } from './DossierPreviewDialog'
 import type { DossierTarget } from './DossierPreviewDialog'
-import { applicationDetailKey } from './queries'
+import { applicationDetailKey, retryUnlessClientError } from './queries'
+
+/**
+ * Where the open application is kept when the page puts it in its address ("?application=<id>", so a reload keeps the dialog open).
+ * Without it the hook keeps the selection to itself (the dashboard).
+ */
+export interface ApplicationSelection {
+  id: string | null
+  set: (id: string | null) => void
+}
 
 /**
  * Everything one can do with an application from a board or a list, in one place so that the tracker page and the dashboard behave the
  * same: open the details (loaded first; a failure is told, not swallowed), preview and download the dossier, delete after a question.
  * `dialogs` is what has to be rendered once next to the board: the details dialog (status change, timeline, dossier) and the preview.
  */
-export function useApplicationActions() {
+export function useApplicationActions(selection?: ApplicationSelection) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const showError = useErrorDialog()
 
-  const [selectedAppId, setSelectedAppId] = useState<string | null>(null)
+  const [localSelectedId, setLocalSelectedId] = useState<string | null>(null)
+  const selectedAppId = selection ? selection.id : localSelectedId
+  const setSelectedAppId = selection ? selection.set : setLocalSelectedId
   const [previewTarget, setPreviewTarget] = useState<DossierTarget | null>(null)
 
   const coverLetters = useQuery({ queryKey: ['coverLetters'], queryFn: coverLettersApi.list })
@@ -30,7 +41,18 @@ export function useApplicationActions() {
     queryKey: applicationDetailKey(selectedAppId),
     queryFn: () => applicationsApi.get(selectedAppId ?? ''),
     enabled: Boolean(selectedAppId),
+    retry: retryUnlessClientError,
   })
+
+  // The application of the address could not be loaded (deleted meanwhile, no access): tell why instead of showing nothing.
+  const loadError = selection ? active.error : null
+  useEffect(() => {
+    if (!loadError) return
+    showError(loadError, t('applications.errors.load'))
+    selection?.set(null)
+    // Only when a failure arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadError])
 
   /** Loads the application first and opens the details only once it is there; a failure is told instead of leaving the click without effect. */
   const openDetails = async (id: string) => {
@@ -104,6 +126,7 @@ export function useApplicationActions() {
       onSelect: (id: string) => void openDetails(id),
       onPreview: (application: ApplicationListItem) => preview(application),
       onDownload: (application: ApplicationListItem) => void download(application.id),
+      onDelete: (application: ApplicationListItem) => void askDelete(application),
     },
     download,
     askDelete,

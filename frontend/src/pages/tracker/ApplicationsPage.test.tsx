@@ -1,11 +1,11 @@
-// Copyright (c) 2026 SushiFlux Development
+// Copyright (c) 2026 SushiFlux
 // Licensed under the AGPL-3.0-only.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from 'i18next'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../i18n'
 import { ApiError } from '../../api/client'
@@ -172,6 +172,26 @@ vi.mock('../../api/endpoints', () => ({
   },
 }))
 
+/** Shows the address the page works on, so a test can read what the page put into it. */
+function AddressProbe() {
+  return <span data-testid="address">{useLocation().search}</span>
+}
+
+/** Moves the address from outside the page (a link, the back button). */
+function NavProbe() {
+  const navigate = useNavigate()
+  return (
+    <>
+      <button type="button" onClick={() => void navigate('/')}>
+        probe-clear
+      </button>
+      <button type="button" onClick={() => void navigate('/?q=Neu')}>
+        probe-set
+      </button>
+    </>
+  )
+}
+
 function renderPage(route = '/') {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -184,6 +204,8 @@ function renderPage(route = '/') {
         <ConfirmProvider>
           <ErrorDialogProvider>
             <ApplicationsPage />
+            <AddressProbe />
+            <NavProbe />
           </ErrorDialogProvider>
         </ConfirmProvider>
       </QueryClientProvider>
@@ -402,6 +424,8 @@ describe('ApplicationsPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Dossier herunterladen/i }))
 
     const error = await screen.findByTestId('error-dialog')
+    // The server's own text is in the technical details, behind the arrow
+    fireEvent.click(within(error).getByRole('button', { name: 'Details' }))
     expect(error).toHaveTextContent('Anlage 3 nicht lesbar')
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Das Dossier konnte nicht heruntergeladen werden.')
   })
@@ -744,6 +768,111 @@ describe('ApplicationsPage', () => {
       renderPage('/?new=1')
 
       expect(await screen.findByRole('dialog', { name: 'Neue Bewerbung anlegen' })).toBeInTheDocument()
+    })
+  })
+
+  describe('state in the address (a reload keeps the view)', () => {
+    it('keeps "?application=" while the details dialog is open and removes it when the dialog closes', async () => {
+      renderPage('/?open=app1')
+      const dialog = await screen.findByRole('dialog', { name: 'Senior Cloud Engineer – CloudScale AG' })
+
+      // The one-off marker turned into the standing parameter.
+      expect(screen.getByTestId('address')).toHaveTextContent('application=app1')
+      expect(screen.getByTestId('address').textContent).not.toContain('open=')
+
+      fireEvent.click(within(dialog).getAllByRole('button', { name: 'Schließen' })[0]!)
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(screen.getByTestId('address').textContent).not.toContain('application=')
+    })
+
+    it('opens the details dialog of "?application=" right away after a reload', async () => {
+      renderPage('/?application=app1')
+
+      expect(await screen.findByRole('dialog', { name: 'Senior Cloud Engineer – CloudScale AG' })).toBeInTheDocument()
+      expect(applicationsApi.get).toHaveBeenCalledWith('app1')
+    })
+
+    it('puts a clicked application into the address', async () => {
+      renderPage('/')
+
+      fireEvent.click(await screen.findByText('Senior Cloud Engineer'))
+
+      expect(await screen.findByRole('dialog', { name: 'Senior Cloud Engineer – CloudScale AG' })).toBeInTheDocument()
+      expect(screen.getByTestId('address')).toHaveTextContent('application=app1')
+    })
+
+    it('tells why an application of the address cannot be opened and removes it from the address', async () => {
+      vi.mocked(applicationsApi.get).mockRejectedValueOnce(new ApiError(404))
+      renderPage('/?application=gone')
+
+      expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByTestId('address').textContent).not.toContain('application='))
+    })
+
+    it('keeps the new-application form in the address while it is open and removes it on close', async () => {
+      renderPage('/')
+
+      fireEvent.click((await screen.findAllByRole('button', { name: 'Neue Bewerbung' }))[0]!)
+      const dialog = await screen.findByRole('dialog', { name: 'Neue Bewerbung anlegen' })
+      expect(screen.getByTestId('address')).toHaveTextContent('new=1')
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Neue Bewerbung anlegen' })).toBeNull())
+      expect(screen.getByTestId('address').textContent).not.toContain('new=')
+    })
+
+    it('keeps the view (board or list) in the address and takes it from there', async () => {
+      renderPage('/?view=list')
+      expect(await screen.findByRole('table')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Kanban-Board' }))
+
+      await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('view=board'))
+      expect(screen.queryByRole('table')).toBeNull()
+    })
+
+    it('shows the list for a status filter unless the board was chosen on purpose', async () => {
+      renderPage('/?status=interview&view=board')
+
+      await screen.findByRole('combobox', { name: 'Nach Status filtern' })
+      expect(screen.queryByRole('table')).toBeNull()
+    })
+
+    it('takes the search text from "?q=" and writes the typed text into the address once the typing paused', async () => {
+      renderPage('/?q=Cloud')
+      const search = await screen.findByRole('searchbox')
+      expect(search).toHaveValue('Cloud')
+      await waitFor(() => expect(applicationsApi.list).toHaveBeenCalledWith({ search: 'Cloud' }))
+
+      fireEvent.change(search, { target: { value: 'Architect' } })
+
+      await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('q=Architect'))
+    })
+
+    it('shows a "?q=" that is set or removed from outside in the search box', async () => {
+      renderPage('/?q=Cloud')
+      const search = await screen.findByRole('searchbox')
+      expect(search).toHaveValue('Cloud')
+
+      fireEvent.click(screen.getByRole('button', { name: 'probe-clear' }))
+      await waitFor(() => expect(search).toHaveValue(''))
+
+      fireEvent.click(screen.getByRole('button', { name: 'probe-set' }))
+      await waitFor(() => expect(search).toHaveValue('Neu'))
+    })
+
+    it('keeps what is typed while the address still shows the earlier, paused value', async () => {
+      renderPage('/')
+      const search = await screen.findByRole('searchbox')
+      fireEvent.change(search, { target: { value: 'Arch' } })
+      await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('q=Arch'))
+
+      fireEvent.change(search, { target: { value: 'Archi' } })
+      expect(search).toHaveValue('Archi')
+      await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('q=Archi'))
+      expect(search).toHaveValue('Archi')
     })
   })
 })

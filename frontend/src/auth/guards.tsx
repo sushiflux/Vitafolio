@@ -6,7 +6,7 @@ import { BootLoader } from '../components/ui/Page'
 import { applyLanguage, isLanguage } from '../i18n'
 import { isThemePreference, useTheme } from '../theme/ThemeProvider'
 import { AppStateProvider, useAppState } from './AppState'
-import { safeReturnPath, useBootstrapQuery, useSessionQuery } from './useAuth'
+import { homePath, landingPath, setupIsForced, useBootstrapQuery, useSessionQuery } from './useAuth'
 
 /** Applies the saved theme and language of the account once somebody is signed in (the account wins over this browser). */
 function PreferencesSync() {
@@ -47,23 +47,27 @@ export function AppGate() {
   )
 }
 
-/** Only while no account exists: the one-time setup of the first (admin) account. Not in the desktop program. */
+/**
+ * Only while the instance has no active admin: the one-time setup of the admin account (and, in the desktop program, of the
+ * first person account). In server mode it stays reachable while accounts exist, so the sign-in page can point to it.
+ */
 export function SetupOnly() {
   const { bootstrap, session } = useAppState()
-  if (bootstrap.mode === 'desktop') return <Navigate to="/" replace />
-  if (!bootstrap.setupRequired) return <Navigate to={session.user ? '/' : '/login'} replace />
+  if (!bootstrap.setupRequired) return <Navigate to={session.user ? homePath(session.user) : '/login'} replace />
   return <Outlet />
 }
 
-/** Sign-in and registration: for somebody who is not signed in. Signed-in users are sent on. */
+/**
+ * Sign-in and registration: for somebody who is not signed in. Signed-in users are sent on. Without an admin the setup comes first
+ * (in server mode only while there are no accounts; otherwise the sign-in page shows a notice with the link to the setup).
+ */
 export function GuestOnly() {
   const { bootstrap, session } = useAppState()
   const location = useLocation()
-  if (bootstrap.mode === 'desktop') return <Navigate to="/" replace />
-  if (bootstrap.setupRequired) return <Navigate to="/setup" replace />
+  if (setupIsForced(bootstrap)) return <Navigate to="/setup" replace />
   if (session.user) {
     const from = (location.state as { from?: string } | null)?.from
-    return <Navigate to={session.user.mustSetupTwoFactor ? '/two-factor-setup' : safeReturnPath(from)} replace />
+    return <Navigate to={session.user.mustSetupTwoFactor ? '/two-factor-setup' : landingPath(session.user, from)} replace />
   }
   if (session.twoFactorSetupRequired) return <Navigate to="/two-factor-setup" replace />
   return <Outlet />
@@ -77,18 +81,16 @@ export function RegistrationOnly() {
 }
 
 /**
- * Everything behind the sign-in. Server mode sends somebody who is not signed in to the sign-in page (and back to where
- * they were afterwards); in the desktop program a missing local session is an error of its own (401), because there is
- * no sign-in there.
+ * Everything behind the sign-in, in both modes: somebody who is not signed in goes to the sign-in page (and back to where they
+ * were afterwards).
  */
 export function RequireUser() {
   const { bootstrap, session } = useAppState()
   const location = useLocation()
 
-  if (bootstrap.mode === 'server' && bootstrap.setupRequired) return <Navigate to="/setup" replace />
+  if (setupIsForced(bootstrap)) return <Navigate to="/setup" replace />
   if (!session.user) {
     if (session.twoFactorSetupRequired) return <Navigate to="/two-factor-setup" replace />
-    if (bootstrap.mode === 'desktop') return <ErrorScreen kind="401" />
     return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
   }
   if (session.user.mustSetupTwoFactor) return <Navigate to="/two-factor-setup" replace />
@@ -98,16 +100,24 @@ export function RequireUser() {
 /** The forced two-factor setup: only reachable while the server demands it. */
 export function RequireTwoFactorSetup() {
   const { session } = useAppState()
-  if (!session.twoFactorSetupRequired) return <Navigate to={session.user ? '/' : '/login'} replace />
+  if (!session.twoFactorSetupRequired) return <Navigate to={session.user ? homePath(session.user) : '/login'} replace />
   return <Outlet />
 }
 
-/** Administration: admins only (the server checks too; this only keeps the page from showing to others). */
+/** Administration: admins only, in both modes (the server checks too; this only keeps the page from showing to others). */
 export function RequireAdmin() {
-  const { bootstrap, session } = useAppState()
-  // The desktop program has no administration area; its single owner finds the backups in the settings.
-  if (bootstrap.mode === 'desktop') return <Navigate to="/settings?tab=backups" replace />
+  const { session } = useAppState()
   if (session.user?.role !== 'admin') return <ErrorScreen kind="403" />
+  return <Outlet />
+}
+
+/**
+ * The pages with application data (overview, master profile, letters, applications, export, guide): for persons. An admin only
+ * administers and has no application data (the server answers 403 for them), so the way leads to the administration.
+ */
+export function RequirePerson() {
+  const { session } = useAppState()
+  if (session.user?.role === 'admin') return <Navigate to="/admin" replace />
   return <Outlet />
 }
 

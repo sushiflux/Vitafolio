@@ -1,4 +1,4 @@
-// Copyright (c) 2026 SushiFlux Development
+// Copyright (c) 2026 SushiFlux
 // Licensed under the AGPL-3.0-only.
 
 using Cv.Server.Ai;
@@ -27,6 +27,7 @@ public sealed class AiController(AiService ai, StepUp stepUp) : ControllerBase
     private Guid CurrentUserId => User.RequiredUserId();
 
     [HttpGet("config")]
+    [Authorize(Policy = AuthConstants.ContentPolicy)]
     public async Task<ActionResult<AiConfigDto>> GetConfig(CancellationToken ct)
     {
         var config = await ai.GetConfigAsync(CurrentUserId, ct);
@@ -34,6 +35,7 @@ public sealed class AiController(AiService ai, StepUp stepUp) : ControllerBase
     }
 
     [HttpPut("config")]
+    [Authorize(Policy = AuthConstants.ContentPolicy)]
     public async Task<ActionResult<AiConfigDto>> SaveConfig([FromBody] UpdateAiConfigRequest req, CancellationToken ct)
     {
         var updated = await ai.SaveConfigAsync(CurrentUserId, req, ct);
@@ -41,6 +43,7 @@ public sealed class AiController(AiService ai, StepUp stepUp) : ControllerBase
     }
 
     [HttpPost("test-connection")]
+    [Authorize(Policy = AuthConstants.ContentPolicy)]
     [EnableRateLimiting(RateLimitPolicies.Ai)]
     public async Task<ActionResult<TestAiConnectionResponse>> TestConnection(CancellationToken ct)
     {
@@ -49,6 +52,7 @@ public sealed class AiController(AiService ai, StepUp stepUp) : ControllerBase
     }
 
     [HttpPost("prompt")]
+    [Authorize(Policy = AuthConstants.ContentPolicy)]
     [RequestSizeLimit(MaxRequestBytes)]
     [EnableRateLimiting(RateLimitPolicies.Ai)]
     public async Task<ActionResult<AiPromptResponse>> BuildPrompt([FromBody] AiPromptRequest req, CancellationToken ct)
@@ -59,6 +63,7 @@ public sealed class AiController(AiService ai, StepUp stepUp) : ControllerBase
     }
 
     [HttpPost("parse")]
+    [Authorize(Policy = AuthConstants.ContentPolicy)]
     [RequestSizeLimit(MaxRequestBytes)]
     [EnableRateLimiting(RateLimitPolicies.Ai)]
     public async Task<ActionResult<object>> ParseResponse([FromBody] AiParseRequest req, CancellationToken ct)
@@ -72,6 +77,7 @@ public sealed class AiController(AiService ai, StepUp stepUp) : ControllerBase
     }
 
     [HttpPost("generate")]
+    [Authorize(Policy = AuthConstants.ContentPolicy)]
     [RequestSizeLimit(MaxRequestBytes)]
     [EnableRateLimiting(RateLimitPolicies.Ai)]
     public async Task<ActionResult<object>> Generate([FromBody] AiGenerateRequest req, CancellationToken ct)

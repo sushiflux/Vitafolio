@@ -9,13 +9,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Cv.Server.Controllers;
 
 /// <summary>
-/// Account management for admins (server mode only). Rules: there is always at least one enabled admin; an admin cannot demote,
-/// disable or delete themselves. Admins manage accounts only - they never see other users' application data.
+/// Account management for admins (both modes). Rules: there is always at least one enabled admin; an admin cannot demote,
+/// disable or delete themselves; an account that owns application data cannot become an admin. Admins manage accounts only - they never
+/// see other users' application data. The legacy owner of the Windows program is not listed and cannot be changed here.
 /// </summary>
 [ApiController]
 [Route("api/admin/users")]
 [Authorize(Policy = AuthConstants.AdminPolicy)]
-[ServerModeOnly]
 public sealed class AdminUsersController(
     AppDbContext db,
     Accounts accounts,
@@ -29,7 +29,8 @@ public sealed class AdminUsersController(
     public async Task<IReadOnlyList<AdminUserDto>> List(CancellationToken ct)
     {
         var users = await db.Users.AsNoTracking().Where(u => !u.IsLocalOwner).OrderBy(u => u.NormalizedUsername).ToListAsync(ct);
-        return users.Select(AdminUserDto.From).ToList();
+        var withContent = await Accounts.ContentOwnersAsync(db, null, ct);
+        return users.Select(u => AdminUserDto.From(u, withContent.Contains(u.Id))).ToList();
     }
 
     [HttpPost]
@@ -45,14 +46,20 @@ public sealed class AdminUsersController(
         var user = await accounts.CreateAsync(body.Username, body.DisplayName, body.Password, body.Role!, ct);
         activity.Record(HttpContext, "user.created", user.Username, new { role = user.Role });
         await db.SaveChangesAsync(ct);
-        return StatusCode(StatusCodes.Status201Created, AdminUserDto.From(user));
+        return StatusCode(StatusCodes.Status201Created, AdminUserDto.From(user, hasContent: false));
     }
 
     [HttpPatch("{id:guid}")]
     public async Task<AdminUserDto> Update(Guid id, [FromBody] UpdateUserRequest body, CancellationToken ct)
     {
         await using var _ = await AdminChangeGate.EnterAsync(ct);
-        return await UpdateCoreAsync(id, body, ct);
+        // SQLite transactions start IMMEDIATE (write lock), so nothing can be saved between the content check and the role change. A
+        // content request of that account that authenticated just before the change could still save afterwards; that rare case is
+        // corrected at the next start (AdminContentCleanup)
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var result = await UpdateCoreAsync(id, body, ct);
+        await transaction.CommitAsync(ct);
+        return result;
     }
 
     private async Task<AdminUserDto> UpdateCoreAsync(Guid id, UpdateUserRequest body, CancellationToken ct)
@@ -76,9 +83,24 @@ public sealed class AdminUsersController(
             throw ApiException.Conflict("user.self_demote", "You cannot remove your own administrator role.");
         }
         if (self && body.Disabled == true) throw ApiException.Conflict("user.self_disable", "You cannot disable your own account.");
+        var hasContent = await accounts.HasContentAsync(user.Id, ct);
+        if (body.Role == Roles.Admin && user.Role != Roles.Admin && hasContent)
+        {
+            throw ApiException.Conflict("user.role_has_content",
+                "This account has application data of its own and therefore cannot become an admin account.");
+        }
 
         if (body.DisplayName is not null && body.DisplayName.Trim() != user.DisplayName)
         {
+            // The master profile created automatically from the display name follows the rename; otherwise its names would no longer
+            // match the display name and the account would count as having content (Accounts.ContentOwnersAsync)
+            var profile = await db.Profiles.FirstOrDefaultAsync(p => p.UserId == user.Id, ct);
+            // Only while the account has no content at all: a profile the person filled in keeps its names even if they equal the display name
+            if (!hasContent && profile is not null && Accounts.IsAutoNamed(profile, user.DisplayName))
+            {
+                (profile.FirstName, profile.LastName) = Accounts.SplitDisplayName(body.DisplayName);
+                profile.UpdatedAt = time.GetUtcNow().UtcDateTime;
+            }
             activity.Record(HttpContext, "user.updated", user.Username, new { displayName = new { from = user.DisplayName, to = body.DisplayName.Trim() } });
             user.DisplayName = body.DisplayName.Trim();
         }
@@ -97,7 +119,7 @@ public sealed class AdminUsersController(
         user.UpdatedAt = time.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(ct);
         if (disabledNow) await sessions.RevokeAllAsync(user.Id, "user_disabled", null, ct);
-        return AdminUserDto.From(user);
+        return AdminUserDto.From(user, hasContent);
     }
 
     [HttpPost("{id:guid}/reset-2fa")]
@@ -107,7 +129,7 @@ public sealed class AdminUsersController(
         await twoFactor.DisableAsync(user, ct);
         activity.Record(HttpContext, "twofactor.reset", user.Username);
         await db.SaveChangesAsync(ct);
-        return AdminUserDto.From(user);
+        return AdminUserDto.From(user, await accounts.HasContentAsync(user.Id, ct));
     }
 
     [HttpPost("{id:guid}/password")]

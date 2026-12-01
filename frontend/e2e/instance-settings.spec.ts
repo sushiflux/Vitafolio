@@ -28,7 +28,7 @@ interface Rescue {
   stepUpCode: string
 }
 
-/** Cleanup that works in every state: the owner, who has no second factor, is locked out while the requirement is on. */
+/** Cleanup that works in every state: the shared administrator, who has no second factor, is locked out while the requirement is on. */
 async function putBack(page: Page, rescue?: Rescue) {
   if (rescue) {
     const boss = await signInWithRecoveryCode(rescue.browser, rescue.username, rescue.recoveryCode)
@@ -110,7 +110,7 @@ test('opening the registration lets a new account register - and closing it shut
 test('"two-factor for everybody" reaches signed-in people at once and leads them through the forced setup', async ({ page, browser }) => {
   await createUser(page, 'e2e-boss', { role: 'admin', displayName: 'Bea Boss' })
   await createUser(page, 'e2e-forced', { displayName: 'Fritz Forced' })
-  // A second administrator who already has two-factor can always switch the requirement off again - the owner, who has none,
+  // A second administrator who already has two-factor can always switch the requirement off again - the shared administrator, who has none,
   // is locked out by it for as long as it is on.
   const { context: boss, page: bossPage } = await signedInContext(browser, 'e2e-boss')
   const { recoveryCodes } = await enableTotp(boss)
@@ -140,7 +140,7 @@ test('"two-factor for everybody" reaches signed-in people at once and leads them
     // Nothing else is reachable until it is done - also not by address.
     await memberPage.goto('/settings')
     await expect(memberPage).toHaveURL(/\/two-factor-setup$/)
-    // The owner, who has no second factor, is held up too (the server tells it in the owner's own profile).
+    // The shared administrator, who has no second factor, is held up too (the server tells it in its own profile).
     expect((await apiOk<{ user: { mustSetupTwoFactor: boolean } }>(page, 'GET', '/api/auth/me')).user.mustSetupTwoFactor).toBe(true)
 
     // Through the setup (no password question right after sign-in) and on to the app.
@@ -158,7 +158,7 @@ test('"two-factor for everybody" reaches signed-in people at once and leads them
     expect(disable.status).toBeGreaterThanOrEqual(400)
     expect(disable.body).toMatchObject({ code: 'twofactor.required_by_admin' })
 
-    // Switched off again: the owner is free again.
+    // Switched off again: the shared administrator is free again.
     await bossPage.reload()
     await twoFactorSwitch(bossPage).click()
     await confirmStepUp(bossPage, MEMBER_PASSWORD, recoveryCodes[2]!)
@@ -171,7 +171,7 @@ test('"two-factor for everybody" reaches signed-in people at once and leads them
   }
 })
 
-test('the owner, who has no second factor, is refused by the server as soon as the requirement is on', async ({ page, browser }) => {
+test('the shared administrator, who has no second factor, is refused by the server as soon as the requirement is on', async ({ page, browser }) => {
   await createUser(page, 'e2e-boss', { role: 'admin', displayName: 'Bea Boss' })
   const { context: boss, page: bossPage } = await signedInContext(browser, 'e2e-boss')
   const { recoveryCodes } = await enableTotp(boss)
@@ -182,7 +182,7 @@ test('the owner, who has no second factor, is refused by the server as soon as t
     await bossPage.getByRole('alertdialog').getByRole('button', { name: 'Verlangen' }).click()
     await expect(twoFactorSwitch(bossPage)).toHaveAttribute('aria-checked', 'true')
 
-    // The owner's saved session is open in `page`: any request is refused until the second factor exists.
+    // The administrator's saved session is open in `page`: any request is refused until the second factor exists.
     const answer = await apiCall(page, 'GET', '/api/admin/users')
     expect(answer.status).toBe(403)
     expect(answer.body).toMatchObject({ code: 'auth.twofactor_setup_required' })

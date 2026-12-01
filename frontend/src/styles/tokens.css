@@ -5,7 +5,7 @@
  * Action-colour categories (one accent per meaning, decided up front):
  *   create   - gold    : makes something new ("+ New user")
  *   confirm  - blue    : saves / confirms / continues
- *   select   - blue tint with a gold indicator: the active tab, filter, navigation entry
+ *   select   - blue tint with a blue indicator line (the primary colour): the active tab, segment, filter, navigation entry
  *   danger   - red     : destructive actions and errors
  * Status colours (soft background + readable ink, one pair each): success (green), warning (amber), danger (red), info
  * (blue: sent, waiting, hints) and highlight (violet: milestones such as an interview, and the AI help). Neutral states
@@ -13,7 +13,7 @@
  * Toggles have their own pair (on = green, off = red) because their meaning is unrelated to the categories above.
  *
  * Look "clean and light": cards and panels are a 1px line and at most a slight surface step, never a shadow (only what floats
- * above the page - dialogs, popovers, tooltips - keeps --elev-pop). Accents are thin straight lines in --indicator (index.css).
+ * above the page - dialogs, popovers, tooltips - keeps --elev-pop). Accents are thin straight lines in --indicator, the primary blue (index.css).
  *
  * Contrast (WCAG 2.x) of the text/background pairs and of the UI parts is pinned by src/styles/tokens.test.ts for both
  * themes; change a value here and that test tells whether it still passes.
@@ -46,13 +46,19 @@
 
   --select-bg: #e3e9f6;
   --select-ink: #1b2f5e;
-  --indicator: #a27420;
+  /* Every selection / accent line is the primary colour (same value as --confirm); gold belongs to "create" only. */
+  --indicator: #2b4170;
 
   --danger: #b3261e;
   --danger-hover: #961e17;
   --danger-ink: #ffffff;
   --danger-soft: #fbeae8;
   --danger-soft-ink: #8e1b15;
+
+  /* The corner action (X of a window, trash can of a card): always a red fill with a light icon, in both themes. */
+  --corner-action-bg: #b3261e;
+  --corner-action-bg-hover: #961e17;
+  --corner-action-ink: #ffffff;
 
   --success-soft: #e4f3e8;
   --success-soft-ink: #14602e;
@@ -100,13 +106,18 @@
 
   --select-bg: #24325c;
   --select-ink: #e3eaff;
-  --indicator: #d9ae57;
+  --indicator: #93adea;
 
   --danger: #ff8f86;
   --danger-hover: #ffaaa3;
   --danger-ink: #1a0707;
   --danger-soft: #3a1a1f;
   --danger-soft-ink: #ffb4ad;
+
+  /* Not the light salmon of --danger (which needs a dark icon): a saturated red that keeps a white icon at 4.5:1 and stands out from the dark surfaces at 3:1. */
+  --corner-action-bg: #d63f36;
+  --corner-action-bg-hover: #cc3930;
+  --corner-action-ink: #ffffff;
 
   --success-soft: #16301f;
   --success-soft-ink: #86dba1;
@@ -125,4 +136,35 @@
 
   --overlay: rgb(3 6 14 / 0.7);
   --elev-pop: 0 18px 50px rgb(0 0 0 / 0.55);
+}
+
+/*
+ * The sign-in, setup, registration and reset pages sit on the brand gradient with two soft glows (primary blue, gold). It is the
+ * same in both themes, so these tokens are not part of the theme blocks above. The text directly on the gradient (wordmark,
+ * claim, version) uses --auth-ink / --auth-ink-muted; the card on top is frosted glass of the theme's own surface and keeps the
+ * theme's ink. tokens.test.ts pins the contrast against the brightest point of the gradient.
+ */
+:root {
+  --auth-bg-from: #0b1530;
+  --auth-bg-to: #1b2f5e;
+  --auth-glow-blue: rgb(107 140 230 / 0.38);
+  --auth-glow-gold: rgb(217 174 87 / 0.3);
+  --auth-ink: #f3eee2;
+  --auth-ink-muted: #cdd4e8;
+}
+
+/*
+ * Channel colours: the symbol of a build (alpha = nightly, beta) as text and thin outline on the page and on cards, in the
+ * About page, the update slot and the update window. Release and development builds use the neutral ink. 4.5:1 or more
+ * against bg, bg-sunken, surface and surface-2 of the theme (pinned by channelTokens.test.ts).
+ */
+:root,
+[data-theme='light'] {
+  --channel-nightly: #5b3fa8;
+  --channel-beta: #8a4b00;
+}
+
+[data-theme='dark'] {
+  --channel-nightly: #c0a8ff;
+  --channel-beta: #f0b060;
 }

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import i18n from 'i18next'
-import { Route, Routes } from 'react-router'
+import { Route, Routes, useLocation } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../i18n'
 import { ApiError } from '../../api/client'
@@ -37,12 +37,26 @@ function application(index: number, overrides: Partial<ApplicationListItem> = {}
 
 const THREE = [application(1, { hasArchivedPdf: true }), application(2), application(3, { dossierFileName: null })]
 
-function renderExport() {
+/** Shows the address the page works on, so a test can read what the page put into it. */
+function AddressProbe() {
+  return <span data-testid="address">{useLocation().search}</span>
+}
+
+function renderExport(route = '/') {
   return renderInApp(
     <Routes>
-      <Route path="/" element={<ApplicationsExport />} />
+      <Route
+        path="/"
+        element={
+          <>
+            <ApplicationsExport />
+            <AddressProbe />
+          </>
+        }
+      />
       <Route path="/applications" element={<p>tracker page</p>} />
     </Routes>,
+    { route },
   )
 }
 
@@ -208,6 +222,9 @@ describe('the download', () => {
 
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent('Der Download konnte nicht erstellt werden.')
+    // The server's own text is in the technical details, behind the arrow
+    expect(dialog).not.toHaveTextContent('Anlage 3 nicht lesbar')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Details' }))
     expect(dialog).toHaveTextContent('Anlage 3 nicht lesbar')
     expect(saveBlob).not.toHaveBeenCalled()
   })
@@ -219,5 +236,34 @@ describe('the download', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ansehen: Firma 1 – Stelle 1' }))
     expect(await screen.findByRole('dialog', { name: 'Firma 1 – Stelle 1' })).toBeInTheDocument()
     await waitFor(() => expect(applicationsApi.getPreview).toHaveBeenCalledWith('app1', expect.anything()))
+  })
+
+  it('keeps the open preview in the address while it is open and removes it when it closes', async () => {
+    vi.mocked(applicationsApi.getPreview).mockResolvedValue({ blob: new Blob(['%PDF']), source: 'archived' })
+    renderExport()
+    await screen.findByTestId('export-table')
+    fireEvent.click(screen.getByRole('button', { name: 'Ansehen: Firma 1 – Stelle 1' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Firma 1 – Stelle 1' })
+    expect(screen.getByTestId('address')).toHaveTextContent('preview=app1')
+
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Schließen' })[0]!)
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByTestId('address').textContent).not.toContain('preview=')
+  })
+
+  it('opens the preview of "?preview=" again after a reload', async () => {
+    vi.mocked(applicationsApi.getPreview).mockResolvedValue({ blob: new Blob(['%PDF']), source: 'archived' })
+    renderExport('/?preview=app2')
+
+    expect(await screen.findByRole('dialog', { name: 'Firma 2 – Stelle 2' })).toBeInTheDocument()
+  })
+
+  it('drops a preview of the address whose application is gone', async () => {
+    renderExport('/?preview=gone')
+    await screen.findByTestId('export-table')
+
+    await waitFor(() => expect(screen.getByTestId('address').textContent).not.toContain('preview='))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

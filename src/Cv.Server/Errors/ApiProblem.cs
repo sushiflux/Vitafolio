@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Cv.Server.Data;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.WebUtilities;
 
@@ -16,7 +17,8 @@ public sealed class FieldError(string code, IReadOnlyDictionary<string, object?>
 
 /// <summary>
 /// The error body of every API error: RFC 7807 ProblemDetails plus <c>code</c> (stable identifier the UI translates), <c>params</c>,
-/// field <c>errors</c> and <c>traceId</c>. <c>detail</c> is an English fallback text. Never contains stack traces or internals.
+/// field <c>errors</c> and <c>traceId</c>. <c>detail</c> is an English fallback text. Never contains stack traces. The raw text of an unexpected
+/// error (<c>technical</c>: exception type and message) is only sent to a signed-in admin, see <see cref="ApiExceptionHandler"/>.
 /// </summary>
 public sealed class ProblemBody
 {
@@ -34,6 +36,10 @@ public sealed class ProblemBody
     public IReadOnlyDictionary<string, IReadOnlyList<FieldError>>? Errors { get; init; }
 
     public string? TraceId { get; init; }
+
+    /// <summary>Raw exception type and message of an unexpected error; set for admins only, never a stack trace.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Technical { get; init; }
 }
 
 /// <summary>Thrown by controllers and services; turned into a <see cref="ProblemBody"/> by <see cref="ApiExceptionHandler"/>.</summary>
@@ -77,8 +83,15 @@ public static class ApiProblem
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
     };
 
+    /// <summary>
+    /// The id the answer carries as <c>traceId</c> and the 500 log line carries as "Fehler-ID": one function, so the two can never differ
+    /// and a user's copied message leads straight to the log line.
+    /// </summary>
+    public static string TraceIdOf(HttpContext context) => Activity.Current?.Id ?? context.TraceIdentifier;
+
     public static ProblemBody Create(HttpContext context, int status, string code, string detail,
-        IReadOnlyDictionary<string, object?>? parameters = null, IReadOnlyDictionary<string, IReadOnlyList<FieldError>>? errors = null) => new()
+        IReadOnlyDictionary<string, object?>? parameters = null, IReadOnlyDictionary<string, IReadOnlyList<FieldError>>? errors = null,
+        string? technical = null) => new()
     {
         Status = status,
         Title = code == "validation.failed" ? "Validation failed" : ReasonPhrases.GetReasonPhrase(status),
@@ -86,22 +99,46 @@ public static class ApiProblem
         Code = code,
         Params = parameters ?? new Dictionary<string, object?>(),
         Errors = errors,
-        TraceId = Activity.Current?.Id ?? context.TraceIdentifier,
+        TraceId = TraceIdOf(context),
+        Technical = technical,
     };
 
     /// <summary>Writes a problem response (middleware, authentication handler, rate limiter).</summary>
     public static async Task WriteAsync(HttpContext context, int status, string code, string detail,
-        IReadOnlyDictionary<string, object?>? parameters = null, IReadOnlyDictionary<string, IReadOnlyList<FieldError>>? errors = null)
+        IReadOnlyDictionary<string, object?>? parameters = null, IReadOnlyDictionary<string, IReadOnlyList<FieldError>>? errors = null,
+        string? technical = null)
     {
         if (context.Response.HasStarted) return;
         context.Response.StatusCode = status;
         context.Response.ContentType = "application/problem+json";
         context.Response.Headers.CacheControl = "no-store";
-        await JsonSerializer.SerializeAsync(context.Response.Body, Create(context, status, code, detail, parameters, errors), Json, context.RequestAborted);
+        await JsonSerializer.SerializeAsync(context.Response.Body, Create(context, status, code, detail, parameters, errors, technical), Json, context.RequestAborted);
+    }
+
+    private const int MaxTechnicalChars = 2000;
+    private const int MaxTechnicalDepth = 4;
+
+    /// <summary>
+    /// The raw text of an exception for an admin: type and message, then the same of each inner exception (the real cause is often in there).
+    /// Never the stack trace - that stays in the server log. Cut to a fixed length.
+    /// </summary>
+    internal static string DescribeException(Exception exception)
+    {
+        var parts = new List<string>();
+        for (var current = exception; current is not null && parts.Count < MaxTechnicalDepth; current = current.InnerException)
+        {
+            parts.Add($"{current.GetType().FullName}: {current.Message}");
+        }
+        var text = string.Join(" -> ", parts);
+        return text.Length <= MaxTechnicalChars ? text : text[..MaxTechnicalChars] + "...";
     }
 }
 
-/// <summary>Every unhandled exception becomes a problem response: <see cref="ApiException"/> as given, anything else as a 500 without details.</summary>
+/// <summary>
+/// Every unhandled exception becomes a problem response: <see cref="ApiException"/> as given, anything else as a 500 with a fixed text and a
+/// <c>traceId</c> that the log line of the exception carries too. Only a signed-in admin also gets <c>technical</c> (exception type and message):
+/// both modes have several accounts, so the raw text is never meant for a normal account or an anonymous caller.
+/// </summary>
 public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
@@ -117,9 +154,13 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
             case OperationCanceledException when context.RequestAborted.IsCancellationRequested:
                 return true;
             default:
-                logger.LogError(exception, "Unerwarteter Fehler bei {Method} {Path}", context.Request.Method, context.Request.Path);
+                logger.LogError(exception, "Unerwarteter Fehler bei {Method} {Path} (Fehler-ID {TraceId})",
+                    context.Request.Method, context.Request.Path, ApiProblem.TraceIdOf(context));
+                var technical = context.User.Identity?.IsAuthenticated == true && context.User.IsInRole(Roles.Admin)
+                    ? ApiProblem.DescribeException(exception)
+                    : null;
                 await ApiProblem.WriteAsync(context, StatusCodes.Status500InternalServerError, "server.error",
-                    "An unexpected error occurred on the server.");
+                    "An unexpected error occurred on the server.", technical: technical);
                 return true;
         }
     }

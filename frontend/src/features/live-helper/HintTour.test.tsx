@@ -119,6 +119,14 @@ describe('HintTour', () => {
     expect(onOpenHandbook).toHaveBeenCalledTimes(1)
   })
 
+  it('offers no link to the introduction where there is none (an admin has no introduction)', async () => {
+    control('applications-new')
+    renderHints({ onShowIntro: undefined })
+    await screen.findByRole('dialog')
+    expect(screen.queryByRole('button', { name: 'Einführung zeigen' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Handbuch öffnen' })).toBeInTheDocument()
+  })
+
   it('speaks English as well', async () => {
     await applyLanguage('en')
     control('applications-new')

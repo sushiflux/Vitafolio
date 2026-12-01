@@ -14,7 +14,7 @@ import {
   field,
   listBackups,
   openApp,
-  OWNER,
+  ADMIN,
   readBackupSettings,
   removeUsers,
   uploadBackupApi,
@@ -232,7 +232,7 @@ test('download: the step-up dialog refuses a wrong password in place and then ha
   await expect(confirm).toBeVisible()
 
   const download = page.waitForEvent('download')
-  await confirm.locator('input[name="reauthPassword"]').fill(OWNER.password)
+  await confirm.locator('input[name="reauthPassword"]').fill(ADMIN.password)
   await page.getByTestId('reauth-confirm').click()
   const file = await download
   expect(file.suggestedFilename()).toMatch(/^vitafolio-backup-\d{4}-\d{2}-\d{2}-\d{4}\.zip$/)

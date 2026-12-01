@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from 'i18next'
 import { MemoryRouter } from 'react-router'
@@ -22,6 +22,9 @@ const bootstrap: Bootstrap = {
   mode: 'server',
   setupRequired: false,
   setupTokenRequired: false,
+  hasAccounts: true,
+  setupCreatesPersonAccount: false,
+  legacyOwnerName: null,
   registrationOpen: true,
   rules: {
     username: { minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9._-]+$' },
@@ -31,18 +34,48 @@ const bootstrap: Bootstrap = {
   languages: ['de', 'en'],
 }
 
-function renderPage() {
+function renderPage(overrides: Partial<Bootstrap> = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <AppStateProvider value={{ bootstrap, session: { user: null, twoFactorSetupRequired: false } }}>
+        <AppStateProvider value={{ bootstrap: { ...bootstrap, ...overrides }, session: { user: null, twoFactorSetupRequired: false } }}>
           <LoginPage />
         </AppStateProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
 }
+
+describe('LoginPage: no admin account yet', () => {
+  it('shows a notice with the way to the setup while the instance has accounts but no admin', () => {
+    renderPage({ setupRequired: true, hasAccounts: true })
+    const notice = screen.getByTestId('login-no-admin')
+    expect(notice).toHaveTextContent('Noch kein Admin-Konto')
+    expect(notice).toHaveTextContent('Einrichtungscode steht im Protokoll des Servers')
+    expect(within(notice).getByRole('link', { name: 'Zur Einrichtung' })).toHaveAttribute('href', '/setup')
+    // The form itself stays usable.
+    expect(screen.getByRole('button', { name: 'Anmelden' })).toBeInTheDocument()
+  })
+
+  it('shows nothing of the kind once there is an admin, and in the desktop program (which goes to the setup instead)', () => {
+    const { unmount } = renderPage()
+    expect(screen.queryByTestId('login-no-admin')).toBeNull()
+    unmount()
+    renderPage({ mode: 'desktop', setupRequired: true })
+    expect(screen.queryByTestId('login-no-admin')).toBeNull()
+  })
+})
+
+describe('LoginPage: registration', () => {
+  it('links to the registration where it is open (always in the desktop program), not where it is closed', () => {
+    const { unmount } = renderPage({ mode: 'desktop', registrationOpen: true })
+    expect(screen.getByRole('link', { name: 'Registrieren' })).toHaveAttribute('href', '/register')
+    unmount()
+    renderPage({ registrationOpen: false })
+    expect(screen.queryByRole('link', { name: 'Registrieren' })).toBeNull()
+  })
+})
 
 describe('LoginPage: too many attempts', () => {
   it('stands in the flow in reserved room and does not cover the links below the form', async () => {

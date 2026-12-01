@@ -16,8 +16,8 @@ const NAME = 'Erika Mustermann'
 const introDialog = (page: Page) => page.getByRole('dialog', { name: /Willkommen bei/ })
 const hintCard = (page: Page) => page.getByTestId('hint-card')
 const spot = (page: Page) => page.getByTestId('hint-spot')
-/** The "?" button in the sidebar. */
-const helpButton = (page: Page) => page.getByTestId('open-help')
+/** The "?" button in the page header (next to the book). */
+const helpButton = (page: Page) => page.getByTestId('page-help-hints')
 
 /** Opens a page of the app, forgets what the helper has seen as asked, and loads it again like a browser would. */
 async function startAs(member: Member, path: string, state: Parameters<typeof setHelperState>[1]) {

@@ -1,9 +1,10 @@
 {
   "name": "Vitafolio",
-  "company": "SushiFlux Development",
+  "company": "SushiFlux",
   "previousCompanies": [
-    "SushiFlux Develop"
+    "SushiFlux Develop",
+    "SushiFlux Development"
   ],
-  "repository": "SushiFlux-Development/Vitafolio",
+  "repository": "sushiflux/Vitafolio",
   "branch": "master"
 }

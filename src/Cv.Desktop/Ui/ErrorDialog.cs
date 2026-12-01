@@ -78,7 +78,8 @@ internal sealed class ErrorWindow : Form
         FormBorderStyle = FormBorderStyle.Sizable;
         MaximizeBox = false;
         MinimizeBox = false;
-        ShowInTaskbar = true;
+        // A test run of the real program shows no taskbar button (see DevMonitor.TestWindowInactive)
+        ShowInTaskbar = !DevMonitor.TestWindowInactive;
         KeyPreview = true;
         ClientSize = new Size(680, 440);
         MinimumSize = SizeFromClientSize(new Size(520, 340));
@@ -191,7 +192,8 @@ internal sealed class ErrorWindow : Form
         get
         {
             var cp = base.CreateParams;
-            if (DevMonitor.Active) cp.ExStyle |= 0x08000000;
+            if (DevMonitor.Active) cp.ExStyle |= DevMonitor.NoActivateStyle;
+            cp.ExStyle = DevMonitor.InactiveExStyle(cp.ExStyle, DevMonitor.TestWindowInactive);
             return cp;
         }
     }

@@ -33,7 +33,6 @@ const MAIN_ENTRIES: readonly Omit<Entry, 'active'>[] = [
 const HELP_ENTRIES: readonly Omit<Entry, 'active'>[] = [
   { icon: 'sparkles', labelKey: 'nav.aiSettings' },
   { icon: 'book', labelKey: 'nav.handbook' },
-  { icon: 'help', labelKey: 'liveHelper.helpButton' },
   { icon: 'settings', labelKey: 'nav.settings' },
 ]
 
@@ -45,7 +44,7 @@ const STEPS: readonly Step[] = [
   { id: 'letter', icon: 'files', entries: activate(MAIN_ENTRIES, 'nav.coverLetters') },
   { id: 'applications', icon: 'briefcase', entries: activate(MAIN_ENTRIES, 'nav.applications') },
   { id: 'guide', icon: 'compass', entries: activate(MAIN_ENTRIES, 'nav.guide') },
-  { id: 'help', icon: 'help', entries: activate(HELP_ENTRIES, 'liveHelper.helpButton') },
+  { id: 'help', icon: 'help', entries: activate(HELP_ENTRIES, 'nav.handbook') },
 ]
 
 const POINTS = [1, 2, 3] as const
@@ -210,7 +209,7 @@ export function IntroTour({ open, onClose, onGoToProfile, onOpenHandbook }: Intr
                 {step.entries.map((entry) => (
                   <li
                     key={entry.labelKey}
-                    className={`flex items-center gap-3 px-3 py-2 text-sm ${entry.active ? 'accent-start font-semibold text-ink [--accent-inset:0.375rem]' : 'font-medium text-ink-muted'}`}
+                    className={`flex items-center gap-3 px-3 py-2 text-sm ${entry.active ? 'accent-start font-semibold text-ink' : 'font-medium text-ink-muted'}`}
                   >
                     <Icon name={entry.icon} size={18} className="shrink-0" />
                     <span className="min-w-0">{t(entry.labelKey)}</span>

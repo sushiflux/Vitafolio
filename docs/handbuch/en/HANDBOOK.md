@@ -3,10 +3,10 @@ title: Vitafolio
 subtitle: Handbook
 tagline: Install, configure, secure, and create perfect job applications – how to use Vitafolio step by step.
 version: Beta (v2026.11)
-date: 2026-11-09
+date: 2026-11-30
 status: Beta
 classification: Public
-copyright: © 2026 SushiFlux Development
+copyright: © 2026 SushiFlux
 lang: en
 ---
 
@@ -31,10 +31,11 @@ This handbook describes the **current version** of Vitafolio. Here is what you c
   chat. Vitafolio replaces name, contact details and address with placeholders beforehand (Chapter 11).
 - **Two forms:** Vitafolio runs as a Windows program or as a Docker container on your home server (for example Unraid, a NAS
   or a Linux computer).
-- **Accounts and security (Docker version):** Several people each have an account. Add to that two-factor sign-in, an activity
-  log and an emergency access for the administrator.
+- **Accounts and security:** In both forms every person has their own account with a password and sees only their own data.
+  An administrator account manages the app (accounts, settings, backups, updates) but has no application data of its own.
+  Add to that two-factor sign-in, an activity log and an emergency access for the administrator.
 - **Backups and updates:** Backups run on a schedule and can be downloaded and restored. Vitafolio reports new versions. On
-  Windows you install them with one click.
+  Windows it downloads an update by itself in the background, and you start the installation with one click.
 
 ## 1.1 How to use this handbook
 
@@ -42,7 +43,8 @@ You do not have to read it from start to finish. Pick your goal:
 
 | I want to … | Read |
 |---|---|
-| install Vitafolio on my Windows PC | Chapters 2 and 3, then 7 to 11 and 16 to 18 |
+| install Vitafolio on my Windows PC | Chapters 2 and 3, then 5 to 18 |
+| start the Windows program for the first time after an update (new: sign-in) | Section 5.3 |
 | run Vitafolio on my home server (Docker, Unraid, NAS) | Chapters 2 and 4, then 5 to 17 |
 | build my master profile and CV | Chapter 8 |
 | write a cover letter | Chapter 9 |
@@ -70,12 +72,20 @@ Vitafolio comes in two forms. Both have the same interface. They differ in how y
 | | Windows program | Docker version |
 |---|---|---|
 | How do you use it? | Like any program: its own window | In a web browser, at an address |
-| For whom? | one person at one PC | one or more people, at home or – with your own HTTPS – on the road |
-| Sign-in? | no, your Windows account protects it | yes, with username and password |
-| Two-factor, user management, log? | no | yes |
-| Reachable from | this PC only | everybody who can reach the server and has an account |
+| For whom? | one or more people at one PC, each with their own account | one or more people, at home or – with your own HTTPS – on the road |
+| Sign-in? | yes, with username and password. It ends when you close the program. | yes, with username and password |
+| Two-factor, user management, log? | yes | yes |
+| Registering yourself on the sign-in page | always possible | normally off; the administrator switches it on |
+| Reachable from | this PC only, and only from the program window | everybody who can reach the server and has an account |
 | Data lives | in a folder on this PC | in the data folder of the container |
-| Updating | with one click in the app (Chapter 16) | by hand: update the container (Chapter 16) |
+| Updating | Vitafolio downloads the update itself, you trigger the restart with one click (Chapter 16) | by hand: update the container (Chapter 16) |
+
+In both forms there are two kinds of accounts:
+
+- **Person account (role "User"):** This is where you work on your applications. You see only your own data.
+- **Administrator account (role "Administrator"):** It only manages the app: accounts, settings, backups, updates and the
+  activity log. It has **no application data of its own** and does not see the applications of other accounts either. Whoever
+  writes applications needs a person account of their own for that.
 
 In short:
 
@@ -114,25 +124,28 @@ In short:
 ## 3.3 The first start
 
 At start you first see a loading view with the text "Starting the local server …" (in German Windows: "Der lokale Server
-wird gestartet …"). Then the app opens. You do not have to sign in. Continue with Chapter 7.
+wird gestartet …"). Then the app opens. At the very first start you create the administrator account and your own account.
+Section 5.2 explains that. If you used Vitafolio before sign-in was introduced, read Section 5.3: your existing data is kept.
+After that you sign in with your account at every start (Chapter 6).
 
 If Vitafolio is already running and you start it again, no second window opens. Instead the running window comes to the
 front.
 
 ## 3.4 Updating and removing
 
-Vitafolio reports new versions itself and installs them when you click (Chapter 16). You do not have to fetch the setup file
-by hand every time.
+Vitafolio reports new versions itself, downloads them in the background and installs them when you click (Chapter 16). You do
+not have to fetch the setup file by hand every time.
 
 You can uninstall Vitafolio like any program in the Windows settings under "Apps".
 
 **Your data stays when you uninstall.** It is kept apart from the program in a folder of its own (see Chapter 18). If you
 install Vitafolio again later, you find your data again. If you want to **get rid of the data completely**, delete this
-folder after uninstalling: `%LOCALAPPDATA%\SushiFlux Development\Vitafolio`.
+folder after uninstalling: `%LOCALAPPDATA%\SushiFlux\Vitafolio`.
 
 > [!NOTE]
-> Earlier test versions kept the data folder under `%LOCALAPPDATA%\SushiFlux Develop\Vitafolio`. The program moves such a
-> folder into the new one itself at the first start. You do not have to do anything.
+> Earlier test versions kept the data folder under `%LOCALAPPDATA%\SushiFlux Develop\Vitafolio` or
+> `%LOCALAPPDATA%\SushiFlux Development\Vitafolio`. The program moves such a folder into the new one itself at the first start. You
+> do not have to do anything.
 
 > [!TIP]
 > Before a reinstall or an uninstall, download a backup anyway and keep it **outside** the Vitafolio data folder (for
@@ -145,31 +158,33 @@ folder after uninstalling: `%LOCALAPPDATA%\SushiFlux Development\Vitafolio`.
 - A computer that runs Docker (Unraid, a NAS with container support, or a Linux server).
 - A folder for the data on a **local drive** of that computer. Do not put it on a network share. Vitafolio's database is a
   single file, and file locks are not reliable over the network. On Unraid, a folder on the cache or in a pool is suitable,
-  for example `/mnt/cache/appdata/vitafolio`.
-- You do not need an account to start. You create the first account in the browser (Chapter 5).
+  for example `/mnt/cache/appdata/vitafolio`. With Docker Compose, Docker creates the data area itself on the local drive
+  (Section 4.2).
+- You do not need an account to start. You create the administrator account in the browser (Chapter 5).
 
 ## 4.2 With Docker Compose (Linux, NAS)
 
 **Docker Compose** reads a small text file that says how the container should run.
 
 1. Create a folder for Vitafolio on the computer, for example `vitafolio`.
-2. In it, create a file `docker-compose.yml` with this content:
+2. In it, create a file `docker-compose.yml` with this content. The same file is in the project on GitHub as a template:
 
 ```
+name: vitafolio
+
 services:
-  vitafolio:
-    image: ghcr.io/sushiflux-development/vitafolio:latest
-    container_name: vitafolio
-    restart: unless-stopped
+  app:
+    image: ghcr.io/sushiflux/vitafolio:latest
     ports:
-      - "8080:8080"
+      - "${APP_PORT:-8080}:8080"
     environment:
-      PUID: "1000"
-      PGID: "1000"
-      TZ: "Europe/Berlin"
+      PUID: "${PUID:-99}"
+      PGID: "${PGID:-100}"
+      TZ: "${TZ:-Europe/Berlin}"
+      BACKUP_DIR: /backups
     volumes:
-      - ./daten:/data
-    stop_grace_period: 40s
+      - data:/data
+      - ${BACKUP_PATH:-./backups}:/backups
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -183,17 +198,54 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
+    stop_grace_period: 40s
+    restart: unless-stopped
+
+volumes:
+  data:
 ```
 
-3. Adjust `PUID` and `PGID` (see Section 4.5) and set `TZ` to your time zone.
-4. Start the container in this folder with `docker compose up -d`.
-5. In the browser, open `http://` and the address of the computer, then `:8080`. Example: `http://192.168.1.20:8080`.
+3. If the defaults do not suit you, create a second file named `.env` next to it. All entries are optional:
+
+| Entry | Meaning | Default |
+|---|---|---|
+| `APP_PORT` | The port on the computer under which you open Vitafolio. Inside the container it always stays 8080. | 8080 |
+| `BACKUP_PATH` | The folder on the computer that holds the backups. Use a folder that is meant **only** for Vitafolio backups (see below). | `./backups` next to the file |
+| `PUID`, `PGID` | Number of the user and the group that own data and backups (Section 4.5). On an ordinary Linux computer use your own numbers. | 99 and 100 |
+| `TZ` | Your time zone | Europe/Berlin |
+
+An example of an `.env` file on a Linux computer:
+
+```
+PUID=1000
+PGID=1000
+TZ=Europe/Berlin
+BACKUP_PATH=/mnt/backup/vitafolio
+```
+
+4. Start the container in this folder with `docker compose up -d`. At the first start Docker downloads the package.
+5. In the browser, open `http://` and the address of the computer, then `:8080` (or your `APP_PORT`). Example: `http://192.168.1.20:8080`.
+
+**What is where?** The data (database, keys, documents) is in the **volume** `data`. A volume is a data area that Docker manages
+itself. It is kept even if you remove the container with `docker compose down`. Never delete it with the option `-v` unless the
+data is meant to go. The **backups** are deliberately **not** in the volume but in a folder of their own on the computer
+(`./backups` next to the file). That way they survive even if the volume is lost. Best put this folder on a different drive with
+`BACKUP_PATH`.
+
+> [!WARNING]
+> The folder in `BACKUP_PATH` must **not be a shared folder or an existing folder** that holds other files. At every start the
+> container hands this folder and its sub-folders `recent`, `daily`, `uploaded` and `incoming` to the user and group from `PUID`
+> and `PGID` and closes them to everybody else. Everything else in the folder is left alone, but you yourself might no longer
+> reach everything. Create a new, empty folder for it.
+
+If you want the data in a folder that you can open yourself, replace `data:/data` with for example `./daten:/data`
+and delete the block `volumes:` with `data:` at the bottom.
 
 The lines from `security_opt` on are a safeguard. They take all special rights away from the container except the five it
-needs at start to hand the data folder to the right user, and they make its file system read-only. It can still write in the
-folder `daten` and in `/tmp`. The line `image:` ends with the tag `latest`. It decides which versions you get (Section 16.4).
+needs at start to hand data and backup folder to the right user, and they make its file system read-only. It can still write in the
+data area, in the backup folder and in `/tmp`. The line `image:` ends with the tag `latest`. It decides which versions you get (Section 16.4).
 
-The page for creating the first account appears. Continue with Chapter 5.
+The page for creating the administrator account appears. Continue with Section 5.1.
 
 ## 4.3 On Unraid
 
@@ -219,13 +271,13 @@ Two things matter on Unraid:
   address, enter `tower` under **Allowed host names**. Otherwise Vitafolio refuses the request (Section 4.6). IP addresses and
   `localhost` always work.
 
-The template uses the image `ghcr.io/sushiflux-development/vitafolio:latest`, so finished versions only. If you want to test betas or
+The template uses the image `ghcr.io/sushiflux/vitafolio:latest`, so finished versions only. If you want to test betas or
 nightlies, choose the tag `beta` or `nightly` in Unraid under **Edit** at **Repository** (Section 16.4).
 
 **Without the template** you create the container by hand: In Unraid open the **Docker** page and create a new container.
 
 1. **Name:** `vitafolio`
-2. **Repository:** `ghcr.io/sushiflux-development/vitafolio:latest`
+2. **Repository:** `ghcr.io/sushiflux/vitafolio:latest`
 3. **Port:** container port `8080`, as host port for example also `8080`
 4. **Path:** container path `/data`, host path `/mnt/cache/appdata/vitafolio`
 5. **Variables:** `PUID` = `99`, `PGID` = `100`, `TZ` = your time zone
@@ -247,7 +299,7 @@ only need the ones you want to change.
 | `TZ` | your time zone. It decides the times of the backup schedule and the times in the log. | the container's time zone, usually UTC |
 | `ALLOWED_HOSTS` | names under which Vitafolio may be reached (see 4.6) | empty: only IP addresses and `localhost` |
 | `TRUSTED_PROXIES` | addresses of your reverse proxy (see 4.6) | empty |
-| `BACKUP_DIR` | folder for the backups | `backups` inside the data folder |
+| `BACKUP_DIR` | folder for the backups | `backups` inside the data folder. The Compose template sets `/backups`, a folder of its own on the computer. |
 
 Inside the container the data folder is always called `/data`. Mount your folder there, as in the examples above.
 
@@ -261,8 +313,9 @@ There are more settings for special cases. The double underscores are part of th
 | `RateLimits__AiServerKeyPerDay` | requests per account and day with the AI key of the server | 50 |
 
 > [!TIP]
-> Put the backups on a **different drive** than the data. To do so, set `BACKUP_DIR` to a path that you additionally mount
-> into the container. A backup on the same drive does not help if the hard disk fails.
+> Put the backups on a **different drive** than the data. The Compose template (Section 4.2) already separates the two: the
+> backups are in the folder `BACKUP_PATH`. Without the template, set `BACKUP_DIR` to a path that you additionally mount into the
+> container. A backup on the same drive does not help if the hard disk fails.
 
 ## 4.5 Data folder and permissions
 
@@ -313,18 +366,31 @@ unnoticed.
 - Going back to an **older** version is not simply possible: the app does not accept a backup from a newer version.
 - Docker shows you whether Vitafolio is "healthy". To find out, it asks the status page every 30 seconds.
 
-# 5 The first start: creating the first account
+# 5 The first start: creating the accounts
 
-This chapter applies to the Docker version. The Windows program does not have this step.
+At the very first start you set up the accounts. The page "Welcome to Vitafolio" guides you. What it looks like depends on
+the form in which you use Vitafolio:
+
+- **Docker version:** You create the administrator account (Section 5.1).
+- **Windows program, freshly installed:** You create the administrator account **and** your own account (Section 5.2).
+- **Windows program, after an update of an older version:** You create the same two accounts. Your existing data then belongs
+  to your own account (Section 5.3).
+
+An **administrator account** manages the app but has no application data of its own (Chapter 2). A **person account** is the
+account you use to work on your applications.
+
+## 5.1 Docker: creating the administrator account
 
 At the very first visit Vitafolio wants to know who the manager is. The account you create now automatically becomes
-**administrator**. An administrator manages accounts and the settings of the app.
+**administrator**. An administrator manages accounts and the settings of the app. The page points out that this account has
+no application data of its own. For your own applications you create a second, ordinary account afterwards (Section 14.2).
+If you have switched registration on, you can register yourself instead (Section 6.3).
 
 1. Open the address of Vitafolio in the browser (see Chapter 4).
 2. You see the page "Welcome to Vitafolio" (see Figure 1).
-3. Read the **setup code** from the container's log. It is shown there at every start as long as there is no account yet.
+3. Read the **setup code** from the container's log. It is shown there at every start as long as there is no administrator yet.
    On Unraid, open the menu of the container "Vitafolio" in the Docker area and choose "Logs". With Docker Compose,
-   `docker compose logs vitafolio` shows the log. The code has 28 characters in seven groups
+   `docker compose logs app` shows the log. The code has 28 characters in seven groups
    (`XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`). It is also in the file `setup-token` in the data folder.
 4. Enter the setup code in the field **Setup code**. Hyphens, spaces and upper or lower case do not matter.
 5. Enter a **username**. It has 3 to 32 characters: letters, digits, dot, underscore or hyphen. Example: `mira`.
@@ -334,7 +400,7 @@ At the very first visit Vitafolio wants to know who the manager is. The account 
 8. Enter the password once more under "Repeat password".
 9. Click **Create account**.
 
-You are signed in right away and see the main window (Chapter 7).
+You are signed in right away and see the app administration (Chapter 14).
 
 ![Creating the first account](bilder/setup.png)
 
@@ -351,22 +417,97 @@ least 12 characters." The button does not send anything as long as something is 
 > of the only administrator, you can reset it via the emergency access using a one-time code from a file in the data folder
 > (see Section 12.6).
 
+## 5.2 Windows: creating the administrator account and your own account
+
+The Windows program has no setup code. The setup can only be reached in the program window itself. No other program and no
+other Windows user on the same PC can get to it.
+
+The page has two areas: **Admin account** and **Your account**.
+
+1. Start Vitafolio. You see the page "Welcome to Vitafolio".
+2. In the area **Admin account** the username is **Administrator**. It is fixed and cannot be changed. Enter a **password**
+   with 12 to 128 characters and repeat it. You will manage the app with this account later.
+3. In the area **Your account**, enter your **display name** (1 to 64 characters).
+4. Enter a **username** (3 to 32 characters). The name "Administrator" is already taken. Do not choose it.
+5. Enter a **password** for your own account and repeat it.
+6. Click **Create account**.
+
+You are then signed in with your own account and see the overview (Chapter 7). Vitafolio checks your input while you type, as
+in Section 5.1.
+
+> [!TIP]
+> Choose two different passwords for the administrator account and your own account, and write both down in a safe place.
+> If you forget the administrator password, the emergency access helps (Section 12.6). If you forget the password of your own
+> account, the administrator sets a new one (Section 14.3).
+
+Other people who work at this PC create their own account on the sign-in page (Section 6.3). As administrator you can also
+create accounts for them (Section 14.2).
+
+## 5.3 Windows: the first start after the update
+
+Earlier versions of the Windows program had **no sign-in**: your data belonged to a local account without a password. From
+this version on the Windows program has accounts as well. That is why Vitafolio asks for the sign-in details once at the first
+start after the update.
+
+**Your existing data is not lost.** Master profile, cover letters, applications, attachments and settings then belong to your
+own account, which you name now.
+
+1. Install the update and start Vitafolio (Chapter 16). Instead of the overview you see the page "Welcome to Vitafolio" with
+   the areas **Admin account** and **Your account**.
+2. In the area **Admin account** the fixed username **Administrator** is shown. Enter a password and repeat it.
+3. In the area **Your account** a note says: "The existing data of this program belongs to this account from now on." The
+   **display name** is prefilled with the name of the former account. That was your Windows user name. You can change it.
+4. Choose a **username** and a **password** for your account and repeat the password. You will sign in with these details from now on.
+5. Click **Create account**.
+
+You are then signed in and carry on at the same place as before the update.
+
+> [!TIP]
+> Download a backup before the update (Chapter 15). That is always sensible when something fundamental changes.
+
+## 5.4 When there is no administrator left
+
+At every start, and after every restore of a backup, Vitafolio checks whether an administrator account has application data of
+its own. That happened in earlier versions: the first administrator there often wrote applications of their own. An administrator
+account with application data **becomes an ordinary account**. The data stays. The change is entered in the activity log
+("Admin account with its own data turned into a normal account") and in the server's log.
+
+If there is no active administrator afterwards, you set up a new one:
+
+- **Docker version:** Vitafolio creates a setup code again and writes it to the container's log. The existing accounts can
+  still sign in. On the sign-in page a note "No admin account yet …" with the link **Go to the setup** appears. There you create
+  the administrator account, as in Section 5.1.
+- **Windows program:** The setup appears by itself at the next start (Section 5.2). If a person account already exists, the
+  area "Your account" is missing and you only create the admin account. If an account named "Administrator" already exists
+  **without application data** (for example because another administrator demoted it), the setup takes it over (such an account does not count as your own person account, so the area "Your account" still appears): it becomes an
+  administrator account again, gets the new password, its two-factor sign-in is switched off and its sign-ins end. If the account
+  has application data, it stays untouched and the setup says that the name is taken.
+
 # 6 Signing in and out
 
-This chapter applies to the Docker version.
+This chapter applies to both forms, the Docker version and the Windows program. Every person signs in with their own account.
+The sign-in page shows **no list of the existing accounts**: only the administrator sees which accounts exist.
 
 ## 6.1 Signing in
 
-1. Open the address of Vitafolio in the browser. If you are not signed in, you see the sign-in page (see Figure 2). On the
-   left, on one third of the width, is the form. On the right, on the other two thirds, are the name of the app with a short slogan and the five features of the app as a plain list. The version number is at the very bottom.
+1. Open the address of Vitafolio in the browser; with the Windows program, start the program. If you are not signed in, you
+   see the sign-in page (see Figure 2). The page is **a single column** in the middle, on a coloured background. From top to bottom it shows the name **Vitafolio**,
+   a short slogan, a card with the form and, at the very bottom, the version number. The pages for the setup (Chapter 5), the
+   registration (Section 6.3) and the emergency access (Section 12.6) are built the same way.
 2. Enter your **username** and your **password**.
 3. Click **Sign in**.
 
 If two-factor sign-in is switched on for your account, a second step follows (Section 6.2).
 
+What you see next depends on your account: with a **person account** you land on the overview. With an **administrator
+account** you land on the app administration (Chapter 14).
+
+If a server already has accounts but no administrator (Section 5.4), a note "No admin account yet …" with the link **Go to
+the setup** appears above the form. You can still sign in.
+
 ![Signing in with username and password](bilder/anmeldung.png)
 
-At the bottom left of the sign-in page you choose the language: **Deutsch** or **English**.
+You choose the language in the card, to the right of the heading: **Deutsch** or **English**.
 
 ## 6.2 The second step: the code
 
@@ -387,34 +528,47 @@ sign-in" takes you there sooner.
 
 ## 6.3 Registering
 
-Normally the sign-in page offers no way to create an account yourself. The administrator creates accounts (Section 14.2).
-If the administrator switches registration on, "No account yet?" appears below the form with the link **Register**. There
-you enter username, display name and password, as in Chapter 5. New accounts are ordinary users, not administrators.
+Whether you can create an account yourself depends on the form:
+
+- **Windows program:** This is always possible once the setup (Chapter 5) is finished. There is no switch for it.
+- **Docker version:** Normally not. The administrator creates accounts (Section 14.2). If the administrator switches
+  registration on (Section 14.5), it works here too.
+
+When registering is possible, "No account yet?" appears below the form with the link **Register**. There you enter username,
+display name and password, as in Section 5.1. New accounts are ordinary person accounts, not administrators.
 
 ## 6.4 Signing out
 
-Click **Sign out** at the bottom of the sidebar. The button is in the area with your name.
+Click **Sign out** at the bottom of the sidebar. The button is in the area with your name. It exists in both forms, in the
+Windows program too.
 
 Before that, Vitafolio sends whatever is still on its way to be saved (Section 8.2). If that does not work, for example
 because the server cannot be reached at the moment, it asks: "Your latest input could not be saved. Signing out also deletes
 the copy in this browser, so the input will be lost." With **Sign out and discard** you sign out anyway. With **Cancel** you
-stay signed in. After signing out, all copies of your account are removed from the browser. This matters on a computer that
-several people share.
+stay signed in. After signing out, all copies of your account are removed from the browser (in the Windows program, from the program
+window). This matters on a computer that several people share.
 
 ## 6.5 How long do I stay signed in?
 
-As long as you use Vitafolio, you stay signed in. Vitafolio renews your sign-in in the background without you noticing.
-Whoever does not visit for 30 days has to sign in again. You are also signed out when an administrator disables your
+**Windows program:** Your sign-in lasts as long as the program runs. If you close it, you are signed out. At the next start you
+sign in again. That also applies after a restart caused by an update.
+
+**Docker version:** As long as you use Vitafolio, you stay signed in. Vitafolio renews your sign-in in the background without you noticing.
+Whoever does not visit for 30 days has to sign in again.
+
+In both forms you are also signed out when an administrator disables your
 account or sets a new password for you, when you change your password (on all other devices), or when a backup is
 restored.
 
 # 7 The main window and navigation
 
-After signing in (or right after launching the Windows program) you see the main window (see Figure 4). It
-shows the **Overview**:
+After signing in you see the main window (see Figure 4). This chapter describes it for a **person account**. How it looks with an
+administrator account is described at the end of the chapter.
+
+The main window shows the **Overview**:
 
 - A **welcome banner** with your name and two buttons: **New Application** and **Export** (Chapter 24).
-- In the Docker version a **warning notice** as long as two-factor sign-in is not active ("Two-factor sign-in is not active. …") with the link **Set it up now** (Section 12.2).
+- A **warning notice** as long as two-factor sign-in is not active ("Two-factor sign-in is not active. …") with the link **Set it up now** (Section 12.2).
 - If you have **no application yet**, it says **How to get started**: three steps to click (fill in the master profile, go through the guide, create the first application).
 - If a follow-up is due for an application, a slim strip **Follow-up due** appears with one line per application (up to six, the oldest due date first). **Show all** leads to the filtered list.
   If no follow-up is due, the strip is missing.
@@ -433,19 +587,20 @@ On the left is the **sidebar**. It is a menu tree: every item has an icon and a 
    - **Export:** the finished PDF files in one place (Chapter 24).
    - After a dividing line: **Guide**, a few questions, then an application plan for your situation (Chapter 23).
    - **AI Settings** (Chapter 11).
-   - **Manual**, which opens this manual in a window (Section 17.1).
-   - **Help for this page**, which shows short hints right at the controls of the open page (Section 17.4).
-   - When needed, a row **Update available** with the new version number (Chapter 16).
-2. **Your area:** At the very bottom, what applies to everything stays in view: **App administration** (for administrators of the Docker version only, Chapter 14) and
-   **Settings** with your personal settings (Chapters 12, 13, 15 and 17). Below them are your name and your role (in the Windows program "Local account").
-3. **The colour scheme switch:** It changes between "Light" and "Dark" (Chapter 13). Below it, in the Docker version, is the small button **Sign out**.
+   - **Manual**, which opens this manual in a window (Section 17.1). Help for the open page is at the top right of every page: the **book** opens the manual at the matching place (Section 17.1), the **question mark** shows short hints right at the controls of the page (Section 17.4).
+2. **Your area:** At the very bottom, what applies to you personally stays in view: **Settings** (Chapters 12, 13 and 17). Below it are your name and your role ("User").
+3. **The colour scheme switch:** It changes between "Light" and "Dark" (Chapter 13). Below it is the small button **Sign out**.
 4. **The button to collapse and expand:** It is at the top, next to the name (see below).
 5. **The info icon:** It is at the bottom right of the area with your name. Point at it and a small text names the version number. A click opens the "About" page
-   (Section 17.2).
+   (Section 17.2). As an administrator you also see a small mark on the icon that shows how an update stands (Section 16.1).
 
 The sidebar has no footer. The line "Made with ♥" and the version number are on the "About" page.
 
 On the right is the workspace with the current page.
+
+**Deleting and closing in the corner.** You delete cards, for example your cover letters and the cards of the Kanban board in the
+applications, with the red trash button in the **top right corner** of the card. Vitafolio asks first. You close windows with the
+red **X** in the same corner.
 
 **Making the sidebar narrow.** If a page needs more room, collapse the sidebar:
 
@@ -465,6 +620,23 @@ under its icon. Expand the sidebar when you want to change the section.
 > [!TIP]
 > At the first start Vitafolio shows a short **introduction**, and later once on every page small **hints**. How they work and how to
 > restart them is explained in Section 17.4.
+
+## 7.1 With an administrator account
+
+An administrator account has no application data. That is why its sidebar looks different (see Chapter 14):
+
+- After signing in, the **app administration** opens. It is the only large area. Its five tabs are listed below it as
+  sub-items (in the slim sidebar, as tabs above the page).
+- Below comes **Manual**. Help for the open page is, as everywhere, at the top right: the book and the question mark.
+- At the very bottom is **My account** instead of "Settings". There you find your personal settings: Appearance, Security
+  (password, two-factor, signed-in devices). You open the "About" page with the update notice with the info icon at the bottom of
+  the sidebar.
+- Overview, master profile, cover letters, applications, export, guide and AI settings are **missing**. If you open one of these
+  pages through an address, Vitafolio redirects you to the app administration.
+- The short **introduction** at the first start exists only for person accounts, because it presents the pages with application
+  data. The **hints** on the pages of the administration are there for you as well.
+
+If you want to write applications as an administrator, you need a second, ordinary account (Section 14.2).
 
 # 8 Your master profile and the CV
 
@@ -562,7 +734,7 @@ Your input is not lost:
 > [!NOTE]
 > The copy contains what you typed, including name and address, as plain text in your browser. It stays only as long as
 > something was not saved, and it is removed after saving and when you sign out. On a computer that several people share, sign
-> out after your work (Docker version).
+> out after your work.
 
 Two fields demand a specific format:
 
@@ -742,7 +914,7 @@ and IBM Plex Serif. All are freely licensed (SIL Open Font License) and come wit
 > [!NOTE]
 > Vitafolio **remembers** design, document language, accent colour, font, photo on or off and photo shape in your account.
 > It saves every change by itself after a short moment. You find your choice again on your next visit, also after reloading
-> and on another device (Docker version). As long as nothing has been chosen yet, you get Classic in Navy with Liberation
+> and on another device. As long as nothing has been chosen yet, you get Classic in Navy with Liberation
 > Sans, with photo, rounded, and the document language follows the language of the interface. If saving fails once, an
 > error message opens that you can copy. The next change tries again. This choice applies to the preview and the export at
 > this place. For a single application you set design and language when you create the application (Chapter 10).
@@ -828,8 +1000,8 @@ What belongs in a cover letter and what does not is explained in Section 22.7.
 
 A **Save** button is not needed: Vitafolio saves your cover letter while you type (Section 9.4).
 
-You open an existing letter with a click on its card. **Back to Overview** takes you to the list. The trash icon on a card
-deletes it after a confirmation.
+You open an existing letter with a click on its card. **Back to Overview** takes you to the list. The red trash button in the top right corner of the
+card deletes it after a confirmation.
 
 ## 9.2 The fields
 
@@ -960,7 +1132,8 @@ to the word so that you do not mix the two up.
 **List view:** a table with job and company, location, status, date, cover letter and the actions **Dossier**, **View
 Details** and **Delete**.
 
-On a card, one click opens the details. If you point at the card (or jump to it with the Tab key), two small icons
+On a card, one click opens the details. The red trash button in the top right corner of the card deletes the application after a
+confirmation. If you point at the card (or jump to it with the Tab key), two small icons
 appear: **View Dossier** and **Download Dossier**.
 
 ![The Kanban board with figures and search](bilder/tracker-board.png)
@@ -1261,8 +1434,8 @@ Vitafolio passes the job posting to the AI explicitly as **foreign text to be ev
 
 ## 11.6 AI access of the server (for administrators)
 
-In Docker operation an administrator can set up **one** AI access for all accounts. Whoever has not set up an own one can then
-work with it directly. Copy and paste always works. An own service of an account always takes precedence.
+An administrator can set up **one** AI access for all accounts, in the Docker version and in the Windows program. Whoever has not
+set up an own one can then work with it directly. Copy and paste always works. An own service of an account always takes precedence.
 
 1. Open **App administration** and the tab **Settings**.
 2. Find the area **AI access of the server** (see Figure 21).
@@ -1298,9 +1471,10 @@ released, Vitafolio says that an administrator can add the host.
 
 # 12 Protecting your account
 
-This chapter applies to the Docker version. The Windows program has no account that would need protecting.
+This chapter applies to every account, in the Docker version and in the Windows program.
 
-For this, open **Settings** in the sidebar and then the tab **Security**. It has three areas: "Change password",
+For this, open **Settings** in the sidebar (with an administrator account: **My account**) and then the tab **Security**. It
+has three areas: "Change password",
 "Two-factor sign-in" and "Signed-in devices".
 
 ## 12.1 Changing the password
@@ -1359,7 +1533,8 @@ If the administrator requires two-factor sign-in for everybody (Section 14.5), y
 
 Under "Signed-in devices" you find every sign-in of your account (see Figure 24): the device (for example "Chrome ·
 Windows"), the IP address, since when you are signed in there and when it was last used. Your present device carries the
-mark "This device".
+mark "This device". In the Windows program you only see the sign-in of this program window here. It ends when you close the
+program.
 
 Do you not recognise a sign-in? End it:
 
@@ -1373,18 +1548,23 @@ The device is signed out at once. Then change your password.
 ## 12.6 Forgot your password: the emergency access
 
 If the **only** administrator has lost the password or access to the authenticator app, there is an emergency access. It works
-only if there is exactly **one** active administrator. If there is a second one, that person sets a new password
-(Section 14.3).
+in the Docker version and in the Windows program, but only if there is exactly **one** active administrator. If there is a second
+one, that person sets a new password (Section 14.3).
+
+The emergency access applies to the **administrator account** only. If a person has forgotten their own password, the
+administrator sets a new one (Section 14.3).
 
 The emergency access issues a one-time code. You read the code from a file in the data folder. Whoever cannot do that cannot use the
-access either. That is intended.
+access either. That is intended. In the Windows program the data folder is the folder from Chapter 18
+(`%LOCALAPPDATA%\SushiFlux\Vitafolio`).
 
 1. On the sign-in page, click **Forgot password? (Administrator emergency reset)**.
 2. Click **Generate emergency code**. Vitafolio always answers the same way, however many administrators there
    are: the code is now ready if this account may use the emergency access.
-3. In the data folder of the server, open the file `emergency-token`. On Unraid it is, for example, at
-   `/mnt/cache/appdata/vitafolio/emergency-token`. The code has 28 characters in seven groups. The container's log only says
-   that a code was requested and where the file is, not the code itself.
+3. In the data folder, open the file `emergency-token`. On Unraid it is, for example, at
+   `/mnt/cache/appdata/vitafolio/emergency-token`; in the Windows program it is in the data folder (Chapter 18). The code has
+   28 characters in seven groups. The log (for a container, the container's log; for the Windows program, the folder `logs`)
+   only says that a code was requested and where the file is, not the code itself.
 4. Enter the code in the field **Emergency code from the file emergency-token**.
 5. Under **Password** and **Repeat password**, enter a new password.
 6. Click **Reset password and disable 2FA**.
@@ -1396,7 +1576,8 @@ On success Vitafolio sets the new password, switches two-factor sign-in off, end
 event in the activity log. Then sign in again and set up two-factor sign-in again if you like (Section 12.2).
 
 You can also have the code created without using the sign-in page: create an empty file `emergency-reset` in the data folder
-and restart the container. At start Vitafolio puts the code into the file `emergency-token`.
+and restart the container (with the Windows program: the program). At start Vitafolio puts the code into the file
+`emergency-token`.
 
 # 13 Look, language and date format
 
@@ -1404,10 +1585,11 @@ Open **Settings** and the tab **Appearance** (see Figure 25).
 
 - **Colour scheme:** "Light" or "Dark". At the very first start the setting of your computer decides once, after that your choice applies. You also find the switch
   at the bottom of the sidebar, in the area with your name.
-- **Language:** "Deutsch" or "English".
+- **Language:** "Deutsch" or "English". At the very first start Vitafolio follows the language of your system: if it is German,
+  it starts in German, with any other language in English.
 - **Date format:** This is how you type dates and how Vitafolio shows them (see below).
 
-All apply at once. In the Docker version your choice is also saved in your account and then applies on every device.
+All apply at once. Your choice is also saved in your account and then applies on every device you sign in with.
 
 ![Choosing colour scheme, language and date format](bilder/darstellung.png)
 
@@ -1442,11 +1624,17 @@ The messages of the Windows program itself (for example at start) follow the lan
 
 # 14 App administration
 
-This chapter applies to **administrators** of the Docker version. The app administration holds everything that concerns
-the whole app for everybody. Your personal settings are kept apart from it under "Settings". You find the app
-administration in the sidebar. It has five tabs: "Users", "Settings", "Updates" (Chapter 16), "Activity log" and "Backups" (Chapter 15).
+This chapter applies to **administrators**, in the Docker version and in the Windows program. The app administration holds
+everything that concerns the whole app for everybody. Your personal settings are kept apart from it under "My account". You find
+the app administration in the sidebar. It has five tabs: "Users", "Settings", "Updates" (Chapter 16), "Activity log" and
+"Backups" (Chapter 15). In the sidebar they are listed as sub-items of the app administration.
 
-An administrator manages accounts and the app. They see **no application data** of other people.
+An administrator manages accounts and the app. They have **no application data of their own** and see **no application data**
+of other accounts either: no master profile, no cover letters, applications or attachments.
+
+> [!NOTE]
+> There is one limit: a downloaded **backup** contains the data of all accounts. That is in the nature of a backup. This is why
+> Vitafolio asks for the password again to download, upload and restore (Chapter 15).
 
 ## 14.1 Users
 
@@ -1455,7 +1643,8 @@ The tab "Users" shows all accounts (see Figure 26) with name, role ("Administrat
 
 At the end of each row are four symbols. They show their name when you point at them. The numbers in the figure belong to these points:
 
-1. **Edit**: change display name, role and "Account active".
+1. **Edit**: change display name, role and "Account active". The role "Administrator" is locked for accounts with application
+   data (Section 14.7).
 2. **Set a new password**: assign a new password for this person.
 3. **Reset two-factor**: switch off this person's two-factor sign-in (selectable only when it is on).
 4. **Delete**: remove the account.
@@ -1465,8 +1654,9 @@ At the end of each row are four symbols. They show their name when you point at 
 ## 14.2 Adding a new user
 
 1. Click **Add user**.
-2. Enter username, display name and password, as in Chapter 5 (see Figure 27).
-3. Choose the **role**: "User" works with their own data. "Administrator" manages accounts and the app.
+2. Enter username, display name and password, as in Section 5.1 (see Figure 27).
+3. Choose the **role**: "User" works with their own application data. "Administrator" manages accounts and the app, has no
+   application data of its own and sees none of others.
 4. Click **Add**.
 5. Pass the password on to the person in a safe way. They can change it themselves afterwards (Section 12.1).
 
@@ -1493,13 +1683,15 @@ A username is unique. Upper and lower case do not matter: "Mira" and "mira" are 
 
 ## 14.5 Settings: access and AI
 
-The tab "Settings" first has the area "Access" with two switches (see Figure 28). Every change applies to the whole app at once
-and saves itself. A green switch with "On" is on, a red one with "Off" is off.
+The tab "Settings" first has the area "Access" (see Figure 28). In the Docker version it has two switches, in the Windows program only
+the second one. Every change applies to the whole app at once and saves itself. A green switch with "On" is on, a red one with
+"Off" is off.
 
-- **Registration open:** If it is on, everybody who reaches the page can create an account. Normally it stays **off**.
-  The administrator then creates accounts.
+- **Registration open** (Docker version only): If it is on, everybody who reaches the page can create an account. Normally it
+  stays **off**. The administrator then creates accounts. The Windows program has no such switch: there you can always
+  register (Section 6.3).
 - **Require two-factor for everybody:** If it is on, everybody has to set up two-factor sign-in. Whoever does not have it
-  yet is guided through the setup at the next sign-in and cannot do anything else before. For safety Vitafolio asks again
+  yet is guided through the setup at the next sign-in and cannot do anything else before, except sign out. The **Sign out** button is there in both forms, also in the Windows program. For safety Vitafolio asks again
   ("Require two-factor for everybody?") before you switch it on.
 
 ![Registration and two-factor for everybody](bilder/admin-einstellungen.png)
@@ -1507,9 +1699,10 @@ and saves itself. A green switch with "On" is on, a red one with "Off" is off.
 Two changes open Vitafolio further to strangers: **switching registration on** and **switching the two-factor requirement
 off**. Releasing an AI server counts too. For these changes Vitafolio asks for your **password** (and, if switched on for you,
 the two-factor code) again, in the window "Confirm the change". That way nobody can open the door with a stolen, still
-signed-in session. Tightening changes do not ask.
+signed-in session. Tightening changes do not ask. This applies in both forms.
 
-Further down are the areas **AI access of the server** (Section 11.6) and **Released AI servers** (Section 11.7).
+Further down is the area **AI access of the server** (Section 11.6), in both forms. In the Docker version **Released AI
+servers** follows (Section 11.7).
 
 ## 14.6 The activity log
 
@@ -1530,6 +1723,22 @@ like, details (button "Show").
 > passwords. Vitafolio slows this down automatically (Section 19.2). Check whether your server needs to be reachable from
 > the internet.
 
+## 14.7 Administrator accounts and application data
+
+An administrator account has no application data. These rules apply:
+
+- **Changing the role:** A person account becomes an administrator account only if it has **no application data yet**. What
+  counts as application data: an application, a cover letter, an attachment, an AI access of its own, or a master profile in which
+  something is entered (name, contact details, photo or a building block). An empty profile that Vitafolio creates by itself does not count.
+- **Locked role:** If an account has application data, the role "Administrator" is locked in the window "Edit". Point at it and
+  a note gives the reason: "This account has application data of its own and therefore cannot become an administrator."
+- **From administrator to user** is possible at any time as long as there is another active administrator (Section 14.3).
+- **Old administrator accounts:** If an administrator account from an earlier version has application data, it becomes an
+  ordinary account at the next start (and after restoring a backup) (Section 5.4).
+- **Pages with application data** (master profile, cover letters, applications, attachments, AI settings) are refused by
+  Vitafolio for an administrator account. The message reads: "Administrator accounts only manage the app and have no
+  application data of their own. Sign in with a normal account to work on applications."
+
 # 15 Backups
 
 A **backup** is a copy of your data. With it you get your data back if something goes wrong, for example after an accidental
@@ -1543,10 +1752,8 @@ A backup is **one single file** (a ZIP archive). It contains:
 
 The folder with the secret keys is not included (Section 15.5).
 
-You find the backups:
-
-- in the **Docker version** in the app administration (administrators only), tab "Backups",
-- in the **Windows program** under "Settings", tab "Backups".
+You find the backups in the same place in both forms: in the app administration (administrators only), tab "Backups". With
+the Windows program too, you sign in with the administrator account for this.
 
 The page has three parts: "Back up automatically", "The next 7 days" and "Backups".
 
@@ -1569,7 +1776,7 @@ Here you decide when Vitafolio backs up by itself (see Figure 30). The numbers i
      removes one.
 4. **Catch up missed backups:** If Vitafolio was not running at the planned time, the backup is made at the next start. This is
    especially useful in the Windows program: it can only back up while it is open.
-5. **Retention:** Here you decide how many backups stay:
+5. **Retention:** Here you decide how many **automatic** backups stay:
    - **Keep the latest backups:** the newest 2 to 500 (default **2**: the newest and the one before).
    - **Keep one per day (days):** the first backup of each day, for that many days, 0 to 3650 (default **0**: no daily copies).
 
@@ -1582,6 +1789,9 @@ What you should know:
   untouched.
 - **Existing installations keep their values.** If you saved a different retention earlier (for example 20 and 60), it keeps
   applying until you change it.
+- Backups that you make **by hand** ("Back up now" and "Download current state") are **never deleted by Vitafolio itself**. They
+  do not count towards the retention and do not push out an automatic backup. Only you can remove them, with **Delete**
+  (Section 15.3).
 - The two safety copies **"Before restore"** and **"Before update"** do not count towards the retention (Section 15.4 and
   Chapter 16).
 - A backup is **kept only if something has changed since the last one**. That applies to the database **and** to the files.
@@ -1610,7 +1820,7 @@ versions carry the extra mark **"Database only"**: they contain no files. The ki
 | At start | made automatically at start |
 | Before shutdown | made automatically at shutdown |
 | Scheduled | made automatically by your schedule |
-| Manual | made with the button "Back up now" |
+| Manual | made with the button "Back up now" or "Download current state". Is never deleted automatically. |
 | Before restore | the safety copy Vitafolio makes before every restore |
 | Before update | the safety copy the Windows program makes before an update |
 | Uploaded | uploaded by you |
@@ -1627,8 +1837,8 @@ Each row has **Download**, **Restore** and **Delete**.
 ![Backups: list and buttons](bilder/sicherungen.png)
 
 **Downloading:** The file is called, for example, `vitafolio-backup-2026-11-04-0200.zip`. It contains the data of **all
-accounts**, including the protected passwords. Keep it safe. In the Docker version Vitafolio therefore asks for your
-**current password** first (and the two-factor code, if it is on for you).
+accounts**, including the protected passwords. Keep it safe. Vitafolio therefore asks for your **current password**
+first (and the two-factor code, if it is on for you), in the Windows program too.
 
 **Uploading:** You can upload a `.zip` backup that you downloaded from Vitafolio, or an older `.db` file from an earlier
 version. Vitafolio checks the file thoroughly before it accepts it:
@@ -1639,12 +1849,12 @@ version. Vitafolio checks the file thoroughly before it accepts it:
 - There is an **upper limit** for size and number of files. The operator sets it (default: 16 GB and 200,000 files). If the
   file is too big, Vitafolio names the limit.
 - At most **10 uploaded backups** are possible at the same time. Delete one first if necessary.
-- In the Docker version Vitafolio asks for password and code here too.
+- Vitafolio asks for password and code here too.
 
 Afterwards the file is in the list as "Uploaded". Nothing is restored until you trigger that there. Uploaded backups are
 **never deleted automatically**.
 
-**Deleting:** With **Delete** you remove a single backup after a confirmation (in the Docker version with your password). This
+**Deleting:** With **Delete** you remove a single backup after a confirmation (with your password). This
 cannot be undone. The running app is not affected.
 
 ## 15.4 Restoring a backup
@@ -1653,7 +1863,7 @@ When you restore, you replace the current data with the state of a backup.
 
 1. In the row of the backup you want, click **Restore**.
 2. Read what will happen (see Figure 33).
-3. In the Docker version, enter your current password (and the code if needed).
+3. Enter your current password (and the code if needed).
 4. Click **Restore**.
 
 ![Restoring a backup](bilder/wiederherstellen.png)
@@ -1665,8 +1875,10 @@ This is what happens:
 - The database **and** the files (photos, signatures, attachments, dossiers) are restored. With an old "Database only"
   backup the existing files stay as they are. The dialog says so.
 - Everything created after the backup is no longer in the running app afterwards.
-- In the Docker version **everybody is signed out** and has to sign in again. You land on the sign-in page. In the Windows
-  program the window reloads.
+- **Everybody is signed out** and has to sign in again, in the Windows program too. You land on the sign-in page.
+- Afterwards Vitafolio checks the accounts as at every start (Section 5.4). If the backup comes from an older version and
+  contains an administrator account with application data, it becomes an ordinary account. If there is no administrator left
+  then, you have to set up a new one.
 - The settings of the backup module themselves also come from the backup.
 - The safety copy "Before restore" is kept until the restore has **succeeded**. After that only the newest one is kept. It is
   your way back.
@@ -1680,7 +1892,7 @@ the safety copy. Details are in the server's log.
 
 A backup file contains your data, but **not the secret keys** in the subfolder `keys` of the data folder. This is on purpose:
 the keys are never in the same file as the values they encrypt, and whoever gets hold of a backup cannot read those values.
-It affects two things of the Docker version:
+It affects two things:
 
 - **two-factor sign-in**,
 - stored **AI keys** (API keys).
@@ -1702,91 +1914,143 @@ In the **backup folder** that you see in Figure 31. It has subfolders: `recent` 
 (uploaded ones). The files are called, for example, `app-20261104-020000-scheduled.zip` (date, time, kind). Older backups from
 earlier versions end in `.db`.
 
-When tidying up, Vitafolio only deletes files with this naming pattern. It leaves everything else in the folder alone. The
+When tidying up, Vitafolio only deletes automatic backups with this naming pattern. It leaves backups made by hand and everything else in the folder alone. The
 safety copies "Before restore" and "Before update" are outside the retention: they do not count and are not deleted by normal
 tidying. Of each kind only the newest is kept. If you want to keep a backup permanently, download it and store it somewhere
 else.
 
 # 16 Updates and news
 
-Vitafolio tells you when there is a new version. How you install it depends on how you use Vitafolio.
+Vitafolio tells you when there is a new version. How you install it depends on how you use Vitafolio. Only **administrators** see
+the update notice. Person accounts see only the version number.
 
 | | Windows program | Docker version |
 |---|---|---|
-| Who sees the notice? | the person at the PC | administrators |
-| Where is the update page? | Settings, tab "Updates" | App administration, tab "Updates" |
-| Installation | with one click, Vitafolio does the rest | by hand, with the steps on the update page |
+| Who sees the notice? | administrators | administrators |
+| Where is the notice? | at the info icon in the sidebar and as a card on the "About" page (Section 17.2) | the same |
+| Where do you set up checking? | App administration, tab "Updates" | the same |
+| Installation | Vitafolio downloads the update itself in the background. You trigger the restart with one click. | by hand, with the steps in the update window |
 
 ## 16.1 Checking for updates
 
-At every start Vitafolio asks GitHub (the place where the project publishes its versions) whether there is a newer version. In
-addition you can check yourself at any time:
+Vitafolio asks GitHub (the place where the project publishes its versions) whether there is a newer version. When it does that
+by itself is your setting (see "Check for updates automatically" further down). In addition you can check yourself at any time:
 
-1. Open the update page (see Figure 34): in the Windows program **Settings**, tab **Updates**, in the Docker version **App
-   administration**, tab **Updates**.
-2. Click **Check for updates**.
-3. Read the result below the button.
+1. Sign in as administrator.
+2. At the bottom of the sidebar, click the **info icon**. It opens the "About" page. At the top is the **update card** (see
+   Figure 36).
+3. In the card, click **Check for updates**.
+4. Read the result in the card.
 
-The page shows the **installed version** and when it was last checked. The result is one of:
+The card always stays in its place and keeps its size. It says where the update stands:
 
-- **"You are running the newest version of this channel."** There is nothing to do.
-- **"New update available"** with the version number, the publication date and the release notes. **View release notes on
-  GitHub** opens the detailed page in the browser.
-- An **error message** if GitHub could not be reached. It is shown in full and can be copied.
+| The card says | What it means | What you can do |
+|---|---|---|
+| **Not checked for updates yet** | Nothing has been checked since the start. | **Check for updates** |
+| **You are running the newest version** | There is nothing to do. Below it is when it was last checked. | – |
+| **Update available** with the version number | A newer version exists. | **Details** opens the update window (see below). |
+| **Downloading update** with a percentage | Windows only: Vitafolio downloads and verifies the update. You can keep working. | **Show progress** |
+| **Update ready** | Windows only: The update is downloaded and verified. | **Restart now** (Section 16.2) |
+| **Installs when the program closes** | Windows only: You booked the update for when the program closes. | **Cancel booking** |
+| **The program is restarting** | Windows only: Your data is backed up, then the update is installed. | wait |
+| **Download failed** | The update could not be downloaded. Your version and your data are unchanged. | **Try again** |
+| **Update check failed** | The last check you started yourself failed. | **Details** shows the reason. |
 
-If there is an update, a row **Update available** with the version number also appears in the sidebar below the menu items. It has a blue line at its left edge. The tab "Updates" carries the mark "New". Only people who may look after updates see this row: in the
-Windows program that is you, in the Docker version the administrators.
+A development version never checks for updates.
 
-Checking by button is limited to once every 30 seconds. If you click more often, Vitafolio shows the last result again and
-says so. A development version never checks for updates.
+**The info icon shows the state from every other page too.** As an administrator you see a small mark at its top right:
 
-![The update page with the channel choice](bilder/updates.png)
+- a **dot:** an update is available.
+- a **ring that fills:** the update is downloading.
+- a **check mark in a circle:** the update is ready (also while it installs).
+- an **empty ring:** the update installs when the program closes.
+- a **warning triangle:** the download or the check failed.
+
+Point at the icon and the state is written next to it, for example "Info · Update available". Without a mark there is nothing to
+do. Person accounts never see a mark.
+
+Checking by button is limited to once every 30 seconds. If you click more often, Vitafolio shows the last result again. If a
+check fails, for example because GitHub cannot be reached, Vitafolio shows the full message in a window. It can be copied.
+
+**Check for updates automatically.** Open **App administration**, tab **Updates** (see Figure 34). At the top are the installed
+version with its channel, the time of the last check and the button **Check for updates now**. Below it you set when Vitafolio
+checks by itself:
+
+| Choice | The program checks … |
+|---|---|
+| **At every program start** (default) | at start and then every few hours while it runs |
+| **Daily** | at most once a day, also across a restart |
+| **Weekly** | at most once a week, also across a restart |
+| **Manually only** | never by itself. An update is only found when you check for updates. |
+
+Checking by hand works with every setting. Whether an update is ready and how it is installed is not on this page but on the "About"
+page. A link leads there.
+
+![The update settings in the app administration](bilder/updates.png)
+
+**The update window.** It opens **only from the card**, so only when there is an update: with **Details** or **Show progress**. It
+shows the installed and the new version side by side, each with the mark of its channel, plus the size of the download and the
+publication date, the progress and what is new in the new version. **Show all changes** opens the whole history (Section 16.5).
+With **View release notes on GitHub** you open the detailed page in the browser. With **Later** you close the window. A running
+download goes on.
 
 ## 16.2 Windows: update with one click
 
-The Windows program **never installs an update by itself**. It waits for your click. Here is how:
+The Windows program downloads an update it has found **by itself in the background** and verifies it. It **never installs it by
+itself**: you trigger that. Sign in with the administrator account for this. This is how it runs:
 
-1. Click the row **Update available** in the sidebar, or **Install update** on the update page.
-2. Read the question "Install update …?". It explains what is about to happen.
-3. If you have input that is not saved yet, Vitafolio warns you explicitly. Input in an open window is lost when the program restarts.
-   Input marked "Not saved" (Section 8.2) stays as a copy on this computer and is back after the restart. To be on the safe side, cancel
-   and wait until the status says "Saved".
-4. Click **Install**.
+1. Vitafolio finds an update. The card shows "Update available" and right after that "Downloading update". You can keep working.
+2. Vitafolio compares the fingerprint (the checksum) of the package with the published one. If it does not match, nothing is
+   installed.
+3. The card shows "Update ready". Now you have two options:
+   - **Restart now:** Vitafolio first makes a backup of your data. It is called "Before update" (see Chapter 15). If that fails,
+     nothing is installed and the update stays ready. Then Vitafolio closes, the new version is put in place and starts.
+   - **Install when closing** (in the update window): Vitafolio books the update. When you close the program some time later, it
+     first makes the backup and then installs. With **Cancel booking** you take that back. If the backup is not finished in time when
+     you close the program, Vitafolio installs nothing. At the next start a note appears: "The update booked for closing was not
+     installed because the backup before the update did not finish. Your version and your data are unchanged. The update will be
+     offered again." After that you can choose it again.
 
-Vitafolio then works through three steps and shows them in a window:
+If a **newer version** appears while an update is ready or booked, Vitafolio drops the prepared package and downloads the newer
+version. If nothing is on offer any more, for example because you changed the channel, Vitafolio also takes the booking back.
+The update window always names the version that **Restart now** really installs, and shows the changes of exactly that version.
 
-1. **Download and check the update.** Vitafolio compares the fingerprint (the checksum) of the package with the published
-   one. If it does not match, nothing is installed.
-2. **Back up your data.** The backup is called "Before update" (see Chapter 15). If it fails, nothing is installed.
-3. **Close and restart the program.** Vitafolio closes, the new version is put in place and starts.
+Do not close the program yourself during this time. Your data is kept with the new version. After the restart you sign in again,
+because a sign-in only lasts until the program is closed (Section 6.5).
 
-Do not close the program yourself during this time. Your data is kept in the new version.
+**The question before the restart.** Vitafolio asks **only if** input could be lost. The window is called "There is unsaved
+input". Input in an open window is lost when the program restarts. Input marked "Not saved" (Section 8.2) stays as a copy on this
+computer and is back after the restart. There are three buttons: **Cancel** (it is preselected), **Install when closing** and
+**Discard and restart**. If nothing is unsaved, Vitafolio does not ask and restarts at once.
 
-**If something goes wrong,** Vitafolio shows the window "Update failed" with the complete message and a button to copy it.
-Your installed version and your data are unchanged. **Try again** starts over. An older version is never installed.
+**If something goes wrong,** the card shows "Download failed". With **Details** you see the full message and can copy it. Your
+installed version and your data are unchanged. With **Try again** you start the download again, and the next check tries again by
+itself as well. An older version is never installed.
 
 Vitafolio refuses to install, for example, while a backup is running or being restored. Wait a moment then. If the program was
-not installed with the setup program, it cannot update itself. In that case you download the newest version from the releases
-page and run the setup (Section 3.2).
+not installed with the setup program, it cannot update itself. The update window then says so and points to the releases page.
+There you download the newest version and run the setup (Section 3.2).
 
 > [!NOTE]
-> The program is not digitally signed yet. For that reason Windows may show the SmartScreen warning again at the first start of
-> a new version (Section 3.2).
+> The program is not digitally signed yet. That is why Windows may show the SmartScreen warning again at the first start of a new
+> version (Section 3.2).
 
 ## 16.3 Docker, Unraid and NAS: updating by hand
 
-On a server you update the **container**, not the app itself. Vitafolio shows you the steps on the update page:
+On a server you update the **container**, not the app itself. The card says "Update available" and points out that you install the
+update yourself. **Details** opens the update window with the steps. The same steps are in the app administration, tab **Updates**,
+under "Updating the Docker container":
 
 **On Unraid:**
 
 1. In Unraid, open the **Docker** tab.
-2. At the bottom of the page, click **Check for Updates**.
+2. At the very bottom of the page, click **Check for Updates**.
 3. Next to the Vitafolio container, click **Update**. All data and settings are kept.
 
 **With Docker Compose:** In the folder with the Compose file, enter `docker compose pull` and then `docker compose up -d`.
 
 **With Docker in general:** Download the new package with the command that the update page shows. It looks like this:
-`docker pull ghcr.io/sushiflux-development/vitafolio:latest`. There is a button next to the command to copy it. Then recreate the
+`docker pull ghcr.io/sushiflux/vitafolio:latest`. There is a button next to the command to copy it. Then recreate the
 container.
 
 > [!TIP]
@@ -1795,40 +2059,47 @@ container.
 
 ## 16.4 The update channels
 
-A **channel** decides which kind of versions are offered to you. You choose it at the bottom of the update page under **Update channel**.
+A **channel** decides which kind of versions are offered to you. In the Windows program you choose it in the app administration,
+tab **Updates**, under **Update channel**. In the Docker version the same place only shows the channel (see below).
 
 | Channel | You get | Docker image tag |
 |---|---|---|
 | **Standard** (default if you choose nothing) | finished versions ("releases") only. This is the safest choice. | `latest` |
-| **Beta** | beta versions to try out and all finished versions as well. Betas may still contain errors. | `beta` |
-| **Nightly** | every change as soon as possible and all finished versions as well. Nightlies are hardly tested and may contain errors. | `nightly` |
+| **Beta** | beta versions to try out and also all finished versions. Betas may still contain errors. | `beta` |
+| **Nightly** | every change as fast as possible and also all finished versions. Nightlies are hardly tested and may contain errors. | `nightly` |
 
 A **beta** is a preliminary version for testers. A **nightly** ("overnight build") is the newest state of development. Both are
-only steps on the way to the finished version. On the beta channel you get no nightlies, on the nightly channel no betas. The
-program is never set back to an older version.
+only preliminary stages of the finished version. On the beta channel you get no nightlies, on the nightly channel no betas. You
+are never set back to an older version.
 
-If a beta or a nightly is already running, you stay in that channel until you choose something else. That way you do not fall
-out of the channel by accident when a finished version comes. You recognise a beta by the **β**, a nightly by the **α** in the
-version display (Section 17.2).
+If a beta or a nightly is already running, you stay in that channel until you choose something else. That way you do not drop out
+of later finished versions by accident. You recognise a beta by the **β**, a nightly by the **α** in the version display
+(Section 17.2).
 
 > [!WARNING]
-> With Docker and Unraid, the choice on the update page is **not** enough. It only decides which notices you see. Which
-> version Docker downloads is decided by the tag at the end of the image name, for example
-> `ghcr.io/sushiflux-development/vitafolio:beta`. In Unraid enter it under **Edit** in the field **Repository** (or in the Compose
-> file behind `image:`). The update page names the tag that belongs to your channel. The Windows program downloads the package
-> of the chosen channel by itself.
+> With Docker and Unraid the channel **cannot** be chosen in the app. The page only shows the channel your container belongs to,
+> with the image name. Which version Docker downloads is decided by the tag at the end of the image name, for example
+> `ghcr.io/sushiflux/vitafolio:beta`. If you want to change the channel, enter another tag: in Unraid under **Edit** in the field
+> **Repository**, with Docker Compose in the Compose file behind `image:`. The Windows program downloads the package of the chosen
+> channel itself.
 
 ## 16.5 "What is new"
 
-After an update, Vitafolio shows a window **New in …** at the first start with what has changed (see Figure 35). The notes are
-grouped by New, Changed, Fixed, Security and similar.
+After an update Vitafolio shows a window **New in …** at the first start with what has changed (see Figure 35). The notes are
+organised by **areas of the app**, for example master profile, applications or backups. In front of every line is a coloured mark
+with the kind of change: New, Change, Fix, Security, Removed or Deprecated. Small general improvements come last under "General".
+Administrators also see a block **For administrators** with lines that only concern running the app. Person accounts do not see
+these lines.
 
 - Close the window with **Got it**. It does not come back for this version.
-- In the Docker version this applies to each account separately.
-- The window does **not** appear on a first installation, for a new account, for development versions, and when there are no
-  notes for your version.
-- You can read the notes again at any time: on the update page with **What is new in this version**, or under "About"
-  (Section 17.2).
+- This applies to every account separately.
+- The window does **not** appear at the first installation, for a new account, for development versions, and when there are no
+  notes for your version. If there are only general small things, it does not open by itself either.
+- **Show all changes** in the window opens the whole history of your channel, newest version first. It ships with the program and
+  therefore also works without internet.
+- You can read the notes again at any time: on the "About" page (Section 17.2). As an administrator click **Show what is new**
+  there, with a person account **What is new in this version**. The app administration, tab **Updates**, has the button
+  **What is new in this version** as well.
 
 ![The window "New in …" after an update](bilder/neuerungen.png)
 
@@ -1839,26 +2110,32 @@ grouped by New, Changed, Fixed, Security and similar.
 This manual comes with Vitafolio. You read it without leaving the app:
 
 1. Click **Manual** in the sidebar.
-2. The manual opens as a PDF in a window, in the language of the interface. With the switch at the bottom you change between
-   **Deutsch** and **English**.
-3. With **Open in new tab** and **Download** you take it with you.
+2. The manual opens in a window as a page in the colours of the app, in the language of the interface. With the switch at the
+   bottom left you change between **Deutsch** and **English**.
+3. With **Download as PDF** you take it with you as a file. The button is grey if the PDF file is not included in this language.
+4. With **Close** you return to the app.
 
-If the manual is missing in your installation, Vitafolio says so and points to the releases page. There you find it as a file.
+In addition, every page has two buttons at the top right. The **book** (**Manual for this page**) opens the manual at the section that belongs to the open page. The **question mark** (**Hints for this page**) shows the hints of the page again (Section 17.4).
+
+The manual in the window is the same text as the PDF file. If the manual is missing in the chosen language in your installation, Vitafolio says "The manual is not part of this program" and points to the releases page. There you find it as a file.
 
 ## 17.2 About Vitafolio: version, licence and source code
 
-You find the page **About** in **Settings**, tab **About**. The info icon at the bottom of the sidebar leads
-there too. Point at it and a small text names the version number. The page shows (see Figure 36):
+**About** is a page of its own. You open it with the **info icon** at the bottom of the sidebar. It is in the area with your name,
+next to the button "Sign out". Point at it and a small text names the version number. The page shows (see Figure 36):
 
+- **Update card** (administrators only, at the very top): It shows whether there is an update and offers **Check for updates**
+  (Chapter 16). Below it are the links **Show what is new** and **Update settings**.
 - **Version:** for example `v2026.11.12.13.557`. That is year, month and the running number, followed by two counters. A **β** behind
   it means a beta, an **α** a nightly. A finished version has no mark. A development state carries `</>`.
 - **Licence:** Vitafolio is free software under the **AGPL-3.0**. You may read, change and pass on the source code. Whoever
   offers a changed version as a service has to offer its source code as well.
 - **Source code:** a link to the project's public page on GitHub.
-- Buttons for **What is new in this version** (Section 16.5) and **Open the manual** (Section 17.1).
+- Buttons for **What is new in this version** (Section 16.5; administrators have the link **Show what is new** at the top for it)
+  and **Open the manual** (Section 17.1).
 - Below them the line "Made with ♥".
 
-![The "About" page with version, licence and source code](bilder/ueber.png)
+![The update card on the "About" page](bilder/ueber.png)
 
 ## 17.3 Components used
 
@@ -1873,7 +2150,8 @@ Vitafolio explains itself while you use it, in two stages. Both are optional and
 **The introduction.** At the first start Vitafolio shows a small window "Welcome to Vitafolio" with six steps: what Vitafolio is, the master profile,
 the cover letter, applications and dossier, the guide and the help. With **Next** and **Back** you move between the steps, **Skip** closes the
 introduction. On some steps buttons lead on, for example **Go to the master profile** or **Open the manual**. It only opens when no other window
-(for example "New in …") is open.
+(for example "New in …") is open. An administrator account does not get the introduction, because it presents the pages with
+application data. On the pages of the app administration Vitafolio shows hints instead.
 
 **The hints.** On your first visit to a page Vitafolio shows small cards right at the controls, for example at the sections of the master profile, at the
 design choice or at the list of applications. A card says "Hint 2 of 4" and explains one control. With **Next** you go to the next one, with **Hide** you
@@ -1881,8 +2159,8 @@ close them all. The card also offers **Show the introduction** and **Open the ma
 work experience, Preview & Export), for the cover letters, in the applications overview and in the settings. A control that is not on the page at the moment (for example a
 list without entries) is skipped. There are no hints in the wizards, because there you are in the middle of a task.
 
-**Help for this page.** In the sidebar, under **Manual**, is the button **Help for this page**. It shows the hints of the open page again. On a page
-without hints it starts the introduction.
+**Hints for this page.** At the top right of every page, next to the book, is the **question mark** (**Hints for this page**). It shows the hints of the open page again. With a person account it starts the introduction on a page
+without hints. An administrator account has no introduction, and every page it can reach has hints of its own.
 
 **Moving.** If a card covers something you want to see, move it away. Take it by its head with the mouse and drag. Without a mouse use the **arrow keys** on the grip in
 the head of the card (the arrow keys move in small steps, with Shift held in larger ones). This applies to the hint cards and to the window of the
@@ -1898,38 +2176,48 @@ or in another browser the introduction starts again.
 
 The Windows program differs from the Docker version in these points:
 
-- **No sign-in.** Your Windows account protects your data. Whoever sits at your Windows account can open Vitafolio. The
-  sidebar says "Local account". As the display name Vitafolio uses your Windows user name.
-- **No signing out, no users, no log, no two-factor sign-in.** There is no app administration either.
-- **The settings** have four tabs: "Appearance", "Updates" (Chapter 16), "Backups" (Chapter 15) and "About" (Chapter 17).
-- **The backups** work as in Chapter 15, but **without a password prompt**. They run only while the program is open. It
-  catches up what was missed at the next start, unless you switched that off.
-- **Updates** are installed by the program when you click (Section 16.2).
+- **Accounts as in the Docker version.** Every person has their own account with a password, and there is an administrator with
+  the fixed username "Administrator" (Chapter 5). Two-factor sign-in, user management and activity log exist here too
+  (Chapters 12 and 14).
+- **The sign-in ends with the program.** If you close Vitafolio, everybody is signed out. At the next start you sign in
+  again (Section 6.5). You can also sign out by hand (Section 6.4).
+- **Registering is always possible.** On the sign-in page, other people at the same PC can create an account. There is no switch
+  for it (Section 6.3).
+- **The app administration** exists in the Windows program as in the Docker version (Chapter 14), only without "Registration
+  open" and without "Released AI servers". Updates (Chapter 16) and backups (Chapter 15) are found there, no longer in the
+  settings. The settings have two tabs: "Appearance" and "Security". You open the "About" page with the info icon at the bottom of
+  the sidebar (Section 17.2).
+- **The backups** work as in Chapter 15. Here too Vitafolio asks for the password before downloading, uploading, deleting and
+  restoring. They run only while the program is open. It catches up what was missed at the next start, unless you switched that off.
+- **Updates** are downloaded by the program by itself in the background. They are installed when an administrator clicks (Section 16.2).
 - **Closing:** When you close the window you briefly see "Closing – the backup is running …". Wait until the window
   disappears. One more backup is made then. If Windows shuts down while Vitafolio is open, the program waits only briefly (at
   most 5 seconds) for this last backup.
-- **Only your PC:** The program cannot be reached from any other device in the network. Other programs on your PC cannot reach
-  your data.
+- **Only your PC, only the program window:** The program cannot be reached from any other device in the network. Other
+  programs and other Windows users on the same PC cannot get to the sign-in or the setup either, because only the window of
+  Vitafolio itself may talk to the program. If you open the program's address in an ordinary browser, it refuses (Section 19.4).
 - **AI addresses:** Any address may be entered here, also `localhost` for Ollama or LM Studio on the same PC (Section 11.2).
 - **Links:** A link to another web page opens in the default browser, not in the program window.
 - **Smallest window size:** 1024 × 700. The program remembers size and position of the window.
 
 **Where is your data?** In a folder on your PC:
 
-`%LOCALAPPDATA%\SushiFlux Development\Vitafolio`
+`%LOCALAPPDATA%\SushiFlux\Vitafolio`
 
 This folder is kept **apart from the program**. That is why your data stays when you uninstall and when you reinstall.
-Earlier test versions put it under `%LOCALAPPDATA%\SushiFlux Develop\Vitafolio`. If the program finds data there at the first
-start and no new folder yet, it **moves the old folder itself**. You do not have to do anything. If both folders exist, it uses
-the new one and leaves the old one unchanged. If the move fails, it works with the old folder for now and tells you.
+Earlier test versions put it under `%LOCALAPPDATA%\SushiFlux Develop\Vitafolio` or
+`%LOCALAPPDATA%\SushiFlux Development\Vitafolio`. If the program finds data there at the first start and no new folder yet, it
+**moves the old folder itself**. You do not have to do anything. If both old folders exist, it moves the one with the most
+recently changed data and leaves the other one unchanged. If a new folder exists already, it uses that one and leaves the old
+ones unchanged. If the move fails, it works with the old folder for now and tells you.
 
 You open the folder like this:
 
 1. Press the Windows key and the R key at the same time.
-2. Enter `%LOCALAPPDATA%\SushiFlux Development\Vitafolio` and press Enter.
+2. Enter `%LOCALAPPDATA%\SushiFlux\Vitafolio` and press Enter.
 
 The folder holds the database (`app.db`), the secret keys (`keys`), photos, signatures, attachments and saved dossiers, the
-backups (`backups`) and the program logs (`logs`). Do not delete or change anything there by hand if you want to keep the
+backups (`backups`) and the logs (`logs`, see Section 19.4). Do not delete or change anything there by hand if you want to keep the
 data. Do not copy the folder while the program is running. Download a backup in the app instead (Chapter 15). If you want to
 **delete all data for good**, close Vitafolio and delete this folder.
 
@@ -1937,9 +2225,22 @@ data. Do not copy the folder while the program is running. Download a backup in 
 
 ## 19.1 Copying error messages
 
-Vitafolio shows error messages **in full** and in plain words (see Figure 37). Every message has a **Copy** button. It copies the whole message
-with the technical details, the error code, the program version and the time. Paste the text into your message when you ask
-for help. With "Details" you open the technical details.
+Vitafolio shows error messages **in full** and in plain words (see Figure 37). Behind the sentence, in brackets, is the **error
+code**, for example "(auth.invalid_credentials)". It is the same in every language, and you can search for it. Every message has
+a **Copy** button. It copies the whole message with the technical details, the error code, the program version and the time.
+Paste the text into your message when you ask for help.
+
+With "Details" you open the **Technical details**: the status, the error code, the message of the server and, where needed, the
+**Error ID**.
+
+**Unexpected errors on the server.** If the server has an error it did not expect, the technical details contain an Error ID. The
+same ID is in the server's log, where it is labelled "Fehler-ID": in the Docker version in the log of the container, in the Windows program in the
+file `logs\server.log` in the data folder (Chapter 18). That is how you find the entry for your message. As an administrator you
+also see the **exception** in the technical details, that is the text of the error inside the server. Person accounts do not see
+it.
+
+**Always English.** The full-page messages ("Page not found", "Not signed in" and similar) and the crash page are always in
+English, even when the interface is German. They have to work even if the app could not load its texts.
 
 ![An error message with a Copy button](bilder/fehlermeldung.png)
 
@@ -1963,7 +2264,10 @@ for help. With "Details" you open the technical details.
 | Lost phone and recovery codes | – | Ask an administrator to reset your two-factor sign-in (Section 14.3). As the only administrator, use the emergency access, which also resets two-factor sign-in (Section 12.6). |
 | Forgot password | – | Another administrator sets a new password for you (Section 14.3). For the **only** administrator there is the emergency access with a one-time code from a file in the data folder (Section 12.6). |
 | "The emergency reset code is missing, expired or wrong." | The code is valid for 15 minutes only and works once. | Request a new one (Section 12.6). |
-| "Registration is closed. Ask the administrator for an account." | Registration is off. | Have an account created for you. |
+| "Registration is closed. Ask the administrator for an account." | In the Docker version registration is off. | Have an account created for you, or ask the administrator to switch registration on (Section 14.5). |
+| The sign-in page says "No admin account yet …" | There are accounts but no active administrator (Section 5.4). | Click **Go to the setup** and create the administrator account. You read the setup code from the server's log. |
+| "Administrator accounts only manage the app and have no application data of their own. …" | You are signed in with an administrator account and opened a page with application data. | Sign in with your person account (Section 14.7). |
+| "This account has application data of its own and therefore cannot become an administrator account." | An administrator wanted to give the role "Administrator" to an account with application data. | Create a new account for the administration (Section 14.2). |
 | "Two-factor sign-in has to be set up first." | The administrator requires it for everybody. | Set it up (Section 12.2). Nothing else is possible before. |
 | "The AI response did not contain valid JSON. Please instruct the AI to output valid JSON only." | The AI did not answer in the given format, or the answer was cut off. | Ask the AI to answer only in the given format and evaluate the new answer. Or choose another model (Section 11.4). |
 | "The AI service cannot be reached." or "The AI service did not answer in time." | Wrong address, the local program (for example Ollama) is not running, or the network connection is missing. | In the AI settings check address and model and use **Test Connection**. Start Ollama or LM Studio (Section 11.2). |
@@ -2022,10 +2326,16 @@ An old one from an earlier version is a single `.db` file. In an emergency:
 | "Vitafolio could not be started" with the addition "The program's internal server could not be started." | Click "Copy" and keep the text. One of the most common reasons is a data folder that your Windows account may not write to. Start the program again. |
 | "The display was closed" | The display part (WebView2) ended unexpectedly. Start Vitafolio again. Your data is not affected. |
 | Windows warns before the start (SmartScreen) | See Section 3.2. |
+| After the update, "Welcome to Vitafolio" appears instead of the overview | This is intended: the program now has accounts. Create the administrator account and your own account (Section 5.3). Your data is kept. |
+| Vitafolio asks for username and password at every start | This is intended: the sign-in only lasts as long as the program runs (Section 6.5). |
+| You forgot the administrator's password | Use the emergency access (Section 12.6). It puts the file `emergency-token` into the data folder (Chapter 18). |
+| "The request did not come from the program’s window and was refused. Please use the program window itself." | The program's address was opened in an ordinary browser or by another program. Vitafolio does not allow that, so that nobody else can get to your sign-in. Work in the program window. |
 | "The update could not be started" | The installer for the update could not be started. Your version and your data are unchanged. Start Vitafolio again and retry (Section 16.2). |
 
-The program writes a log into its data folder (subfolder `logs`). Its messages appear in the language of your Windows: English
-if Windows is English, otherwise German.
+The program writes two logs into the subfolder `logs` of its data folder: `desktop.log` (start, end and errors of the program
+window) and `server.log` (warnings and errors of the built-in server, with the Fehler-ID of every unexpected error, Section 19.1).
+Each file is set aside at 1 MB, and the older copy is then called `.1`. The messages of the program itself appear in the language of
+your Windows: German if Windows is German, otherwise English. The lines in `server.log` are in German.
 
 # 20 Privacy
 
@@ -2052,26 +2362,32 @@ the internet, and both are named below: the search for updates and the AI help, 
 | Signed-in devices | browser name, IP address, times, in the data folder. Ended sessions are cleaned up after 30 days. |
 | Activity log | in the data folder: who, when, what, from which IP address. |
 | Backups | in the backup folder. They contain database **and files** of all accounts, but not the folder `keys`. |
-| Emergency code and setup code | as a file in the data folder, readable only for the user Vitafolio runs as. They are deleted after use or expiry. |
-| Windows program: window profile, window position, program log | in the local data folder on your PC. |
+| Emergency code and setup code (the setup code only in the Docker version) | as a file in the data folder, readable only for the user Vitafolio runs as. They are deleted after use or expiry. |
+| Windows program: window profile, window position, program logs (`desktop.log`, `server.log`) | in the local data folder on your PC. |
 
-**Cookies:** The Docker version uses two small text marks (cookies) that keep you signed in. The browser sends them with every
-request by itself. Scripts of the page cannot read them (HttpOnly), and they go only to Vitafolio. The Windows program uses
-a mark instead that is created anew at every start and exists only between window and program.
+**Cookies:** In both forms Vitafolio uses two small text marks (cookies) that keep you signed in. The browser (with the Windows
+program, the program window) sends them with every request by itself. Scripts of the page cannot read them (HttpOnly), and they
+go only to Vitafolio. The Windows program additionally uses a third mark that is created anew at every start and exists only
+between window and program. Without it the program accepts no request. A sign-in in the Windows program ends when you close
+the program.
 
-**The search for updates (request to GitHub).** At start and when you click, Vitafolio asks GitHub (`api.github.com`) for the
-list of published versions. GitHub sees the internet address (IP address) of the computer Vitafolio runs on, and the fact of
+**The search for updates (request to GitHub).** Vitafolio asks GitHub (`api.github.com`) for the list of published versions: by
+itself according to your setting "Check for updates automatically" (at every program start, daily, weekly or manually only,
+Section 16.1) and when you click. GitHub sees the internet address (IP address) of the computer Vitafolio runs on, and the fact of
 the request. No personal data, no application content and no accounts are sent. The answer is cached for up to four hours. A
-development version never asks. If you install an update on Windows, the program fetches the package from GitHub. There is no setting that turns the request off.
+development version never asks. With "Manually only" Vitafolio never asks by itself. If you install an update on Windows, the
+program fetches the package from GitHub.
 
 **The AI help.** It is optional. If you set up a service, the request goes to that service: to OpenAI, Anthropic or Google, or
 to your local program. Name, contact details and address from your master profile are replaced by Vitafolio with placeholders
 beforehand if the protection switch is on. **The content of your CV and of the job posting goes to the AI.** With the way
 "Copy & Paste" you decide yourself where you paste the text. More in Section 11.5.
 
-**Who sees what?** An administrator sees the accounts, the activity log and the backups. In the user interface an administrator sees **no**
-application content or profiles of other users. Through access to backup files or the data folder they could still view the data.
-Therefore give the administrator role only to people you trust without reservation.
+**Who sees what?** An administrator sees the accounts, the activity log and the backups. They have no application data of their own,
+and in the user interface an administrator sees **no** application content or profiles of other users. Through access to backup
+files or the data folder they could still view the data. Downloading a backup therefore requires their password. Give the
+administrator role only to people you trust without reservation. This also applies to the Windows program: whoever has access
+to the data folder can read the files there.
 
 **Deleting:** A deleted account disappears with all its applications, cover letters, profiles and files (photos, signatures,
 attachments, dossiers) from the running app. **In older backups it still exists until the retention removes those backups.**
@@ -2083,7 +2399,7 @@ the data folder.
 | Term | Meaning |
 |---|---|
 | Accent color | The colour used for headings and lines in the CV and the cover letter. |
-| Administrator | Account that manages other accounts and the settings of the app. The first account automatically becomes administrator. |
+| Administrator | Account that manages other accounts and the settings of the app. It has no application data of its own. The Docker version sets up the first administrator at the first start; the Windows program creates it with the username "Administrator". |
 | API key | Personal access key for cloud AI services. It is similar to a password. Vitafolio stores it encrypted and never shows it again. |
 | Attachment | Proof that you add to the dossier, for example an employment reference. PDF files and images are allowed. |
 | Authenticator app | App on the smartphone that creates a new six-digit one-time code every 30 seconds. |
@@ -2096,6 +2412,7 @@ the data folder.
 | Docker | Technique for running programs in containers. |
 | Dossier | Your application as one PDF file: cover sheet, cover letter, CV and attachments. |
 | Emergency code | One-time code in a file in the data folder with which the only administrator resets the password. It is valid for 15 minutes. |
+| Person account | Ordinary account (role "User") with which somebody works on their own applications. Unlike the administrator account, it has application data. |
 | Environment variable | Named value that you give a container at start (for example `PUID`, `PGID`, `TZ`). |
 | Frozen state (snapshot) | The dossier as it looked when it was sent. Vitafolio stores it when you set an application to "Applied". |
 | Hash | Check value of a password. The password cannot be calculated back from it. |
@@ -2110,9 +2427,10 @@ the data folder.
 | Pseudonymization | Replacing name, contact details and address with placeholders such as `[BEWERBER_NAME]` before a text goes to an AI. |
 | Recovery code | Emergency code for signing in when the smartphone is not available. Each code works exactly once. |
 | Reverse proxy | Upstream service (for example Nginx, Caddy, Traefik) that encrypts requests and forwards them to Vitafolio. |
-| Setup code | One-time code that the first setup of the Docker version asks for. It is in the container's log. |
+| Setup code | One-time code that the setup of the administrator in the Docker version asks for. It is in the container's log. The Windows program needs none. |
 | Two-factor sign-in | Security procedure in which a second proof (a numeric code from the authenticator app) is needed besides the password. |
 | Unraid / NAS | Operating system for home servers / network storage in the home network. Containers run on both. |
+| Volume | Data area that Docker manages itself. The Compose template keeps the data in it. It is kept when the container is removed. |
 | WebView2 | Building block from Microsoft that displays the window of the Windows program. |
 
 

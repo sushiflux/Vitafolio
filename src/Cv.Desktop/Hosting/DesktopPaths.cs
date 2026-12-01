@@ -30,10 +30,13 @@ internal sealed class DesktopPaths(string dataDirectory, string? legacyDirectory
 
     public string LogDirectory => Path.Combine(DataDirectory, "logs");
 
+    /// <summary>The full path of the data folder the environment variable <c>DATA_DIR</c> names, or null when it is not set.</summary>
+    public static string? DataDirectoryOverride() =>
+        Environment.GetEnvironmentVariable("DATA_DIR") is { } value && !string.IsNullOrWhiteSpace(value) ? Path.GetFullPath(value.Trim()) : null;
+
     public static DesktopPaths Resolve(DesktopOptions options)
     {
-        var fromEnvironment = Environment.GetEnvironmentVariable("DATA_DIR");
-        if (!string.IsNullOrWhiteSpace(fromEnvironment)) return new DesktopPaths(Path.GetFullPath(fromEnvironment.Trim()));
+        if (DataDirectoryOverride() is { } fromEnvironment) return new DesktopPaths(fromEnvironment);
 
         if (options.Dev && FindRepositoryRoot() is { } root) return new DesktopPaths(Path.Combine(root, ".data", "desktop"));
 
@@ -92,7 +95,7 @@ internal sealed class DesktopPaths(string dataDirectory, string? legacyDirectory
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            var from = PreviousDirectories.FirstOrDefault(HoldsData) ?? PreviousDirectories.FirstOrDefault() ?? string.Empty;
+            var from = PickPreviousHolder(PreviousDirectories, DataDirectory) ?? PreviousDirectories.FirstOrDefault() ?? string.Empty;
             return new DataFolderResult(new DesktopPaths(from, LegacyDirectory, PreviousDirectories), $"Der Datenordner des früheren Firmennamens {from} ließ sich nicht nach {DataDirectory} verschieben: {ex.Message}. Das Programm benutzt vorerst den alten Ordner.", new DataMoveProblem(from, DataDirectory, ex.Message));
         }
         try
@@ -111,10 +114,25 @@ internal sealed class DesktopPaths(string dataDirectory, string? legacyDirectory
     internal static bool HoldsData(string folder) => File.Exists(Path.Combine(folder, "app.db")) || Directory.Exists(Path.Combine(folder, "keys"));
 
     /// <summary>
+    /// The earlier company folder to take: of those that hold data, the one whose database was written last. Several can exist (the company
+    /// was renamed more than once and an older build was started again in between); the list order of branding.json says nothing about
+    /// which holds the current data. Null when no earlier folder holds data.
+    /// </summary>
+    internal static string? PickPreviousHolder(IReadOnlyList<string> previous, string target) =>
+        previous.Where(folder => !SamePath(folder, target) && Directory.Exists(folder) && HoldsData(folder))
+            .OrderByDescending(LastDataWrite).ThenBy(folder => folder, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+
+    private static DateTime LastDataWrite(string folder) =>
+        new[] { "app.db", "app.db-wal" }.Select(name => Path.Combine(folder, name)).Where(File.Exists).Select(File.GetLastWriteTimeUtc)
+            .DefaultIfEmpty(Directory.GetLastWriteTimeUtc(folder)).Max();
+
+    /// <summary>
     /// Moves the data folder of an earlier company name to <paramref name="target"/> - once and all or nothing: only when the target does not exist yet
     /// and an earlier folder really holds data, as ONE rename of the whole folder (same drive), so a failure leaves everything where it was. If the
-    /// target exists as well it is never merged or overwritten; the old folder stays untouched and the message says so. Returns a German line for
-    /// the log, null when there was nothing to do; throws <see cref="IOException"/> / <see cref="UnauthorizedAccessException"/> when the rename fails.
+    /// target exists as well it is never merged or overwritten; the old folder stays untouched and the message says so. If several earlier folders
+    /// hold data only the newest one (<see cref="PickPreviousHolder"/>) moves, the others stay untouched and are named in the message. Returns a
+    /// German line for the log, null when there was nothing to do; throws <see cref="IOException"/> / <see cref="UnauthorizedAccessException"/>
+    /// when the rename fails.
     /// </summary>
     public static string? MovePreviousCompany(IReadOnlyList<string> previous, string target)
     {
@@ -123,11 +141,11 @@ internal sealed class DesktopPaths(string dataDirectory, string? legacyDirectory
 
         if (Directory.Exists(target))
         {
-            return $"Es gibt Daten unter dem früheren Firmennamen ({holders[0]}) und einen neuen Datenordner ({target}). Verwendet wird der neue Ordner; der alte wurde nicht verändert. " +
+            return $"Es gibt Daten unter dem früheren Firmennamen ({string.Join(", ", holders)}) und einen neuen Datenordner ({target}). Verwendet wird der neue Ordner; der alte wurde nicht verändert. " +
                    "Wenn Ihre alten Daten gebraucht werden: Programm schließen, den neuen Ordner wegsichern und den alten Ordner an dessen Stelle verschieben.";
         }
 
-        var source = holders[0];
+        var source = PickPreviousHolder(previous, target)!;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(target))!);
         Directory.Move(source, target);
 
@@ -141,8 +159,13 @@ internal sealed class DesktopPaths(string dataDirectory, string? legacyDirectory
         {
             // An empty folder left behind does no harm
         }
-        return $"Daten vom Ordner des früheren Firmennamens {source} nach {target} verschoben (einmalig, der ganze Ordner auf einmal).";
+        var message = $"Daten vom Ordner des früheren Firmennamens {source} nach {target} verschoben (einmalig, der ganze Ordner auf einmal).";
+        var left = holders.Where(folder => !SamePath(folder, source)).ToList();
+        return left.Count == 0
+            ? message
+            : message + $" Der Ordner {string.Join(", ", left)} enthält ebenfalls Daten (älter) und blieb unverändert; es wird nichts zusammengeführt.";
     }
+
 
     private static bool SamePath(string a, string b) =>
         string.Equals(Path.GetFullPath(a).TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(b).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase);

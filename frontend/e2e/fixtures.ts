@@ -5,7 +5,7 @@ import { test as base } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
 import { labelsFor } from './labels'
 import type { Language } from './labels'
-import { apiOk, createUser, MEMBER_PASSWORD, removeUsers, SIGNED_OUT } from './support'
+import { ADMIN_STATE, apiOk, createUser, MEMBER_PASSWORD, removeUsers, SIGNED_OUT } from './support'
 
 export interface Member {
   username: string
@@ -34,7 +34,8 @@ function usernameFor(title: string): string {
 export const test = base.extend<Fixtures>({
   language: ['de', { option: true }],
   member: async ({ browser, language, viewport }, use, testInfo) => {
-    const owner = await browser.newContext({ storageState: 'e2e/.auth/owner.json' })
+    // The accounts are created by the administrator (an admin has no content of its own, the member is a person)
+    const owner = await browser.newContext({ storageState: ADMIN_STATE })
     const admin = await owner.newPage()
     await admin.goto('/')
     const username = usernameFor(testInfo.titlePath.join(' > '))

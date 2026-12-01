@@ -16,7 +16,7 @@ public sealed record UpdateReleaseDto(
     string Channel,
     string? HtmlUrl,
     DateTimeOffset? PublishedAt,
-    string? Notes);
+    long? DownloadSize);
 
 public sealed record UpdateInstallDto(
     string State,
@@ -35,6 +35,12 @@ public static class UpdateInstallState
 {
     public const string Idle = "idle";
     public const string Downloading = "downloading";
+
+    /// <summary>Downloaded and verified; waits for the person: "Jetzt neu starten" or "Beim Beenden installieren".</summary>
+    public const string Ready = "ready";
+
+    /// <summary>Downloaded, verified and booked: the update is installed when the program closes.</summary>
+    public const string OnExit = "onExit";
     public const string BackingUp = "backingUp";
     public const string Restarting = "restarting";
     public const string Failed = "failed";
@@ -63,8 +69,13 @@ public sealed record UpdateStatusDto(
     string Channel,
     bool ChannelSaved,
     string DockerTag,
+    string AutoCheck,
+    bool CheckFailedManually,
     bool CanInstall,
     UpdateInstallDto Install);
+
+/// <summary>What the new version brings, read from the text of its GitHub release: its own entry and, as far as the release carries them, the newest entries of its channel.</summary>
+public sealed record UpdateChangesDto(string Tag, string Display, string Language, IReadOnlyList<ChangelogEntry> Entries);
 
 /// <summary>
 /// Looks at the published GitHub releases and decides whether the running version has an update on the chosen channel. Checked at every start of
@@ -77,7 +88,8 @@ public sealed class UpdateService(
     ServerSettings settings,
     IUpdateChannelSetting channelSetting,
     TimeProvider time,
-    ILogger<UpdateService> logger)
+    ILogger<UpdateService> logger,
+    IUpdateScheduleSetting? schedule = null)
 {
     public static string GitHubRepo => Branding.Repository;
 
@@ -94,28 +106,36 @@ public sealed class UpdateService(
     /// <summary>Daily nightlies push older releases off the first pages: up to 500 releases are read until each kind has been seen once.</summary>
     private const int MaxPages = 5;
 
-    private const int MaxNotesLength = 4000;
-
     private readonly SemaphoreSlim _gate = new(1, 1);
     private List<PublishedRelease>? _cachedReleases;
     private DateTimeOffset? _lastCheckedAt;
     private DateTimeOffset _nextAutomaticFetch = DateTimeOffset.MinValue;
     private string? _lastError;
+    private bool _lastErrorManual;
+    private string? _modeSeen;
 
     public bool IsDevelopmentBuild => string.Equals(appVersion.Current.Channel, "dev", StringComparison.OrdinalIgnoreCase);
 
     public async Task<UpdateStatusDto> GetStatusAsync(bool forceManualCheck = false, CancellationToken ct = default)
     {
-        var channelSaved = await channelSetting.GetUpdateChannelAsync(ct);
+        // Docker / Unraid: the channel is the one of the running image (APP_CHANNEL); a choice stored earlier (e.g. restored from a Windows backup) is ignored
+        var channelSaved = settings.IsDesktop ? await channelSetting.GetUpdateChannelAsync(ct) : null;
 
         // A development build has nothing to update to and must not contact GitHub at all, not even on the button
-        if (IsDevelopmentBuild) return BuildStatus(channelSaved, throttled: false, nextManualCheckAt: null);
+        if (IsDevelopmentBuild) return BuildStatus(channelSaved, schedule is null ? UpdateCheckModes.Startup : await schedule.GetModeAsync(ct), throttled: false, nextManualCheckAt: null);
 
         await _gate.WaitAsync(ct);
         try
         {
             var now = time.GetUtcNow();
             var throttled = false;
+            var mode = schedule is null ? UpdateCheckModes.Startup : await schedule.GetModeAsync(ct);
+            if (mode != _modeSeen)
+            {
+                // The first look since the start, or the person changed the schedule: when the next automatic check is due
+                _nextAutomaticFetch = await NextAutomaticFetchAsync(mode, _lastCheckedAt, ct);
+                _modeSeen = mode;
+            }
             var needsFetch = now >= _nextAutomaticFetch;
             if (forceManualCheck)
             {
@@ -136,25 +156,94 @@ public sealed class UpdateService(
                 {
                     _cachedReleases = await FetchReleasesFromGitHubAsync(ct);
                     _lastCheckedAt = now;
-                    _nextAutomaticFetch = now + CacheDuration;
+                    _nextAutomaticFetch = await NextAutomaticFetchAsync(mode, now, ct);
                     _lastError = null;
+                    _lastErrorManual = false;
+                    await RememberCheckAsync(now, ct);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
                     logger.LogWarning(ex, "Update-Prüfung bei GitHub fehlgeschlagen.");
                     _lastError = ex.Message;
+                    _lastErrorManual = forceManualCheck;
                     _lastCheckedAt = now;
-                    _nextAutomaticFetch = now + FailureCooldown;
+                    _nextAutomaticFetch = mode == UpdateCheckModes.Manual ? DateTimeOffset.MaxValue : now + FailureCooldown;
                 }
             }
 
             var nextManualCheckAt = _lastCheckedAt is { } checkedAt ? checkedAt + ManualThrottle : (DateTimeOffset?)null;
-            return BuildStatus(channelSaved, throttled, nextManualCheckAt);
+            return BuildStatus(channelSaved, mode, throttled, nextManualCheckAt);
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>
+    /// When the next automatic check is due: never for "manual only", at the start (no check yet) for "at every start", and for a daily or weekly
+    /// schedule one interval after the last successful check, also across a restart of the program.
+    /// </summary>
+    private async Task<DateTimeOffset> NextAutomaticFetchAsync(string mode, DateTimeOffset? lastCheck, CancellationToken ct)
+    {
+        if (UpdateCheckModes.Interval(mode) is not { } interval) return DateTimeOffset.MaxValue;
+        if (mode == UpdateCheckModes.Startup) return lastCheck is { } last ? last + interval : DateTimeOffset.MinValue;
+        if (lastCheck is null && schedule is not null)
+        {
+            try
+            {
+                lastCheck = await schedule.GetLastCheckAsync(ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Der Zeitpunkt der letzten Update-Prüfung kann nicht gelesen werden.");
+            }
+        }
+        return lastCheck is { } at ? at + interval : DateTimeOffset.MinValue;
+    }
+
+    private async Task RememberCheckAsync(DateTimeOffset at, CancellationToken ct)
+    {
+        if (schedule is null) return;
+        try
+        {
+            await schedule.SetLastCheckAsync(at, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Only the daily and weekly schedule need the time; a failed save must not turn a good check into an error
+            logger.LogWarning(ex, "Der Zeitpunkt der Update-Prüfung kann nicht gespeichert werden.");
+        }
+    }
+
+    /// <summary>The changes of the update on offer in the language, from the text of its release; null when nothing is on offer.</summary>
+    public Task<UpdateChangesDto?> GetAvailableChangesAsync(string language, CancellationToken ct) => GetChangesAsync(language, null, null, ct);
+
+    /// <summary>
+    /// The changes of the release called <paramref name="tag"/>: the one on offer (also when <paramref name="tag"/> is null) or the prepared
+    /// target of an install (<paramref name="preparedTag"/>), which can differ from the offer while a newer release is being fetched. Any other tag,
+    /// and an unknown release, give null - the endpoint does not serve the notes of arbitrary releases.
+    /// </summary>
+    public async Task<UpdateChangesDto?> GetChangesAsync(string language, string? tag, string? preparedTag, CancellationToken ct)
+    {
+        var status = await GetStatusAsync(forceManualCheck: false, ct);
+        var wanted = string.IsNullOrEmpty(tag) ? status.Available?.Tag : tag;
+        if (wanted is null) return null;
+        if (wanted != status.Available?.Tag && (preparedTag is null || wanted != preparedTag)) return null;
+        PublishedRelease? release;
+        await _gate.WaitAsync(ct);
+        try
+        {
+            release = _cachedReleases?.FirstOrDefault(r => r.Tag == wanted);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+        if (release is null) return null;
+        var display = Dto(release).Display;
+        var entries = ChangelogParser.ReadReleaseNotes(release.Body, language, display);
+        return new UpdateChangesDto(release.Tag, display, language, entries);
     }
 
     private async Task<List<PublishedRelease>> FetchReleasesFromGitHubAsync(CancellationToken ct)
@@ -203,17 +292,22 @@ public sealed class UpdateService(
         DateTimeOffset? publishedAt = element.TryGetProperty("published_at", out var p) && p.ValueKind == JsonValueKind.String && p.TryGetDateTimeOffset(out var at) ? at : null;
 
         var assets = new HashSet<string>(StringComparer.Ordinal);
+        long? packageSize = null;
         if (element.TryGetProperty("assets", out var files) && files.ValueKind == JsonValueKind.Array)
         {
             foreach (var file in files.EnumerateArray())
             {
-                if (file.ValueKind == JsonValueKind.Object && file.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String) assets.Add(name.GetString()!);
+                if (file.ValueKind != JsonValueKind.Object || !file.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String) continue;
+                var fileName = name.GetString()!;
+                assets.Add(fileName);
+                // The full package of the Windows program is what an update downloads
+                if (fileName.EndsWith("-full.nupkg", StringComparison.OrdinalIgnoreCase) && file.TryGetProperty("size", out var size) && size.TryGetInt64(out var bytes)) packageSize = bytes;
             }
         }
-        return new PublishedRelease(version, tag, htmlUrl, body, publishedAt, assets);
+        return new PublishedRelease(version, tag, htmlUrl, body, publishedAt, assets, packageSize);
     }
 
-    private UpdateStatusDto BuildStatus(string? channelSaved, bool throttled, DateTimeOffset? nextManualCheckAt)
+    private UpdateStatusDto BuildStatus(string? channelSaved, string autoCheck, bool throttled, DateTimeOffset? nextManualCheckAt)
     {
         var current = appVersion.Current;
         var host = settings.IsDesktop ? "desktop" : "server";
@@ -267,6 +361,8 @@ public sealed class UpdateService(
             Channel: channel,
             ChannelSaved: channelSaved is not null,
             DockerTag: UpdateChannels.DockerTag(channel),
+            AutoCheck: autoCheck,
+            CheckFailedManually: _lastError is not null && _lastErrorManual,
             CanInstall: false,
             Install: UpdateInstallDto.Idle);
     }
@@ -277,7 +373,7 @@ public sealed class UpdateService(
         release.Version.Channel,
         release.HtmlUrl,
         release.PublishedAt,
-        release.Body?.Length > MaxNotesLength ? release.Body[..MaxNotesLength] + "..." : release.Body);
+        release.PackageSize);
 
     private static string FormatDisplay(ReleaseVersion v)
     {
@@ -292,5 +388,6 @@ public sealed class UpdateService(
         string? HtmlUrl,
         string? Body,
         DateTimeOffset? PublishedAt,
-        IReadOnlySet<string> Assets);
+        IReadOnlySet<string> Assets,
+        long? PackageSize);
 }

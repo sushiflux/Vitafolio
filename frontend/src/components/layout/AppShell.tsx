@@ -1,21 +1,22 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { Outlet, useLocation, useNavigate } from 'react-router'
 import { authApi } from '../../api/endpoints'
 import { SIGNED_OUT, ME_KEY } from '../../auth/useAuth'
 import type { Session } from '../../auth/useAuth'
 import { useAppState } from '../../auth/AppState'
-import { branding } from '../../branding'
 import { removeAccountDrafts } from '../../hooks/draftStore'
 import { flushAllAutoSaves } from '../../hooks/useAutoSave'
-import { useVersion } from '../../hooks/useVersion'
 import { useAppearance } from '../../theme/useAppearance'
+import { manualKeyOf } from '../../features/help/anchors'
+import type { ManualKey } from '../../features/help/anchors'
 import { HandbookViewer } from '../../features/help/HandbookViewer'
+import { HelpProvider } from '../../features/help/HelpContext'
+import type { HelpActions } from '../../features/help/HelpContext'
 import { LiveHelper } from '../../features/live-helper/LiveHelper'
 import { useLiveHelper } from '../../features/live-helper/useLiveHelper'
-import { UpdateNavItem } from '../../features/updates/UpdateNavItem'
-import { UpdateProgressDialog } from '../../features/updates/UpdateProgressDialog'
+import { UpdateInfoLink } from '../../features/updates/UpdateInfoLink'
 import { WhatsNewHost } from '../../features/whats-new/WhatsNewHost'
 import { AiSettingsModal } from '../ai/AiSettingsModal'
 import { Logo, Wordmark } from '../ui/Brand'
@@ -59,7 +60,8 @@ function initials(name: string): string {
  * icon at the foot of the sidebar opens.
  *
  * The sidebar is one tree (see SidebarNav): wordmark and the collapse button on top, the overview, the sections, a line, the
- * secondary entries; pinned at the foot what applies to everything (administration, settings) and the user area. It has a
+ * secondary entries; pinned at the foot the own settings and the user area. An admin only administers and has no application
+ * data, so the tree of an admin is just the administration (its topics as sub-pages), the manual and the live helper. It has a
  * fixed height and only the list between top and foot scrolls, so the user area is in view at every window height. Collapsed it
  * is a slim icon rail (remembered per browser) and the page takes the freed width. The page fills the width of the window with
  * one small even margin (layout token in index.css).
@@ -67,36 +69,48 @@ function initials(name: string): string {
 export function AppShell() {
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
   const [isAiSettingsOpen, setIsAiSettingsOpen] = useState(false)
-  const [isHandbookOpen, setIsHandbookOpen] = useState(false)
+  // The manual window and the section it opens at (the page the reader was on when asking for it)
+  const [handbook, setHandbook] = useState<{ open: boolean; key: ManualKey | null }>({ open: false, key: null })
   const helper = useLiveHelper()
+  const { session } = useAppState()
+  const { pathname, search } = useLocation()
+  const person = session.user?.role !== 'admin'
+  const { help: showHints } = helper
+  // Every way to the manual (the help icon of a page, the sidebar entry, the last step of the hints) opens it at the page's section.
+  const openHandbook = (key: ManualKey | null = manualKeyOf(pathname, search)) => setHandbook({ open: true, key })
+  const helpActions = useMemo<HelpActions>(
+    () => ({ openManual: (key) => setHandbook({ open: true, key }), showHints }),
+    [showHints],
+  )
 
   return (
-    <SidebarNavProvider>
-      <div className="flex min-h-screen">
-        <SidebarRailProvider rail={collapsed}>
-          <Sidebar
-            collapsed={collapsed}
-            onToggleCollapsed={toggleCollapsed}
-            onOpenAiSettings={() => setIsAiSettingsOpen(true)}
-            onOpenHandbook={() => setIsHandbookOpen(true)}
-            onHelp={helper.help}
-          />
-        </SidebarRailProvider>
+    <HelpProvider value={helpActions}>
+      <SidebarNavProvider>
+        <div className="flex min-h-screen">
+          <SidebarRailProvider rail={collapsed}>
+            <Sidebar
+              collapsed={collapsed}
+              onToggleCollapsed={toggleCollapsed}
+              onOpenAiSettings={() => setIsAiSettingsOpen(true)}
+              onOpenHandbook={() => openHandbook()}
+            />
+          </SidebarRailProvider>
 
-        <main className="min-w-0 flex-1 bg-bg">
-          {/* The page fills the whole width of the window; the one margin on all four sides is a layout token (index.css). */}
-          <div className="w-full p-(--page-gutter)">
-            <Outlet />
-          </div>
-        </main>
+          <main className="min-w-0 flex-1 bg-bg">
+            {/* The page fills the whole width of the window; the one margin on all four sides is a layout token (index.css). */}
+            <div className="w-full p-(--page-gutter)">
+              <Outlet />
+            </div>
+          </main>
 
-        <AiSettingsModal open={isAiSettingsOpen} onClose={() => setIsAiSettingsOpen(false)} />
-        <HandbookViewer open={isHandbookOpen} onClose={() => setIsHandbookOpen(false)} />
-        <UpdateProgressDialog />
-        <LiveHelper helper={helper} onOpenHandbook={() => setIsHandbookOpen(true)} />
-        <WhatsNewHost />
-      </div>
-    </SidebarNavProvider>
+          {/* The AI settings hold application data: only for persons (the server refuses an admin). */}
+          {person && <AiSettingsModal open={isAiSettingsOpen} onClose={() => setIsAiSettingsOpen(false)} />}
+          <HandbookViewer open={handbook.open} onClose={() => setHandbook((previous) => ({ ...previous, open: false }))} pageKey={handbook.key} />
+          <LiveHelper helper={helper} onOpenHandbook={() => openHandbook()} />
+          <WhatsNewHost />
+        </div>
+      </SidebarNavProvider>
+    </HelpProvider>
   )
 }
 
@@ -105,14 +119,13 @@ interface SidebarProps {
   onToggleCollapsed: () => void
   onOpenAiSettings: () => void
   onOpenHandbook: () => void
-  onHelp: () => void
 }
 
-function Sidebar({ collapsed, onToggleCollapsed, onOpenAiSettings, onOpenHandbook, onHelp }: SidebarProps) {
+function Sidebar({ collapsed, onToggleCollapsed, onOpenAiSettings, onOpenHandbook }: SidebarProps) {
   const { t } = useTranslation()
-  const { bootstrap, session } = useAppState()
+  const { session } = useAppState()
   const user = session.user!
-  const desktop = bootstrap.mode === 'desktop'
+  const admin = user.role === 'admin'
   const { pathname, search } = useLocation()
   const section = useSidebarSection()
   const { rail, tip, hideTip } = useSidebarRail()
@@ -173,22 +186,26 @@ function Sidebar({ collapsed, onToggleCollapsed, onOpenAiSettings, onOpenHandboo
       </div>
 
       <nav aria-label={t('nav.label')} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-1" onScroll={hideTip}>
-        {entry({ to: '/', label: t('nav.overview'), icon: 'home', end: true })}
-        {sections.map(entry)}
-        <div className="tree-sep" aria-hidden="true" />
-        {entry({ to: '/guide', label: t('nav.guide'), icon: 'compass' })}
-        <TreeButton icon="sparkles" label={t('nav.aiSettings')} onClick={onOpenAiSettings} iconClassName="text-highlight-soft-ink" hint="shell-ai" />
+        {admin ? (
+          // The administration with its topics as sub-pages; nothing with application data.
+          <>
+            {entry({ to: '/admin', label: t('nav.admin'), icon: 'userShield', subPages: true })}
+            <div className="tree-sep" aria-hidden="true" />
+          </>
+        ) : (
+          <>
+            {entry({ to: '/', label: t('nav.overview'), icon: 'home', end: true })}
+            {sections.map(entry)}
+            <div className="tree-sep" aria-hidden="true" />
+            {entry({ to: '/guide', label: t('nav.guide'), icon: 'compass' })}
+            <TreeButton icon="sparkles" label={t('nav.aiSettings')} onClick={onOpenAiSettings} iconClassName="text-highlight-soft-ink" hint="shell-ai" />
+          </>
+        )}
         <TreeButton icon="book" label={t('nav.handbook')} onClick={onOpenHandbook} hint="shell-handbook" testId="open-handbook" />
-        {/* The live helper: the hints of the open page again (the introduction on a page without hints). */}
-        <TreeButton icon="help" label={t('liveHelper.helpButton')} onClick={onHelp} hint="shell-help" testId="open-help" />
-        <UpdateNavItem />
       </nav>
 
-      {/* What applies to everything: the administration of the instance and the own settings. */}
-      <div className="shrink-0 border-t border-line px-3 py-2 short:py-1">
-        {user.role === 'admin' && !desktop && entry({ to: '/admin', label: t('nav.admin'), icon: 'userShield' })}
-        {entry({ to: '/settings', label: t('nav.settings'), icon: 'settings' })}
-      </div>
+      {/* The own settings, apart from the app's administration (an admin's own area is "Mein Konto"). */}
+      <div className="shrink-0 border-t border-line px-3 py-2 short:py-1">{entry({ to: '/settings', label: admin ? t('nav.account') : t('nav.settings'), icon: 'settings' })}</div>
 
       <UserArea />
     </aside>
@@ -198,15 +215,13 @@ function Sidebar({ collapsed, onToggleCollapsed, onOpenAiSettings, onOpenHandboo
 /** Name and role, the theme switch, sign-out and the way to the About page. In the rail: the same, icons only. */
 function UserArea() {
   const { t } = useTranslation()
-  const { bootstrap, session } = useAppState()
+  const { session } = useAppState()
   const user = session.user!
-  const desktop = bootstrap.mode === 'desktop'
   const appearance = useAppearance()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const showError = useErrorDialog()
   const confirm = useConfirm()
-  const version = useVersion()
   const { rail, tip } = useSidebarRail()
 
   const signOut = useMutation({
@@ -231,9 +246,7 @@ function UserArea() {
     onError: (error) => showError(error, t('shell.signOutFailed')),
   })
 
-  const role = desktop ? t('shell.localAccount') : t(`roles.${user.role}`)
-  const about = t('about.title', { product: branding.name })
-  const aboutTip = version.data ? `${about} · ${version.data.version || version.data.short}` : about
+  const role = t(`roles.${user.role}`)
 
   return (
     <div className={`flex shrink-0 flex-col gap-3 border-t border-line py-3 short:gap-2 short:py-2 ${rail ? 'items-center px-2' : 'px-3'}`}>
@@ -267,26 +280,18 @@ function UserArea() {
       </div>
 
       <div className={`flex items-center gap-2 ${rail ? 'flex-col' : ''}`}>
-        {!desktop &&
-          // A real button of its own size (not a box across the sidebar).
-          (rail ? (
-            <Button small iconOnly icon="logout" busy={signOut.isPending} data-testid="sign-out" onClick={() => signOut.mutate()} {...tip(t('nav.signOut'))}>
-              <span className="sr-only">{t('nav.signOut')}</span>
-            </Button>
-          ) : (
-            <Button small icon="logout" busy={signOut.isPending} data-testid="sign-out" onClick={() => signOut.mutate()}>
-              {t('nav.signOut')}
-            </Button>
-          ))}
-        <Link
-          to="/settings?tab=about"
-          className={`tree-icon-btn ${rail ? '' : 'ml-auto'}`}
-          aria-label={t('shell.versionLink', { product: branding.name })}
-          data-testid="open-about"
-          {...tip(aboutTip, true)}
-        >
-          <Icon name="infoCircle" size={20} />
-        </Link>
+        {/* A real button of its own size (not a box across the sidebar); there are accounts in the desktop program as well. */}
+        {rail ? (
+          <Button small iconOnly icon="logout" busy={signOut.isPending} data-testid="sign-out" onClick={() => signOut.mutate()} {...tip(t('nav.signOut'))}>
+            <span className="sr-only">{t('nav.signOut')}</span>
+          </Button>
+        ) : (
+          <Button small icon="logout" busy={signOut.isPending} data-testid="sign-out" onClick={() => signOut.mutate()}>
+            {t('nav.signOut')}
+          </Button>
+        )}
+        {/* The info icon: the About page, with the state of the update as a small mark for the administrator. */}
+        <UpdateInfoLink className={rail ? '' : 'ml-auto'} />
       </div>
     </div>
   )

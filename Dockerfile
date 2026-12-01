@@ -32,8 +32,8 @@ ARG APP_VERSION=v0.0.0
 ARG APP_VERSION_DETAIL=
 ARG APP_CHANNEL=release
 ARG APP_TITLE=App
-ARG APP_COMPANY="SushiFlux Development"
-ARG REPOSITORY=SushiFlux-Development/Vitafolio
+ARG APP_COMPANY="SushiFlux"
+ARG REPOSITORY=sushiflux/Vitafolio
 ARG IMAGE_TAG=
 ARG VCS_REF=unknown
 ARG BUILD_DATE=unknown
@@ -47,8 +47,10 @@ LABEL org.opencontainers.image.title="${APP_TITLE}" \
 WORKDIR /app
 COPY --from=backend /app ./
 COPY --from=frontend /src/frontend/dist ./wwwroot
-COPY LICENSE THIRD-PARTY-NOTICES.md CHANGELOG.md ./
-# The manuals as PDF (the sources are not part of the build context). The folder always exists, without PDFs it is simply empty
+# The customer changelogs of all three channels ("What's new" and the complete history read the one of the running channel)
+COPY LICENSE THIRD-PARTY-NOTICES.md CHANGELOG.md CHANGELOG.beta.md CHANGELOG.nightly.md ./
+# The manuals as HTML (read in the app, at the section of the page) and PDF (download); the sources are not part of the build context.
+# The folder always exists, without the built manuals it is simply empty
 COPY docs/handbuch ./docs/handbuch
 # The entrypoint starts as root only to hand /data to PUID/PGID, then drops to that user (setpriv, util-linux) - the app never runs as
 # root. Carriage returns are stripped in case of a CRLF checkout. tzdata makes the TZ variable work (backup schedule, activity log);

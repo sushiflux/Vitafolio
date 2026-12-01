@@ -1,0 +1,138 @@
+/*
+ * The corner action in a notch: the one action that removes a card or window sits as a round-cornered, red filled square in a
+ * notch cut out of the top-right corner. The outline of the card follows the notch without a break; the button's top and right
+ * edges lie flush on the card's top and right outline, the gap is only on the left and below, equal on both.
+ *
+ * How it is drawn: the host (a card, a tile, a dialog panel) paints no background or border of its own. Its ::before is the card
+ * (fill, 1px line, radius); a mask cuts the notch out of it, with an inverted (concave) radius where the notch turns. Its ::after is
+ * the notch's own 1px outline (left and bottom edge, the same inverted radius), so the line runs on without a break. Colours come
+ * only from the theme tokens, so light and dark follow by themselves.
+ *
+ * Host variables (set on the host to change the look):
+ *   --corner-size    side of the button; the target stays 48 px (a smaller button reaches over its gap to the left and below)
+ *   --corner-gap     the gap left of and below the button
+ *   --corner-radius  radius of the card and of the button
+ *   --corner-fill    fill of the card
+ *   --corner-line    colour of the outline
+ *
+ * This file belongs to CornerAction.tsx (which imports it) and is deliberately not part of the global stylesheet.
+ */
+
+/* Same layer order as the global stylesheet, so the defaults below lose against a host's own utility ([--corner-size:2.5rem]). */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .corner-host {
+    --corner-size: 3rem;
+    --corner-gap: 0.375rem;
+    --corner-radius: var(--radius-md);
+    --corner-fill: var(--surface);
+    --corner-line: var(--line);
+  }
+}
+
+.corner-host {
+  /* Side of the cut-out square and the concave radius, concentric with the button's own corner. */
+  --corner-notch: calc(var(--corner-size) + var(--corner-gap));
+  --corner-inverse: calc(var(--corner-radius) + var(--corner-gap));
+
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--corner-radius);
+}
+
+/* The card itself: fill, line and radius on a layer behind the content. */
+.corner-host::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--corner-fill);
+  border: 1px solid var(--corner-line);
+  border-radius: inherit;
+}
+
+/* A card or tile that reacts to the pointer and to keyboard focus inside it (the accent colour as line). */
+.corner-host-interactive:hover,
+.corner-host-interactive:focus-within {
+  --corner-line: var(--indicator);
+}
+
+/* A floating panel (a dialog) lifts off the page with the theme's own shadow, which follows the notch (a box-shadow would not). */
+.corner-host-floating {
+  filter: drop-shadow(var(--elev-pop));
+}
+
+/* The notch: the card minus the top-right square, built from three parts that are added up (left strip, bottom strip, fillet). */
+.corner-host-notched::before {
+  -webkit-mask:
+    linear-gradient(#000 0 0) left top / calc(100% - var(--corner-notch)) 100% no-repeat,
+    linear-gradient(#000 0 0) left bottom / 100% calc(100% - var(--corner-notch)) no-repeat,
+    radial-gradient(circle at top right, transparent calc(var(--corner-inverse) - 0.5px), #000 var(--corner-inverse)) right calc(var(--corner-notch) - var(--corner-inverse)) top calc(var(--corner-notch) - var(--corner-inverse)) / var(--corner-inverse) var(--corner-inverse) no-repeat;
+  mask:
+    linear-gradient(#000 0 0) left top / calc(100% - var(--corner-notch)) 100% no-repeat,
+    linear-gradient(#000 0 0) left bottom / 100% calc(100% - var(--corner-notch)) no-repeat,
+    radial-gradient(circle at top right, transparent calc(var(--corner-inverse) - 0.5px), #000 var(--corner-inverse)) right calc(var(--corner-notch) - var(--corner-inverse)) top calc(var(--corner-notch) - var(--corner-inverse)) / var(--corner-inverse) var(--corner-inverse) no-repeat;
+}
+
+/* The outline of the notch itself: its left and bottom edge, turning with the inverted radius. */
+.corner-host-notched::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: -1;
+  width: var(--corner-notch);
+  height: var(--corner-notch);
+  pointer-events: none;
+  border-left: 1px solid var(--corner-line);
+  border-bottom: 1px solid var(--corner-line);
+  border-bottom-left-radius: var(--corner-inverse);
+}
+
+/* Text next to the notch keeps clear of it. */
+.corner-clear {
+  padding-inline-end: calc(var(--corner-notch) + 0.25rem);
+}
+
+.corner-action {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: var(--corner-size);
+  height: var(--corner-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--corner-radius);
+  background: var(--corner-action-bg);
+  color: var(--corner-action-ink);
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.corner-action:hover {
+  background: var(--corner-action-bg-hover);
+}
+/* The ring sits inside the red square: outside it would run over the card's edge and be cut off by its surroundings. */
+.corner-action:focus-visible {
+  outline: 2px solid var(--corner-action-ink);
+  outline-offset: -4px;
+}
+/* The 48 px target, reaching over the gap to the left and below when the button itself is smaller. */
+.corner-action::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: max(100%, 48px);
+  height: max(100%, 48px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .corner-action {
+    transition: none;
+  }
+}

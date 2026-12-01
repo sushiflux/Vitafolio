@@ -1,4 +1,4 @@
-// Copyright (c) 2026 SushiFlux Development
+// Copyright (c) 2026 SushiFlux
 // Licensed under the AGPL-3.0-only.
 
 using Cv.Server.Auth;
@@ -19,7 +19,7 @@ namespace Cv.Server.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/applications")]
-[Authorize]
+[Authorize(Policy = AuthConstants.ContentPolicy)]
 public sealed class ApplicationsController(
     AppDbContext db,
     ServerSettings settings,
@@ -31,6 +31,10 @@ public sealed class ApplicationsController(
 {
     private const int MaxEventNote = 2048;
     private const int MaxJobDescription = 32768;
+
+    // The largest ordinary JSON body of the app. Worst case with every character escaped as XXXX (6 bytes): job description 32768 characters
+    // + notes 16384 + a selection with 3 x 200 entries come to about 350 KB; the cap leaves room for that and still stops anything absurd.
+    private const int MaxSaveBodyBytes = 2 * 1024 * 1024;
 
     // Column width of applications.AttachmentIds: 36 characters per id plus the comma
     private const int MaxAttachments = 27;
@@ -139,6 +143,7 @@ public sealed class ApplicationsController(
     }
 
     [HttpPost]
+    [RequestSizeLimit(MaxSaveBodyBytes)]
     public async Task<ActionResult<ApplicationDto>> Create([FromBody] ApplicationRequest body, CancellationToken ct)
     {
         var errors = new FieldErrors();
@@ -219,6 +224,7 @@ public sealed class ApplicationsController(
     }
 
     [HttpPut("{id:guid}")]
+    [RequestSizeLimit(MaxSaveBodyBytes)]
     public async Task<ActionResult<ApplicationDto>> Update(Guid id, [FromBody] ApplicationRequest body, CancellationToken ct)
     {
         var errors = new FieldErrors();

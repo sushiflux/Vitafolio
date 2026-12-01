@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { scanTextContrast, waitForCalmPage } from './checks'
-import { contrastBetween, createUser, field, openApp, removeUsers, SIGNED_OUT } from './support'
+import { contrastBetween, createUser, field, openApp, PERSON, PERSON_STATE, removeUsers, SIGNED_OUT } from './support'
 
 // WCAG 2.x on what is really rendered, not on token values: every visible piece of text on each screen is measured against the
 // real background behind it (translucent layers composited), in BOTH shipped themes (light, dark): 4.5:1 for text, 3:1 for large
@@ -75,20 +75,35 @@ for (const theme of THEMES) {
     })
   })
 
-  test.describe(`${theme} theme, signed in`, () => {
+  // The shared person: the overview and the personal settings of an account with application data.
+  test.describe(`${theme} theme, signed in as a person`, () => {
+    test.use({ storageState: PERSON_STATE })
+
+    test('overview and settings', async ({ page }) => {
+      await useColorScheme(page, theme)
+      await openApp(page, '/', PERSON)
+      await expectReadable(page, theme, 'overview')
+      await openApp(page, '/settings?tab=appearance', PERSON)
+      await expectReadable(page, theme, 'settings: appearance')
+      await openApp(page, '/settings?tab=security', PERSON)
+      await expect(page.getByTestId('sessions-table')).toBeVisible()
+      await expectReadable(page, theme, 'settings: security')
+    })
+  })
+
+  // The shared administrator: the administration and its own "Mein Konto" page (the default session of the suite).
+  test.describe(`${theme} theme, signed in as the administrator`, () => {
     test.afterEach(async ({ page }) => {
       await removeUsers(page, MARKER)
     })
 
-    test('overview and settings', async ({ page }) => {
+    test('the administrator\'s own account page ("Mein Konto")', async ({ page }) => {
       await useColorScheme(page, theme)
-      await openApp(page, '/')
-      await expectReadable(page, theme, 'overview')
       await openApp(page, '/settings?tab=appearance')
-      await expectReadable(page, theme, 'settings: appearance')
+      await expectReadable(page, theme, 'my account: appearance')
       await openApp(page, '/settings?tab=security')
       await expect(page.getByTestId('sessions-table')).toBeVisible()
-      await expectReadable(page, theme, 'settings: security')
+      await expectReadable(page, theme, 'my account: security')
     })
 
     test('administration: users, the create dialog and the delete confirmation', async ({ page }) => {

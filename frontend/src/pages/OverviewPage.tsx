@@ -3,15 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { applicationsApi } from '../api/endpoints'
 import type { ApplicationListItem } from '../api/types'
-import { useAppState, useUser } from '../auth/AppState'
+import { useUser } from '../auth/AppState'
 import { Button } from '../components/ui/Button'
-import { Logo } from '../components/ui/Brand'
 import { Icon } from '../components/ui/Icon'
 import { ErrorNotice, Notice } from '../components/ui/Notice'
 import { Loading } from '../components/ui/Page'
 import { dueFollowUps } from '../features/dashboard/model'
 import { KanbanBoard } from '../features/tracker/KanbanBoard'
 import { allApplicationsKey } from '../features/tracker/queries'
+import { PageHelp } from '../features/help/PageHelp'
 import { useApplicationActions } from '../features/tracker/useApplicationActions'
 import { useDateFormat } from '../hooks/useDateFormat'
 
@@ -26,9 +26,7 @@ const NEW_APPLICATION = '/applications?new=1'
 export function OverviewPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { bootstrap } = useAppState()
   const user = useUser()
-  const desktop = bootstrap.mode === 'desktop'
   const actions = useApplicationActions()
 
   const list = useQuery({ queryKey: allApplicationsKey, queryFn: () => applicationsApi.list({}) })
@@ -36,26 +34,28 @@ export function OverviewPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* The welcome: a calm block on the page under a 1px line, the logo on its plate and a straight accent line under the text. */}
+      {/* The welcome: a calm block on the page under a 1px line with a short straight accent line under the text. The sidebar already carries the wordmark, so no mark here. */}
       <section className="flex flex-wrap items-center gap-x-6 gap-y-5 border-b border-line pb-6" aria-label={t('overview.welcomeLabel')}>
-        <Logo size={56} className="shrink-0" />
         <div className="min-w-0 flex-1">
           <h1 className="text-[1.75rem] leading-tight">{t('overview.welcome', { name: user.displayName })}</h1>
           <p className="mt-1.5 max-w-xl leading-relaxed text-ink-muted">{t('brand.subline')}</p>
           <div className="mt-4 h-[3px] w-12 bg-indicator" aria-hidden="true" />
         </div>
-        <div className="flex shrink-0 items-center gap-2" data-hint="overview-actions">
-          <Button variant="create" icon="plus" onClick={() => void navigate(NEW_APPLICATION)}>
-            {t('applications.newApplication')}
-          </Button>
-          <Button icon="fileExport" onClick={() => void navigate('/export')}>
-            {t('nav.export')}
-          </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="flex items-center gap-2" data-hint="overview-actions">
+            <Button variant="create" icon="plus" onClick={() => void navigate(NEW_APPLICATION)}>
+              {t('applications.newApplication')}
+            </Button>
+            <Button icon="fileExport" onClick={() => void navigate('/export')}>
+              {t('nav.export')}
+            </Button>
+          </div>
+          <PageHelp />
         </div>
       </section>
 
-      {/* Known from the first frame (it is part of the session), so it never pushes the page down later. */}
-      {!desktop && !user.twoFactorEnabled && (
+      {/* Known from the first frame (it is part of the session), so it never pushes the page down later. Server and Windows program alike: both have accounts with two-factor sign-in. */}
+      {!user.twoFactorEnabled && (
         <Notice tone="warning">
           {t('overview.twoFactor.notice')}{' '}
           <Link to="/settings?tab=security" className="font-semibold underline">

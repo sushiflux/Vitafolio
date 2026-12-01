@@ -24,7 +24,6 @@ public sealed class AuthController(
 {
     [HttpPost("login")]
     [AllowAnonymous]
-    [ServerModeOnly]
     [EnableRateLimiting(RateLimitPolicies.Login)]
     public async Task<IActionResult> Login([FromBody] LoginRequest body, CancellationToken ct)
     {
@@ -59,7 +58,6 @@ public sealed class AuthController(
 
     [HttpPost("login/2fa")]
     [AllowAnonymous]
-    [ServerModeOnly]
     [EnableRateLimiting(RateLimitPolicies.TwoFactor)]
     public async Task<ActionResult<UserResponse>> LoginTwoFactor([FromBody] LoginTwoFactorRequest body, CancellationToken ct)
     {
@@ -95,7 +93,6 @@ public sealed class AuthController(
 
     [HttpPost("refresh")]
     [AllowAnonymous]
-    [ServerModeOnly]
     public async Task<ActionResult<UserResponse>> Refresh(CancellationToken ct)
     {
         var user = await sessions.RefreshAsync(HttpContext, ct);
@@ -105,7 +102,6 @@ public sealed class AuthController(
     /// <summary>Ends the current session. Anonymous on purpose: it also works with an expired access token (via the refresh cookie).</summary>
     [HttpPost("logout")]
     [AllowAnonymous]
-    [ServerModeOnly]
     public async Task<IActionResult> Logout(CancellationToken ct)
     {
         var session = await sessions.FindCurrentAsync(HttpContext, ct);
@@ -121,12 +117,13 @@ public sealed class AuthController(
 
     [HttpPost("register")]
     [AllowAnonymous]
-    [ServerModeOnly]
     [EnableRateLimiting(RateLimitPolicies.Register)]
-    public async Task<ActionResult<UserResponse>> Register([FromBody] SetupRequest body, CancellationToken ct)
+    public async Task<ActionResult<UserResponse>> Register([FromBody] SetupRequest body, [FromServices] Configuration.ServerSettings settings,
+        CancellationToken ct)
     {
-        if (!await db.Users.AnyAsync(ct)) throw ApiException.Conflict("setup.required", "The first account must be created through setup.");
-        if (!(await instanceSettings.GetAsync(ct)).RegistrationOpen)
+        if (await Accounts.SetupRequiredAsync(db, ct)) throw ApiException.Conflict("setup.required", "The admin account must be created through setup first.");
+        // The Windows program always lets people on this PC register (its guard admits only the program window); a server only when the admin opened it
+        if (!settings.IsDesktop && !(await instanceSettings.GetAsync(ct)).RegistrationOpen)
         {
             throw ApiException.Forbidden("registration.closed", "Registration is closed. Ask an administrator for an account.");
         }
@@ -138,7 +135,6 @@ public sealed class AuthController(
 
     [HttpPost("emergency-reset/request")]
     [AllowAnonymous]
-    [ServerModeOnly]
     [EnableRateLimiting(RateLimitPolicies.EmergencyReset)]
     public async Task<IActionResult> RequestEmergencyReset(
         [FromServices] EmergencyToken emergencyToken,
@@ -151,7 +147,6 @@ public sealed class AuthController(
 
     [HttpPost("emergency-reset/confirm")]
     [AllowAnonymous]
-    [ServerModeOnly]
     [EnableRateLimiting(RateLimitPolicies.EmergencyReset)]
     public async Task<IActionResult> ConfirmEmergencyReset(
         [FromBody] EmergencyResetConfirmRequest body,
@@ -199,7 +194,7 @@ public sealed class AuthController(
         return Ok(new { success = true, username = admin.Username });
     }
 
-    private IQueryable<User> ActiveAdmins() => db.Users.Where(u => u.Role == Roles.Admin && !u.Disabled && !u.IsLocalOwner);
+    private IQueryable<User> ActiveAdmins() => Accounts.ActiveAdmins(db);
 
     [HttpGet("me")]
     [Authorize]

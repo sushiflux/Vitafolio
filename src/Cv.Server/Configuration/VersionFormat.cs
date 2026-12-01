@@ -25,8 +25,8 @@ public static partial class VersionFormat
     public const string DevMark = "</>";
 
     // The script accepts "<digits>.<digits>" after "<short>." and nothing else (no leading/trailing/double dots, no third part)
-    [GeneratedRegex(@"^[0-9]+\.[0-9]+$")]
-    private static partial Regex CountersPattern();
+    [GeneratedRegex(@"^[0-9]+\.[0-9]+\z")]
+    internal static partial Regex CountersPattern();
 
     /// <summary>The "prompts.lines" part of the build id, or null when it is missing or not "&lt;short&gt;.&lt;digits&gt;.&lt;digits&gt;".</summary>
     public static string? Counters(string shortVersion, string? buildId)

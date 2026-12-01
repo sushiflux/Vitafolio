@@ -3,15 +3,18 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppStateProvider } from '../../auth/AppState'
+import { ADMIN, bootstrapOf } from '../../test/fixtures'
 import { hasForeignModal, useLiveHelper } from './useLiveHelper'
 import { HINTS_KEY, INTRO_KEY, isIntroDone, isScreenSeen, markIntroDone, resetLiveHelper, restartLiveHelper } from './storage'
 
-function wrapperAt(route: string) {
+function wrapperAt(route: string, asAdmin = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return function Wrapper({ children }: { children: ReactNode }) {
+    const content = <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
     return (
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
+        {asAdmin ? <AppStateProvider value={{ bootstrap: bootstrapOf('server'), session: { user: ADMIN, twoFactorSetupRequired: false } }}>{content}</AppStateProvider> : content}
       </QueryClientProvider>
     )
   }
@@ -209,6 +212,17 @@ describe('the hints of a screen', () => {
     const empty = renderHook(() => useLiveHelper(), { wrapper: wrapperAt('/applications') })
     act(() => empty.result.current.help())
     expect(empty.result.current.introOpen).toBe(true)
+  })
+
+  it('are the only thing an admin gets: the introduction cannot be started, not even by a link', async () => {
+    markIntroDone()
+    control('settings-tabs')
+    const { result } = renderHook(() => useLiveHelper(), { wrapper: wrapperAt('/settings', true) })
+    expect(result.current.introAvailable).toBe(false)
+    act(() => result.current.startIntro())
+    expect(result.current.introOpen).toBe(false)
+    act(() => result.current.help())
+    expect(result.current.hintsOpen).toBe(true)
   })
 
   it('belong to the screen they were opened on', async () => {

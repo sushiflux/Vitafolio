@@ -124,6 +124,7 @@ describe('JsonResumeModal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'resume.json herunterladen' }))
 
     const dialog = await screen.findByTestId('error-dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Details' }))
     expect(dialog).toHaveTextContent('Datenbank gesperrt')
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Der Export ist fehlgeschlagen.')
     expect(screen.queryByTestId('alert-overlay')).toBeNull()

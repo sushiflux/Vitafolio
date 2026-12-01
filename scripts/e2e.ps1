@@ -91,14 +91,16 @@ try {
         Backups__Automatic     = 'false'
         DOTNET_NOLOGO          = '1'
     }
-    # A tiny test manual (one blank page per language) so the in-app manual viewer can be tested; the real manual PDFs are built separately.
+    # A tiny test manual (one page per language as HTML to read, one blank PDF to download) so the in-app manual viewer can be tested; the real manuals are built separately.
     # The manual screenshots run keeps the server's own manual folder.
     if (-not $HandbookCapture) {
         $testPdf = "%PDF-1.4`n1 0 obj`n<</Type/Catalog/Pages 2 0 R>>`nendobj`n2 0 obj`n<</Type/Pages/Kids[3 0 R]/Count 1>>`nendobj`n3 0 obj`n<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>`nendobj`ntrailer`n<</Root 1 0 R/Size 4>>`n%%EOF`n"
+        $testHtml = '<!doctype html><html lang="en" data-theme="auto"><head><meta charset="utf-8"><title>Test manual</title></head><body><h1 id="test-manual">Test manual</h1></body></html>'
         foreach ($language in @('de', 'en')) {
             $folder = Join-Path $tempRoot "handbook\$language"
             New-Item -ItemType Directory -Force -Path $folder | Out-Null
             [System.IO.File]::WriteAllText((Join-Path $folder 'Test.pdf'), $testPdf, [System.Text.Encoding]::ASCII)
+            [System.IO.File]::WriteAllText((Join-Path $folder 'Test.html'), $testHtml, (New-Object System.Text.UTF8Encoding($false)))
         }
         $environment['HANDBOOK_DIR'] = Join-Path $tempRoot 'handbook'
     }
@@ -166,7 +168,9 @@ finally {
         if (Test-Path -LiteralPath $tempRoot) { Start-Sleep -Milliseconds 500 }
     }
     if (Test-Path -LiteralPath $tempRoot) { Write-Warn "Die temporaeren Daten konnten nicht geloescht werden: $tempRoot" }
-    # The saved sign-in belongs to the deleted test instance
-    Remove-Item -LiteralPath (Join-Path $frontendDir 'e2e\.auth\owner.json') -Force -ErrorAction SilentlyContinue
+    # The saved sign-ins (administrator and person) belong to the deleted test instance
+    foreach ($state in @('admin.json', 'person.json')) {
+        Remove-Item -LiteralPath (Join-Path $frontendDir (Join-Path 'e2e\.auth' $state)) -Force -ErrorAction SilentlyContinue
+    }
 }
 exit $exitCode

@@ -19,6 +19,8 @@ export interface SidebarNavItem {
   label: string
   /** Where the entry leads, relative to the page (for example "?tab=skills"). */
   to: string
+  /** The data-hint of the entry, so the live helper can point at it. */
+  hint?: string
 }
 
 export interface SidebarNavSection {
@@ -232,6 +234,7 @@ export function TreeSubs({ section }: { section: SidebarNavSection }) {
             replace
             aria-current={active ? 'page' : undefined}
             ref={active ? scrollIntoView : undefined}
+            data-hint={item.hint}
             className="tree-sub"
           >
             <span className="min-w-0 flex-1">{item.label}</span>

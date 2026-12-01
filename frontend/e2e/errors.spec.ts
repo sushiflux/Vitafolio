@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { editBackup, expectNotTruncated } from './checks'
-import { confirmStepUp, createUser, downloadBackupBytes, ensureBackup, openApp, openAs, removeUsers, signedInContext, signIn, SIGNED_OUT } from './support'
+import { ADMIN_STATE, confirmStepUp, createUser, downloadBackupBytes, ensureBackup, openApp, openAs, PERSON, PERSON_STATE, removeUsers, savedSessionContext, signedInContext, signIn, SIGNED_OUT } from './support'
 
 // Error routes and error messages against the real server: the status screens, and what a failed action shows - a specific,
 // complete (never cut off) and copyable message.
@@ -14,15 +14,26 @@ test.describe('status screens', () => {
     await removeUsers(page, NAME)
   })
 
-  test('an unknown address in the signed-in app is the 404 screen with a way home', async ({ page }) => {
-    await openApp(page)
-    await page.goto('/admin/nothing-here')
-    const screen = page.getByTestId('error-screen-404')
-    await expect(screen).toBeVisible()
-    await expect(screen.getByRole('heading', { name: 'Seite nicht gefunden' })).toBeVisible()
-    await screen.getByRole('link', { name: 'Zur Übersicht' }).click()
-    await expect(page).toHaveURL(/\/$/)
-    await expect(page.getByTestId('current-user')).toBeVisible()
+  test('an unknown address in the signed-in app is the 404 screen with a way home (a person lands on the overview, an administrator on the administration)', async ({ browser }) => {
+    for (const [state, who, home] of [
+      [PERSON_STATE, PERSON, /\/$/],
+      [ADMIN_STATE, undefined, /\/admin(\?.*)?$/],
+    ] as const) {
+      const context = await savedSessionContext(browser, state)
+      try {
+        const page = await context.newPage()
+        await openApp(page, '/', who)
+        await page.goto('/admin/nothing-here')
+        const screen = page.getByTestId('error-screen-404')
+        await expect(screen).toBeVisible()
+        await expect(screen.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+        await screen.getByRole('link', { name: 'Back to start' }).click()
+        await expect(page).toHaveURL(home)
+        await expect(page.getByTestId('current-user')).toBeVisible()
+      } finally {
+        await context.close()
+      }
+    }
   })
 
   test('a normal user who opens the administration gets the 403 screen - and the server refuses the API as well', async ({ page, browser }) => {
@@ -36,7 +47,7 @@ test.describe('status screens', () => {
       await member.goto('/admin?tab=users')
       const screen = member.getByTestId('error-screen-403')
       await expect(screen).toBeVisible()
-      await expect(screen.getByRole('heading', { name: 'Kein Zugriff' })).toBeVisible()
+      await expect(screen.getByRole('heading', { name: 'No access' })).toBeVisible()
       await expect(member.getByTestId('users-table')).toHaveCount(0)
       // The server checks too: the list of users is refused, not just hidden.
       for (const path of ['/api/admin/users', '/api/admin/settings', '/api/admin/activity?page=1&pageSize=5', '/api/admin/backups']) {
@@ -49,7 +60,7 @@ test.describe('status screens', () => {
   })
 
   test('the status screens 401, 429, 500 and 503 exist on their own addresses with their own title', async ({ page }) => {
-    const titles: Record<string, string> = { '401': 'Nicht angemeldet', '429': 'Zu viele Anfragen', '500': 'Das hat nicht geklappt', '503': 'Nicht erreichbar' }
+    const titles: Record<string, string> = { '401': 'Not signed in', '429': 'Too many requests', '500': 'That did not work', '503': 'Not reachable' }
     for (const [kind, title] of Object.entries(titles)) {
       await page.goto(`/error/${kind}`)
       const screen = page.getByTestId(`error-screen-${kind}`)
@@ -85,8 +96,8 @@ test.describe('a failed action shows a specific, complete and copyable message',
 
   test('the longest upload refusal is shown completely at the narrowest window (1024 px) in German and English', async ({ browser }) => {
     for (const language of ['de', 'en'] as const) {
-      // The owner's saved session (no new sign-in: the sign-in is rate limited per account on purpose).
-      const context = await browser.newContext({ storageState: 'e2e/.auth/owner.json', locale: 'de-DE', viewport: { width: 1024, height: 768 } })
+      // The administrator's saved session (no new sign-in: the sign-in is rate limited per account on purpose).
+      const context = await browser.newContext({ storageState: ADMIN_STATE, locale: 'de-DE', viewport: { width: 1024, height: 768 } })
       await context.addInitScript((value) => localStorage.setItem('cv.language', value), language)
       const page = await context.newPage()
       try {

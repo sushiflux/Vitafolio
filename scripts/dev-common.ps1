@@ -2,10 +2,10 @@
   Shared helpers for start.ps1 and the scripts in scripts\ (dot-sourced). Windows PowerShell 5.1 compatible.
   Console output is German and ASCII-only.
 
-  Ports are fixed and never chosen at run time: the numbers below are the defaults. An optional local override file may change
-  them (a "ports.json" in a dot folder of the user profile with an entry named like the lower-case product name from branding.json,
-  or the file named by the environment variable CV_PORTS_FILE). A busy port stops the script with a message that names the
-  occupying process.
+  Ports are fixed and never chosen at run time: the numbers below are the defaults. They are overridden only on purpose, by "ports" in
+  dev.local.json ({ "ports": { "backend": 5251 } }) or by the JSON file named in the environment variable CV_PORTS_FILE (an entry named like
+  the lower-case product name: { "vitafolio": { "backend": 5251 } }); the file named in CV_PORTS_FILE wins. A busy port stops the script
+  with a message that names the occupying process.
 #>
 
 $script:RootDir = Split-Path -Parent $PSScriptRoot
@@ -36,50 +36,47 @@ $script:ProjectKey = $script:ProductName.ToLowerInvariant()
 $script:DefaultPorts = [ordered]@{
     'frontend'              = 5240   # Vite dev server of the browser setup (proxies /api to backend)
     'backend'               = 5241   # server, development
-    'live-http'             = 5242   # container (live profile), host side
     'desktop-backend'       = 5243   # server inside the Windows program, development
     'desktop-frontend'      = 5244   # Vite dev server of the Windows program (proxies /api to desktop-backend)
     'e2e-backend'           = 5245   # test server of the end-to-end suite (temporary data, built UI)
     'e2e-playwright-server' = 5246   # browser server (container) of the end-to-end suite, loopback only
+    'e2e-desktop-cdp'       = 5247   # debugging port of the Windows program's WebView2 in the desktop end-to-end suite, loopback only
 }
 
-function Find-PortOverrideFile {
-    if ($env:CV_PORTS_FILE -and (Test-Path -LiteralPath $env:CV_PORTS_FILE)) { return $env:CV_PORTS_FILE }
-    if (-not $env:USERPROFILE) { return $null }
-    foreach ($dir in @(Get-ChildItem -LiteralPath $env:USERPROFILE -Directory -Force -Filter '.*' -ErrorAction SilentlyContinue)) {
-        $candidate = Join-Path $dir.FullName 'ports.json'
-        if (-not (Test-Path -LiteralPath $candidate)) { continue }
-        try {
-            $json = Get-Content -LiteralPath $candidate -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($json.PSObject.Properties[$script:ProjectKey]) { return $candidate }
-        }
-        catch { }
+# Applies the numbers of one override entry ({ "service": number }) to the known services
+function Set-PortOverrides($Ports, $Entry) {
+    foreach ($property in $Entry.PSObject.Properties) {
+        if ($Ports.Contains($property.Name) -and $property.Value -is [int]) { $Ports[$property.Name] = [int]$property.Value }
     }
-    return $null
 }
-
-function Get-Ports {
-    $ports = [ordered]@{}
-    foreach ($key in $script:DefaultPorts.Keys) { $ports[$key] = $script:DefaultPorts[$key] }
-    $file = Find-PortOverrideFile
-    if ($file) {
-        try {
-            $entry = (Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json).($script:ProjectKey)
-            foreach ($property in $entry.PSObject.Properties) {
-                if ($ports.Contains($property.Name) -and $property.Value -is [int]) { $ports[$property.Name] = [int]$property.Value }
-            }
-        }
-        catch { Write-Warn 'Die lokale Port-Datei ist nicht lesbar - es werden die festen Standard-Ports verwendet.' }
-    }
-    return $ports
-}
-
-$script:Ports = Get-Ports
 
 # ---- console output ---------------------------------------------------------------------------------------------------------------
 function Write-Step([string]$Message) { Write-Host "-> $Message" -ForegroundColor Cyan }
 function Write-Ok([string]$Message) { Write-Host "   $Message" -ForegroundColor Green }
 function Write-Warn([string]$Message) { Write-Host "   $Message" -ForegroundColor Yellow }
+
+function Get-Ports {
+    $ports = [ordered]@{}
+    foreach ($key in $script:DefaultPorts.Keys) { $ports[$key] = $script:DefaultPorts[$key] }
+    $local = Join-Path $script:RootDir 'dev.local.json'
+    if (Test-Path -LiteralPath $local) {
+        try {
+            $entry = (Get-Content -LiteralPath $local -Raw -Encoding UTF8 | ConvertFrom-Json).ports
+            if ($entry) { Set-PortOverrides $ports $entry }
+        }
+        catch { Write-Warn 'dev.local.json ist nicht lesbar - es werden die festen Standard-Ports verwendet.' }
+    }
+    if ($env:CV_PORTS_FILE -and (Test-Path -LiteralPath $env:CV_PORTS_FILE)) {
+        try {
+            $entry = (Get-Content -LiteralPath $env:CV_PORTS_FILE -Raw -Encoding UTF8 | ConvertFrom-Json).($script:ProjectKey)
+            if ($entry) { Set-PortOverrides $ports $entry }
+        }
+        catch { Write-Warn 'Die Port-Datei aus CV_PORTS_FILE ist nicht lesbar - es werden die festen Standard-Ports verwendet.' }
+    }
+    return $ports
+}
+
+$script:Ports = Get-Ports
 
 function Invoke-Native([string]$Exe, [string[]]$Arguments, [switch]$AllowFail, [switch]$Quiet, [string]$WorkingDirectory) {
     $previous = $ErrorActionPreference
@@ -120,6 +117,10 @@ function Get-VersionLines {
 }
 
 # ---- development settings of this machine (dev.local.json, git-ignored) ----------------------------------------------------------
+# Resolve-DevMonitor: the monitor for the program's windows, decided before anything starts and never the main screen (see monitor-pick.ps1)
+. (Join-Path $PSScriptRoot 'monitor-pick.ps1')
+
+# The monitor named in dev.local.json ("devMonitor": "auto" (recommended; also a missing key), a device name such as \\.\DISPLAY3 - these change - or a monitor id), or $null
 function Get-DevMonitor {
     $file = Join-Path $script:RootDir 'dev.local.json'
     if (-not (Test-Path -LiteralPath $file)) { return $null }
@@ -202,7 +203,7 @@ function Get-ContainerOnPort([int]$Port) {
 }
 
 # Stops with a clear message when the port is taken by something that is not this project's own service. Returns 'free' or 'own'.
-# $OwnContainerPrefix: container names that count as this project's own (live profile).
+# $OwnContainerPrefix: container names that count as this project's own (none of the current scripts passes one).
 function Assert-PortAvailable([int]$Port, [string]$Label, [string]$Service, [string]$OwnContainerPrefix) {
     $listeners = Get-PortListener $Port
     if ($listeners.Count -eq 0) { return 'free' }

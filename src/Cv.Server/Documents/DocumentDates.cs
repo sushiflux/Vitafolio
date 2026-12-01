@@ -1,4 +1,4 @@
-// Copyright (c) 2026 SushiFlux Development
+// Copyright (c) 2026 SushiFlux
 // Licensed under the AGPL-3.0-only.
 
 using System.Text.RegularExpressions;
@@ -13,8 +13,8 @@ public static partial class DocumentDates
 {
     private static readonly string[] EnglishMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-    [GeneratedRegex(@"^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$", RegexOptions.CultureInvariant)]
-    private static partial Regex IsoPattern();
+    [GeneratedRegex(@"^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?\z", RegexOptions.CultureInvariant)]
+    internal static partial Regex IsoPattern();
 
     /// <summary>"2018", "01/2018", "20.09.1985" (German) or "20 Sep 1985" (English); anything that is not a valid ISO date is returned as it is.</summary>
     public static string Format(string? value, bool english)

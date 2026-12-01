@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { apiCall, apiOk, createUser, enableTotp, field, findUser, MEMBER_PASSWORD, newBrowserContext, openApp, OWNER, removeUsers, signIn } from './support'
+import { apiCall, apiOk, createUser, enableTotp, field, findUser, MEMBER_PASSWORD, newBrowserContext, openApp, ADMIN, removeUsers, signIn } from './support'
 
 // App-Administration > Benutzer against the real server: every account action through the UI, the server's refusals as
 // specific, complete and copyable messages, and the list after a reload. Every test uses its own made-up accounts and
-// removes them again (the owner is the instance's only administrator and stays untouched).
+// removes them again (the shared administrator is the instance's only administrator and stays untouched).
 test.describe.configure({ mode: 'serial' })
 
 const NAMES = ['e2e-anna', 'e2e-bernd', 'e2e-carla', 'e2e-dora', 'e2e-emil', 'e2e-frieda', 'e2e-gustav', 'e2e-admin2']
@@ -204,13 +204,13 @@ test('delete an account: the confirmation says it cannot be undone, cancelling k
   expect(await findUser(page, 'e2e-frieda')).toBeUndefined()
 
   // The own account cannot be deleted: the action is disabled and says why.
-  await expect(page.getByTestId(`delete-${OWNER.username}`)).toBeDisabled()
-  await expect(page.getByTestId(`delete-${OWNER.username}`)).toHaveAttribute('title', 'Das eigene Konto kann nicht gelöscht werden')
+  await expect(page.getByTestId(`delete-${ADMIN.username}`)).toBeDisabled()
+  await expect(page.getByTestId(`delete-${ADMIN.username}`)).toHaveAttribute('title', 'Das eigene Konto kann nicht gelöscht werden')
 })
 
 test('the last administrator is protected: demoting or disabling yourself is answered with a specific, complete, copyable message', async ({ page }) => {
   await openUsers(page)
-  await page.getByTestId(`edit-${OWNER.username}`).click()
+  await page.getByTestId(`edit-${ADMIN.username}`).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Das ist Ihr eigenes Konto')
 
@@ -222,18 +222,18 @@ test('the last administrator is protected: demoting or disabling yourself is ans
   await expect(notice.getByTestId('copy-button')).toBeVisible()
 
   // Nothing was changed on the server.
-  expect((await findUser(page, OWNER.username))?.role).toBe('admin')
+  expect((await findUser(page, ADMIN.username))?.role).toBe('admin')
   await dialog.getByRole('button', { name: 'Abbrechen' }).click()
   await expect(dialog).toBeHidden()
   await page.reload()
-  await expect(row(page, OWNER.username)).toContainText('Administrator')
-  await expect(row(page, OWNER.username)).toContainText('Aktiv')
+  await expect(row(page, ADMIN.username)).toContainText('Administrator')
+  await expect(row(page, ADMIN.username)).toContainText('Aktiv')
 })
 
 test('with a second administrator the own account is still protected: demoting or disabling yourself is refused for its own reason', async ({ page }) => {
   await createUser(page, 'e2e-admin2', { role: 'admin', displayName: 'Zweiter Admin' })
   await openUsers(page)
-  await page.getByTestId(`edit-${OWNER.username}`).click()
+  await page.getByTestId(`edit-${ADMIN.username}`).click()
   const dialog = page.getByRole('dialog')
 
   await dialog.getByRole('radio', { name: 'Benutzer' }).click()
@@ -247,13 +247,13 @@ test('with a second administrator the own account is still protected: demoting o
   await expect(dialog.getByTestId('error-notice')).toContainText('Sie können Ihr eigenes Konto nicht sperren.')
   await dialog.getByRole('button', { name: 'Abbrechen' }).click()
 
-  // The other administrator can be demoted by the owner - that is allowed while one stays.
+  // The other administrator can be demoted by the shared administrator - that is allowed while one stays.
   await page.getByTestId('edit-e2e-admin2').click()
   await dialog.getByRole('radio', { name: 'Benutzer' }).click()
   await dialog.getByRole('button', { name: 'Speichern' }).click()
   await expect(dialog).toBeHidden()
   await expect(row(page, 'e2e-admin2')).toContainText('Benutzer')
-  expect((await findUser(page, OWNER.username))?.role).toBe('admin')
+  expect((await findUser(page, ADMIN.username))?.role).toBe('admin')
 })
 
 test('a failed action opens a complete error dialog with a Copy button (an account that is already gone)', async ({ page, context }) => {

@@ -16,7 +16,21 @@ namespace Cv.Server.Tests.Support;
 /// </summary>
 public class ServerFixture : IAsyncLifetime
 {
-    public string DataDir { get; } = Path.Combine(Path.GetTempPath(), "cv-server-tests", Guid.NewGuid().ToString("N"));
+    public ServerFixture()
+        : this(null)
+    {
+    }
+
+    /// <summary>A server over a given data folder (a test that starts the same data twice); that folder is left for the test to delete.</summary>
+    protected ServerFixture(string? dataDir)
+    {
+        DataDir = dataDir ?? Path.Combine(Path.GetTempPath(), "cv-server-tests", Guid.NewGuid().ToString("N"));
+        _ownsDataDir = dataDir is null;
+    }
+
+    private readonly bool _ownsDataDir;
+
+    public string DataDir { get; }
 
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
 
@@ -40,6 +54,11 @@ public class ServerFixture : IAsyncLifetime
         ["RateLimits:Render"] = "1000",
     };
 
+    /// <summary>A test class that needs more in the server (an extra log provider, a test-only endpoint) overrides this.</summary>
+    protected virtual void ConfigureServices(IServiceCollection services)
+    {
+    }
+
     public ValueTask InitializeAsync()
     {
         Directory.CreateDirectory(DataDir);
@@ -54,6 +73,7 @@ public class ServerFixture : IAsyncLifetime
                 services.AddSingleton<TimeProvider>(Clock);
                 services.AddHttpClient(nameof(IAiClient)).ConfigurePrimaryHttpMessageHandler(() => new NoNetworkHandler());
                 services.AddHttpClient("updates").ConfigurePrimaryHttpMessageHandler(() => new NoNetworkHandler());
+                ConfigureServices(services);
             });
         });
         // Start the server once (migrations) before the first test of the class
@@ -65,7 +85,7 @@ public class ServerFixture : IAsyncLifetime
     {
         await Factory.DisposeAsync();
         SqliteConnection.ClearAllPools();
-        TestFiles.DeleteDirectory(DataDir);
+        if (_ownsDataDir) TestFiles.DeleteDirectory(DataDir);
         GC.SuppressFinalize(this);
     }
 
@@ -100,6 +120,22 @@ public class ServerFixture : IAsyncLifetime
         {
             setup.EnsureSuccessStatusCode();
         }
+        return client;
+    }
+
+    public const string PersonPassword = "person-password-123";
+
+    /// <summary>
+    /// A client signed in as the shared person account <c>person</c> (role user), created by the admin on first use. Admin accounts own no
+    /// application data, so content endpoints need a person account.
+    /// </summary>
+    public async Task<TestClient> PersonAsync()
+    {
+        var admin = await AdminAsync();
+        var created = await admin.PostAsync("/api/admin/users", new { username = "person", displayName = "Person", password = PersonPassword, role = "user" });
+        if (created.StatusCode != HttpStatusCode.Conflict) Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var client = Client();
+        (await client.PostAsync("/api/auth/login", new { username = "person", password = PersonPassword })).EnsureSuccessStatusCode();
         return client;
     }
 

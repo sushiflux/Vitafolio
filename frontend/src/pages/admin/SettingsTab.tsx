@@ -29,7 +29,10 @@ function weakensProtection(before: AdminSettings, after: AdminSettings) {
   )
 }
 
-/** Instance-wide switches, stored in the database and effective at once. Each change saves itself. */
+/**
+ * Instance-wide switches, stored in the database and effective at once. Each change saves itself. "Registration open" only
+ * exists in server mode: the Windows program always lets people sign up once it is set up.
+ */
 export function SettingsTab() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -60,7 +63,7 @@ export function SettingsTab() {
       if (!ok) return
     }
     const next = { ...current, ...patch }
-    if (server && weakensProtection(current, next)) setPending(next)
+    if (weakensProtection(current, next)) setPending(next)
     else save.mutate(next)
   }
 
@@ -75,14 +78,18 @@ export function SettingsTab() {
     <div className="card-grid items-start gap-6 [--card-min:30rem]">
       <Section title={t('admin.settings.accessTitle')} description={t('admin.settings.accessText')}>
         <div className="flex flex-col gap-6" data-testid="admin-settings">
-          <Toggle
-            checked={current.registrationOpen}
-            onChange={(value) => void change({ registrationOpen: value })}
-            label={t('admin.settings.registrationOpen')}
-            description={t('admin.settings.registrationOpenHint')}
-            disabled={save.isPending}
-          />
-          <div className="border-t border-line" />
+          {server && (
+            <>
+              <Toggle
+                checked={current.registrationOpen}
+                onChange={(value) => void change({ registrationOpen: value })}
+                label={t('admin.settings.registrationOpen')}
+                description={t('admin.settings.registrationOpenHint')}
+                disabled={save.isPending}
+              />
+              <div className="border-t border-line" />
+            </>
+          )}
           <Toggle
             checked={current.requireTwoFactor}
             onChange={(value) => void change({ requireTwoFactor: value })}
@@ -93,7 +100,7 @@ export function SettingsTab() {
         </div>
       </Section>
 
-      {server && <AiServerSection />}
+      <AiServerSection />
 
       {server && <AiHostsSection hosts={current.aiAllowedHosts} disabled={save.isPending} onChange={(aiAllowedHosts) => void change({ aiAllowedHosts })} />}
 
@@ -104,7 +111,7 @@ export function SettingsTab() {
           title={t('admin.settings.stepUpTitle')}
           icon="alertTriangle"
           confirmLabel={t('admin.settings.stepUpAction')}
-          askPassword={server}
+          askPassword
           askCode={session.user?.twoFactorEnabled ?? false}
           onConfirm={confirmPending}
         >

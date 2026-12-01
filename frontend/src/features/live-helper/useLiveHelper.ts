@@ -1,6 +1,7 @@
 import { useIsFetching } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
+import { useOptionalAppState } from '../../auth/AppState'
 import { findHintTargets, isMainPath, screenOf, useHintScreenOverride } from './hints'
 import type { HintScreen } from './hints'
 import { isIntroDone, isScreenSeen, markIntroDone, markScreenSeen, RESTART_EVENT } from './storage'
@@ -38,6 +39,9 @@ export interface LiveHelper {
   screen: HintScreen | null
   introOpen: boolean
   hintsOpen: boolean
+  /** False for an admin: the introduction tours the application data an admin does not have, so there is nothing to offer or start. */
+  introAvailable: boolean
+  /** Opens the introduction; does nothing for an admin. */
   startIntro: () => void
   /** Closes the introduction (finished or skipped) and remembers that it was seen. */
   finishIntro: () => void
@@ -49,13 +53,17 @@ export interface LiveHelper {
 /**
  * The state of the live helper. Opens the introduction by itself once, the hints of a screen by themselves on its first visit,
  * and keeps both away while something else owns the screen. Place it in the frame of the signed-in app, never around the
- * sign-in, the setup or an error page.
+ * sign-in, the setup or an error page. The introduction tours the application data (profile, letters, applications), which an
+ * admin does not have: it is for person accounts only, an admin only gets the hints of the screens.
  */
 export function useLiveHelper(): LiveHelper {
   const location = useLocation()
   const override = useHintScreenOverride()
   const screen = screenOf(location.pathname, location.search, override)
-  const eligible = isMainPath(location.pathname)
+  const person = useOptionalAppState()?.session.user?.role !== 'admin'
+  const onMainPage = isMainPath(location.pathname)
+  // The introduction: on a main page, for persons.
+  const eligible = onMainPage && person
 
   const foreignModal = useForeignModal()
   // The notes of a new version ask the server first and open a moment later: until the answer is in, the helper stays back.
@@ -74,9 +82,10 @@ export function useLiveHelper(): LiveHelper {
   })
 
   const startIntro = useCallback(() => {
+    if (!person) return
     setHintsFor(null)
     setIntroOpen(true)
-  }, [])
+  }, [person])
 
   const finishIntro = useCallback(() => {
     markIntroDone()
@@ -90,11 +99,12 @@ export function useLiveHelper(): LiveHelper {
   useEffect(() => {
     const onRestart = () => {
       setIntroDone(false)
-      startIntro()
+      // An admin has no introduction: the hints of the screens come back on their next visit.
+      if (person) startIntro()
     }
     window.addEventListener(RESTART_EVENT, onRestart)
     return () => window.removeEventListener(RESTART_EVENT, onRestart)
-  }, [startIntro])
+  }, [startIntro, person])
 
   // The introduction by itself, once: on the first main page that is shown and not covered by something else.
   useEffect(() => {
@@ -107,7 +117,7 @@ export function useLiveHelper(): LiveHelper {
 
   // The hints of a screen by themselves on its first visit: once the same controls are on the page on two checks in a row (the page
   // is done loading), so a tour does not start with half of its controls.
-  const waiting = !screen || !eligible || !introDone || introOpen || blocked || hintsOpen
+  const waiting = !screen || !onMainPage || !(introDone || !person) || introOpen || blocked || hintsOpen
   useEffect(() => {
     if (waiting || !screen || isScreenSeen(screen)) return
     let tries = 0
@@ -132,12 +142,12 @@ export function useLiveHelper(): LiveHelper {
     if (current && findHintTargets(current).length > 0) {
       markScreenSeen(current)
       setHintsFor(current)
-    } else {
+    } else if (person) {
       startIntro()
     }
-  }, [startIntro])
+  }, [startIntro, person])
 
   const closeHints = useCallback(() => setHintsFor(null), [])
 
-  return { screen, introOpen, hintsOpen: hintsOpen && !introOpen && !blocked, startIntro, finishIntro, closeHints, help }
+  return { screen, introOpen, hintsOpen: hintsOpen && !introOpen && !blocked, introAvailable: person, startIntro, finishIntro, closeHints, help }
 }

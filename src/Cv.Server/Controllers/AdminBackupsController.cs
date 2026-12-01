@@ -16,8 +16,8 @@ using Microsoft.Net.Http.Headers;
 namespace Cv.Server.Controllers;
 
 /// <summary>
-/// Backups for admins (desktop: the local owner): settings with schedule, list, backup now, download, upload and restore.
-/// Download, upload and restore contain everyone's data, so in server mode they need the step-up check (password + 2FA code).
+/// Backups for admins: settings with schedule, list, backup now, download, upload and restore.
+/// Download, upload and restore contain everyone's data, so they need the step-up check (password + 2FA code).
 /// </summary>
 [ApiController]
 [Route("api/admin/backups")]
@@ -195,7 +195,7 @@ public sealed class AdminBackupsController(
         var entry = backups.Find(id) ?? throw ApiException.NotFound("backup.not_found", "This backup does not exist.");
         await stepUp.VerifyAsync(HttpContext, body?.Password, body?.Code, "backup.restore", ct);
         await restore.RestoreAsync(entry, HttpContext, ct);
-        if (!settings.IsDesktop) SessionService.ClearCookies(HttpContext);
+        SessionService.ClearCookies(HttpContext);
         return Ok(new { restored = true });
     }
 

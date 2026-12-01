@@ -69,5 +69,81 @@ public sealed class Accounts(AppDbContext db, IPasswordHasher<User> hasher, Time
 
     /// <summary>Enabled admins other than <paramref name="except"/> - the "never remove the last admin" rule.</summary>
     public Task<int> OtherActiveAdminsAsync(Guid except, CancellationToken ct) =>
-        db.Users.CountAsync(u => u.Role == Roles.Admin && !u.Disabled && u.Id != except, ct);
+        ActiveAdmins(db).CountAsync(u => u.Id != except, ct);
+
+    /// <summary>
+    /// Enabled admin accounts that can sign in. The legacy owner of the Windows program (role admin, no password) is not one: while only
+    /// it exists, the setup is still due.
+    /// </summary>
+    public static IQueryable<User> ActiveAdmins(AppDbContext db) =>
+        db.Users.Where(u => u.Role == Roles.Admin && !u.Disabled && !u.IsLocalOwner);
+
+    /// <summary>The setup is due as long as no active admin exists (both modes).</summary>
+    public static async Task<bool> SetupRequiredAsync(AppDbContext db, CancellationToken ct) => !await ActiveAdmins(db).AnyAsync(ct);
+
+    public Task<bool> HasContentAsync(Guid userId, CancellationToken ct) => HasContentAsync(db, userId, ct);
+
+    public static async Task<bool> HasContentAsync(AppDbContext db, Guid userId, CancellationToken ct) =>
+        (await ContentOwnersAsync(db, userId, ct)).Contains(userId);
+
+    /// <summary>
+    /// The accounts that own application data (all accounts, or only <paramref name="only"/>). Content is at least one of: an application,
+    /// a cover letter, an attachment, an own AI configuration, or a master profile with any entry (name, contact data, photo, a building
+    /// block). The profile created automatically on first access, holding only the name taken from the display name, does not count -
+    /// otherwise merely opening the profile page would lock an account out of the admin role.
+    /// </summary>
+    public static async Task<HashSet<Guid>> ContentOwnersAsync(AppDbContext db, Guid? only, CancellationToken ct)
+    {
+        IQueryable<Guid> Scope(IQueryable<Guid> ids) => only is { } id ? ids.Where(x => x == id) : ids;
+
+        var owners = await Scope(db.Applications.Select(a => a.UserId))
+            .Union(Scope(db.CoverLetters.Select(c => c.UserId)))
+            .Union(Scope(db.Attachments.Select(a => a.UserId)))
+            .Union(Scope(db.AiConfigs.Select(c => c.UserId)))
+            .Union(Scope(db.Profiles.Where(p =>
+                    (p.AcademicTitle != null && p.AcademicTitle != "") || (p.ProfessionalTitle != null && p.ProfessionalTitle != "")
+                    || (p.Email != null && p.Email != "") || (p.Phone != null && p.Phone != "")
+                    || (p.Street != null && p.Street != "") || (p.PostalCode != null && p.PostalCode != "")
+                    || (p.City != null && p.City != "") || (p.Country != null && p.Country != "")
+                    || (p.DateOfBirth != null && p.DateOfBirth != "") || (p.PlaceOfBirth != null && p.PlaceOfBirth != "")
+                    || (p.Nationality != null && p.Nationality != "") || (p.MaritalStatus != null && p.MaritalStatus != "")
+                    || (p.Website != null && p.Website != "") || (p.LinkedIn != null && p.LinkedIn != "")
+                    || (p.GitHub != null && p.GitHub != "") || (p.Xing != null && p.Xing != "")
+                    || (p.Bio != null && p.Bio != "") || p.PhotoPath != null
+                    || p.Experiences.Any() || p.Educations.Any() || p.Skills.Any() || p.Languages.Any()
+                    || p.Certificates.Any() || p.Interests.Any() || p.CustomSections.Any())
+                .Select(p => p.UserId)))
+            .ToListAsync(ct);
+        var result = owners.ToHashSet();
+
+        // A name alone counts only when it differs from the one the automatic profile took from the display name
+        var named = await db.Profiles.AsNoTracking()
+            .Where(p => (only == null || p.UserId == only) && (p.FirstName != "" || p.LastName != ""))
+            .Select(p => new { p.UserId, p.FirstName, p.LastName, DisplayName = p.User!.DisplayName })
+            .ToListAsync(ct);
+        foreach (var profile in named.Where(p => !result.Contains(p.UserId)))
+        {
+            if (!IsAutoNamed(profile.FirstName, profile.LastName, profile.DisplayName))
+            {
+                result.Add(profile.UserId);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>True while the profile still carries exactly the names taken from <paramref name="displayName"/> (nothing typed by the person).</summary>
+    public static bool IsAutoNamed(UserProfile profile, string displayName) => IsAutoNamed(profile.FirstName, profile.LastName, displayName);
+
+    private static bool IsAutoNamed(string firstName, string lastName, string displayName)
+    {
+        var (first, last) = SplitDisplayName(displayName);
+        return string.Equals(firstName.Trim(), first, StringComparison.Ordinal) && string.Equals(lastName.Trim(), last, StringComparison.Ordinal);
+    }
+
+    /// <summary>The first and last name a new master profile starts with: the display name split at the first blank.</summary>
+    public static (string First, string Last) SplitDisplayName(string displayName)
+    {
+        var words = displayName.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return (words.Length > 0 ? words[0] : "", words.Length > 1 ? string.Join(" ", words.Skip(1)) : "");
+    }
 }

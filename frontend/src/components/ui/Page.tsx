@@ -1,8 +1,12 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { PageHelp } from '../../features/help/PageHelp'
 import { Icon } from './Icon'
 
-/** Title block of a page inside the app shell; actions (a "create" button) sit on the right, always in the same place. */
+/**
+ * Title block of a page inside the app shell; actions (a "create" button) sit on the right, always in the same place, and the page's
+ * help (the manual at its section, the live helper's hints) is the last thing on the right of every page.
+ */
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
     <header className="mb-8 flex items-end justify-between gap-6">
@@ -10,7 +14,10 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
         <h1 className="text-[1.75rem] leading-tight">{title}</h1>
         {subtitle && <p className="mt-1.5 max-w-2xl text-ink-muted">{subtitle}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      <div className="flex shrink-0 items-center gap-2">
+        {actions}
+        <PageHelp />
+      </div>
     </header>
   )
 }

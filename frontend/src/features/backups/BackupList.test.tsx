@@ -21,11 +21,11 @@ const entries: BackupEntry[] = [
   { id: 'b2', file: 'app-2.db', createdAt: '2026-11-03T12:00:00Z', sizeBytes: 1000, kind: 'uploaded', tier: 'recent' },
 ]
 
-function renderList(over: { desktop?: boolean; twoFactor?: boolean; onChanged?: () => void; entries?: BackupEntry[]; maxUploadBytes?: number } = {}) {
+function renderList(over: { twoFactor?: boolean; onChanged?: () => void; entries?: BackupEntry[]; maxUploadBytes?: number } = {}) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <ErrorDialogProvider>
-        <BackupList entries={over.entries ?? entries} maxUploadBytes={over.maxUploadBytes} desktop={over.desktop ?? false} twoFactor={over.twoFactor ?? false} onChanged={over.onChanged ?? (() => undefined)} language="de" />
+        <BackupList entries={over.entries ?? entries} maxUploadBytes={over.maxUploadBytes} twoFactor={over.twoFactor ?? false} onChanged={over.onChanged ?? (() => undefined)} language="de" />
       </ErrorDialogProvider>
     </QueryClientProvider>,
   )
@@ -116,15 +116,6 @@ describe('deleting a backup', () => {
     expect(JSON.parse(String(init?.body))).toEqual({ password: 'my password', code: '123456' })
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(await screen.findByText('Gelöscht: app-1.db')).toBeInTheDocument()
-  })
-
-  it('does not ask for a password in the desktop program (the local owner), but still for the confirmation', async () => {
-    const user = userEvent.setup()
-    renderList({ desktop: true })
-    await user.click(screen.getAllByTestId('delete-backup')[0]!)
-    const dialog = await screen.findByRole('alertdialog')
-    expect(within(dialog).queryByLabelText('Ihr aktuelles Passwort')).toBeNull()
-    expect(within(dialog).getByTestId('reauth-confirm')).toBeInTheDocument()
   })
 
   it('keeps the dialog open and shows the refusal when the password is wrong', async () => {

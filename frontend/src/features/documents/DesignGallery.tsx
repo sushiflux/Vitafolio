@@ -113,7 +113,7 @@ export function DesignGallery({ designs, value, onChange }: DesignGalleryProps) 
                       tabIndex={selected ? 0 : -1}
                       onClick={() => onChange(design.id)}
                       className={`relative flex flex-col rounded-sm border p-1.5 text-left transition-colors ${
-                        selected ? 'accent-bottom border-indicator bg-select text-select-ink [--accent-inset:0.5rem]' : 'border-line bg-surface hover:bg-surface-2'
+                        selected ? 'accent-bottom border-indicator bg-select text-select-ink' : 'border-line bg-surface hover:bg-surface-2'
                       }`}
                     >
                       <img src={previewOf(design.id)} alt="" loading="lazy" className="aspect-[210/297] w-full rounded-xs border border-line object-cover object-top" />

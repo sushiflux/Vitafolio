@@ -25,6 +25,7 @@ const SERVER_ACTIONS = [
   'session.revoked',
   'settings.changed',
   'setup.completed',
+  'setup.legacy_owner_converted',
   'twofactor.disabled',
   'twofactor.enabled',
   'twofactor.reset',
@@ -32,6 +33,7 @@ const SERVER_ACTIONS = [
   'user.deleted',
   'user.disabled',
   'user.password_set',
+  'user.role_auto_user',
   'user.role_changed',
   'user.updated',
 ]

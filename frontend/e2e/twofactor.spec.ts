@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { field, OWNER, signIn, signInComplete, SIGNED_OUT, signOut, totp } from './support'
+import { field, ADMIN, signIn, signInComplete, SIGNED_OUT, signOut, totp } from './support'
 
 // Its own browser: it signs out, which ends only its own session and leaves the saved one alone.
 test.use({ storageState: SIGNED_OUT })
@@ -18,7 +18,7 @@ test('two-factor: set up with QR code and recovery codes, sign in with the code,
   // Enabling asks for the current password as well (the server checks it).
   // The page has a second "current password" field (password change) - use the one in the 2FA form.
   const totpForm = page.locator('form', { has: page.locator('input[name="code"]') })
-  await totpForm.locator('input[name="currentPassword"]').fill(OWNER.password)
+  await totpForm.locator('input[name="currentPassword"]').fill(ADMIN.password)
 
   // A half code is not sent; a wrong full code is answered at the field.
   await field(page, 'code').pressSequentially('123')
@@ -46,12 +46,12 @@ test('two-factor: set up with QR code and recovery codes, sign in with the code,
   // The same time step cannot be used twice, so the next one is taken (the server allows one step of drift).
   await field(page, 'code').fill(totp(secret, 1))
   await page.locator('button[type="submit"]').click()
-  await expect(page.getByTestId('current-user')).toContainText(OWNER.displayName)
+  await expect(page.getByTestId('current-user')).toContainText(ADMIN.displayName)
 
   // Turn it off again.
   await page.goto('/settings?tab=security')
   const form = page.getByTestId('disable-2fa-form')
-  await form.locator('input[name="password"]').fill(OWNER.password)
+  await form.locator('input[name="password"]').fill(ADMIN.password)
   // A used time step cannot be used again and only the current window is valid: a recovery code (single use) does the job.
   await form.locator('input[name="code"]').fill(recoveryCode)
   await page.getByTestId('disable-2fa').click()

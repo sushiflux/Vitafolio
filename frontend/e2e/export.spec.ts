@@ -68,7 +68,8 @@ test.describe('navigation', () => {
     await open(member)
     await expect(page.getByText(t('export.empty.title'))).toBeVisible()
     await page.getByRole('button', { name: t('applications.newApplication') }).click()
-    await expect(page).toHaveURL(/\/applications$/)
+    // The open form stays in the address, so a reload keeps it open
+    await expect(page).toHaveURL(/\/applications\?new=1$/)
     await expect(page.getByRole('dialog', { name: t('applications.createTitle') })).toBeVisible()
   })
 })

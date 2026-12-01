@@ -26,7 +26,8 @@ describe('ReauthDialog message room', () => {
     // Both variants of a failed restore (rolled back or not) and the upload limit, with a typical safety backup name filled in.
     expect(reserved.filter((text) => text.includes('Wiederherstellung ist fehlgeschlagen')).length).toBe(2)
     expect(reserved.some((text) => text.includes('app-20261104-223037-pre-restore.db') && !text.includes('{{'))).toBe(true)
-    expect(reserved).toContain('Höchstens 10 hochgeladene Sicherungen – bitte erst eine löschen.')
+    // The notice shows the error code behind the sentence, so the reserved room includes it.
+    expect(reserved).toContain('Höchstens 10 hochgeladene Sicherungen – bitte erst eine löschen. (backup.upload_limit)')
     expect(reserved.filter((text) => text.startsWith('errors.')).length, 'an untranslated key would be reserved as its own text').toBe(0)
     expect(reserved.length).toBeGreaterThanOrEqual(REAUTH_ANSWERS.length)
   })

@@ -13,13 +13,19 @@ export function isLanguage(value: unknown): value is LanguageCode {
   return value === 'de' || value === 'en'
 }
 
-/** The browser's own language when it is a supported one; German otherwise. */
-function browserLanguage(): LanguageCode {
-  const preferred = typeof navigator === 'undefined' ? '' : navigator.language.toLowerCase().slice(0, 2)
-  return isLanguage(preferred) ? preferred : DEFAULT_LANGUAGE
+/**
+ * The first language by a system or browser language tag: German (any region, "de-AT" too) gives German, English and
+ * every other language ("fr", "es", "pt-BR" ...) give English. Afterwards the user's own choice counts.
+ */
+export function languageForTag(tag: string | undefined): LanguageCode {
+  return (tag ?? '').toLowerCase().split(/[-_]/)[0] === 'de' ? 'de' : 'en'
 }
 
-/** The language saved in this browser; without one the browser's language (German unless it is English). */
+function browserLanguage(): LanguageCode {
+  return languageForTag(typeof navigator === 'undefined' ? undefined : navigator.language)
+}
+
+/** The language saved in this browser; without one the browser's language (German only for German, English for every other language). */
 export function storedLanguage(): LanguageCode {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)

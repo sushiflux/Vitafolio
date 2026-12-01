@@ -5,6 +5,13 @@ import { useAppState } from '../auth/AppState'
 
 export const UPDATE_STATUS_KEY = ['updates', 'status'] as const
 
+/**
+ * The demo switch of the development build (`?updateDemo=ready`): every state of the info icon, the update slot and the update window
+ * with made-up data, to look at them and for the browser tests. Read once when the page loads. In a shipped build `import.meta.env.DEV`
+ * is false: the condition and the module behind it are removed from the bundle.
+ */
+const DEMO: string | null = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('updateDemo') : null
+
 /** An install run is under way (download, backup, restart): the status is polled every second until it ends. */
 export function isInstallRunning(state: UpdateInstallState | undefined): boolean {
   return state === 'downloading' || state === 'backingUp' || state === 'restarting'
@@ -20,13 +27,18 @@ export function isUpdateOffered(status: UpdateStatusDto | undefined): boolean {
   return status !== undefined && status.hasUpdate && Boolean(status.available) && !isDevBuild(status) && status.state !== 'unknownVersion'
 }
 
-/**
- * Who may look after updates: on a server the administrators, in the Windows program the one local user (who is the
- * administrator of the own copy). Everybody else neither sees the hint nor the page.
- */
+/** Who may look after updates: the administrators, in the Windows program as well. Everybody else neither sees the hint nor the update slot. */
 export function useCanManageUpdates(): boolean {
-  const { bootstrap, session } = useAppState()
-  return bootstrap.mode === 'desktop' || session.user?.role === 'admin'
+  const { session } = useAppState()
+  return session.user?.role === 'admin'
+}
+
+async function loadStatus(): Promise<UpdateStatusDto> {
+  if (import.meta.env.DEV && DEMO) {
+    const { demoStatus } = await import('../features/updates/demo')
+    return demoStatus(DEMO)
+  }
+  return updatesApi.status()
 }
 
 /**
@@ -36,7 +48,7 @@ export function useCanManageUpdates(): boolean {
 export function useUpdateStatus(enabled = true) {
   return useQuery({
     queryKey: UPDATE_STATUS_KEY,
-    queryFn: updatesApi.status,
+    queryFn: loadStatus,
     enabled,
     staleTime: 1000 * 60 * 10,
     refetchOnWindowFocus: false,

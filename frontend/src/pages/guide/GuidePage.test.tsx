@@ -200,6 +200,7 @@ describe('first visit', () => {
     await user.click(screen.getByTestId('guide-next'))
 
     const dialog = await screen.findByTestId('error-dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Details' }))
     expect(within(dialog).getByText(/Datenbank gesperrt/)).toBeInTheDocument()
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Ihre Antworten konnten nicht gespeichert werden.')
     // The wizard is still there with its answers.

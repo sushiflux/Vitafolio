@@ -1,44 +1,44 @@
-# Live profile on this PC: the built image exactly as Unraid, NAS and Linux hosts run it - one container, the SQLite database and its
-# backups inside the named volume (the volume survives "down"; never remove it with -v unless the data is meant to go).
+# Vitafolio on a Docker host (NAS, Linux server, any machine with Docker Compose): the published image, one container.
+# The SQLite database, the keys and the documents are in the named volume "data" (it survives "down"; never remove it with -v unless the data
+# is meant to go). The automatic backups are NOT in that volume: they go to a folder on the host, so they survive even a lost volume.
 #
-#   .\start.ps1 -Env live         build and start  -> http://127.0.0.1:5242
-#   .\start.ps1 stop -Env live    stop (the volume stays)
+#   docker compose up -d                          start (the image is pulled on the first start) -> http://<this server>:8080
+#   docker compose logs app                       the log; the one-time setup code for the first account is in it
+#   docker compose pull && docker compose up -d   update to the newest image of the tag below
 #
-# Plain Docker hosts: "docker compose up -d" works without start.ps1 (the build arguments have defaults); the published port can be
-# changed with APP_PORT. start.ps1 fills the build arguments from version.txt and branding.json and takes the port from its fixed port settings.
-# Own Compose project name, so nothing here can touch the development data in .data\.
+# The tag: latest = full releases, beta = betas and releases, nightly = nightlies and releases.
+#
+# Settings go into a file named ".env" next to this one (all optional):
+#   APP_PORT     the port on this server (default 8080); the port inside the container always stays 8080
+#   BACKUP_PATH  the folder for the backups (default ./backups next to this file). Use a folder that is used only for Vitafolio's
+#                backups (best on another drive), never a shared or existing folder: at every start the container hands the folder itself
+#                and the backup folders inside it (recent, daily, uploaded, incoming) to PUID:PGID and closes them to everybody else
+#   PUID, PGID   the user and group that own data and backups (default 99:100, Unraid's "nobody:users"; on another system your own
+#                ids, see "id -u" and "id -g")
+#   TZ           the time zone of the backup schedule and the activity log (default Europe/Berlin)
+#   ALLOWED_HOSTS, TRUSTED_PROXIES   names the app may be opened under and reverse proxies in front of it (see the manual)
 
-name: vitafolio-live
+name: vitafolio
 
 services:
   app:
-    build:
-      context: .
-      args:
-        APP_VERSION: ${APP_VERSION:-v0.0.0}
-        APP_VERSION_DETAIL: ${APP_VERSION_DETAIL:-}
-        APP_CHANNEL: ${APP_CHANNEL:-release}
-        APP_TITLE: ${APP_TITLE:-App}
-        # No value: taken from the environment when set (start.ps1 reads them from branding.json), otherwise the Dockerfile default applies
-        APP_COMPANY:
-        REPOSITORY:
-        VCS_REF: ${VCS_REF:-unknown}
-        BUILD_DATE: ${BUILD_DATE:-unknown}
-    image: vitafolio:local
+    image: ghcr.io/sushiflux/vitafolio:latest
     ports:
-      # Loopback only: the live profile on this PC is not offered to the home network
-      - "127.0.0.1:${APP_PORT:-5242}:8080"
+      - "${APP_PORT:-8080}:8080"
     environment:
-      # The container starts as root only to hand /data to this user, then drops to it (deploy/docker-entrypoint.sh)
+      # The container starts as root only to hand /data and the backup folder to this user, then drops to it (deploy/docker-entrypoint.sh)
       PUID: "${PUID:-99}"
       PGID: "${PGID:-100}"
       TZ: "${TZ:-Europe/Berlin}"
+      # The backups on the host, not in the data volume
+      BACKUP_DIR: /backups
     volumes:
       - data:/data
+      - ${BACKUP_PATH:-./backups}:/backups
     # Hardening: the process can never gain privileges, all capabilities are dropped except the five the entrypoint needs while it is root
-    # (CHOWN: hand /data to PUID/PGID; DAC_OVERRIDE: enter and read data folders that belong to the app user (mode 700); FOWNER: tighten
+    # (CHOWN: hand /data and /backups to PUID/PGID; DAC_OVERRIDE: enter and read data folders that belong to the app user (mode 700); FOWNER: tighten
     # the modes of existing files after the chown; SETUID + SETGID: setpriv drops to PUID/PGID). The app itself runs without any capability.
-    # The root file system is read-only; only /tmp (tmpfs) and /data (volume) are writable.
+    # The root file system is read-only; only /tmp (tmpfs), /data (volume) and /backups (host folder) are writable.
     # Equivalent docker run flags (Unraid: "Extra Parameters" of the container):
     #   --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID
     #   --security-opt no-new-privileges:true --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m

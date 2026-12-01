@@ -7,6 +7,12 @@ namespace Cv.Server.Controllers;
 
 public sealed record SetupRequest(string? Username, string? DisplayName, string? Password, string? SetupToken = null);
 
+/// <summary>
+/// Setup of the Windows program: the password of the fixed admin account <c>Administrator</c> and, when the setup also creates the
+/// first person account (or converts the legacy owner), that account's username, display name and password.
+/// </summary>
+public sealed record DesktopSetupRequest(string? AdminPassword, string? Username, string? DisplayName, string? Password);
+
 public sealed record LoginRequest(string? Username, string? Password);
 
 public sealed record LoginTwoFactorRequest(string? ChallengeId, string? Code);
@@ -43,15 +49,18 @@ public sealed record UserDto(string Id, string Username, string DisplayName, str
 
 public sealed record UserResponse(UserDto User);
 
-/// <summary>An account in the admin list.</summary>
+/// <summary>
+/// An account in the admin list. <see cref="HasContent"/>: the account owns application data and therefore cannot become an admin
+/// (see <c>Accounts.ContentOwnersAsync</c>).
+/// </summary>
 public sealed record AdminUserDto(string Id, string Username, string DisplayName, string Role, bool Disabled, bool TwoFactorEnabled,
-    DateTime CreatedAt, DateTime? LastLoginAt)
+    DateTime CreatedAt, DateTime? LastLoginAt, bool HasContent)
 {
-    public static AdminUserDto From(User user) => new(user.Id.ToString(), user.Username, user.DisplayName, user.Role, user.Disabled,
-        user.TotpEnabled, user.CreatedAt, user.LastLoginAt);
+    public static AdminUserDto From(User user, bool hasContent) => new(user.Id.ToString(), user.Username, user.DisplayName, user.Role, user.Disabled,
+        user.TotpEnabled, user.CreatedAt, user.LastLoginAt, hasContent);
 }
 
 public sealed record SessionDto(string Id, DateTime CreatedAt, DateTime LastUsedAt, string? Ip, string? UserAgent, bool Current);
 
-/// <summary>Step-up credentials (server mode; ignored in desktop mode).</summary>
+/// <summary>Step-up credentials (password and, with 2FA, a code), required in both modes.</summary>
 public sealed record StepUpRequest(string? Password, string? Code);

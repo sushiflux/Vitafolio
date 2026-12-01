@@ -42,7 +42,7 @@ export interface ReauthDialogProps {
   /** What happens, in plain words (a list for a restore). */
   children: ReactNode
   confirmLabel: string
-  /** Server mode: ask for the current password; the desktop program has none and only asks for the confirmation. */
+  /** Ask for the current password (every mode has accounts now). */
   askPassword: boolean
   /** The account has two-factor authentication: the current code is asked as well. */
   askCode: boolean
@@ -52,7 +52,7 @@ export interface ReauthDialogProps {
 
 /**
  * The app's own confirmation for the actions that expose or replace everybody's data (download, upload, restore of a
- * backup): says what happens, asks for the admin's current password (and 2FA code) in server mode and shows the server's
+ * backup): says what happens, asks for the admin's current password (and 2FA code) and shows the server's
  * answer - a wrong password, a refusal - inside the dialog, in reserved room so nothing moves.
  */
 export function ReauthDialog({ open, onClose, title, icon, tone = 'default', children, confirmLabel, askPassword, askCode, onConfirm }: ReauthDialogProps) {

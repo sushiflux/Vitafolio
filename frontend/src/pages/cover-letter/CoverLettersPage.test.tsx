@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import i18n from 'i18next'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../i18n'
 import { ApiError } from '../../api/client'
@@ -92,7 +92,12 @@ vi.mock('../../api/endpoints', () => ({
   publicApi: { version: vi.fn().mockResolvedValue({ version: 'v2026.11.7 (1.2-dev)', short: 'v2026.11.7', channel: 'dev' }) },
 }))
 
-function renderComponent({ account = false }: { account?: boolean } = {}) {
+/** Shows the address the page works on, so a test can read what the page put into it. */
+function AddressProbe() {
+  return <span data-testid="address">{useLocation().search}</span>
+}
+
+function renderComponent({ account = false, route = '/' }: { account?: boolean; route?: string } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -101,8 +106,9 @@ function renderComponent({ account = false }: { account?: boolean } = {}) {
     <QueryClientProvider client={queryClient}>
       <ConfirmProvider>
         <ErrorDialogProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[route]}>
             <CoverLettersPage />
+            <AddressProbe />
           </MemoryRouter>
         </ErrorDialogProvider>
       </ConfirmProvider>
@@ -137,6 +143,56 @@ describe('CoverLettersPage', () => {
 
     expect(coverLettersApi.get).toHaveBeenCalledWith('cl1')
     expect(screen.getByDisplayValue('Sehr geehrte Frau Schmidt,')).toBeInTheDocument()
+  })
+
+  describe('state in the address (a reload keeps the view)', () => {
+    it('puts the opened letter into the address and takes it out again on the way back', async () => {
+      await openEditor()
+      expect(screen.getByTestId('address')).toHaveTextContent('?letter=cl1')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Zurück zur Übersicht' }))
+
+      expect(await screen.findByRole('button', { name: 'Bewerbung Cloud Specialist' })).toBeInTheDocument()
+      expect(screen.getByTestId('address')).toHaveTextContent(/^$/)
+    })
+
+    it('opens the editor of "?letter=" straight away after a reload', async () => {
+      vi.mocked(coverLettersApi.list).mockResolvedValue([mockListItem])
+      vi.mocked(coverLettersApi.get).mockResolvedValue(mockLetter)
+
+      renderComponent({ route: '/?letter=cl1' })
+
+      expect(await screen.findByDisplayValue('CloudScale AG')).toBeInTheDocument()
+      expect(coverLettersApi.get).toHaveBeenCalledWith('cl1')
+    })
+
+    it('keeps the editor tab in the address', async () => {
+      await openEditor()
+
+      fireEvent.click(screen.getByRole('tab', { name: 'PDF-Vorschau' }))
+
+      await waitFor(() => expect(screen.getByTestId('address').textContent).toContain('editorTab=preview'))
+      expect(screen.getByTestId('address').textContent).toContain('letter=cl1')
+    })
+
+    it('opens the preview tab of "?editorTab=preview" after a reload', async () => {
+      vi.mocked(coverLettersApi.list).mockResolvedValue([mockListItem])
+      vi.mocked(coverLettersApi.get).mockResolvedValue(mockLetter)
+
+      renderComponent({ route: '/?letter=cl1&editorTab=preview' })
+
+      expect(await screen.findByRole('tab', { name: 'PDF-Vorschau', selected: true })).toBeInTheDocument()
+    })
+
+    it('tells why a letter of the address cannot be opened and shows the list instead', async () => {
+      vi.mocked(coverLettersApi.list).mockResolvedValue([mockListItem])
+      vi.mocked(coverLettersApi.get).mockRejectedValue(new ApiError(404))
+
+      renderComponent({ route: '/?letter=gone' })
+
+      expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent(/^$/))
+    })
   })
 
   it('renders empty state when no letters exist', async () => {
@@ -316,8 +372,10 @@ describe('CoverLettersPage', () => {
     expect(screen.getByLabelText(/^Betreffzeile/)).toHaveValue('Neu')
 
     fireEvent.click(screen.getByRole('button', { name: 'Fehler anzeigen' }))
-    expect(await screen.findByTestId('error-dialog')).toHaveTextContent('Datenbank gesperrt')
+    const dialog = await screen.findByTestId('error-dialog')
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Das Anschreiben konnte nicht gespeichert werden.')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Details' }))
+    expect(dialog).toHaveTextContent('Datenbank gesperrt')
   })
 
   it('shows a save that fails while exporting in the error dialog with the real reason, and does not export', async () => {
@@ -328,6 +386,7 @@ describe('CoverLettersPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'PDF herunterladen' }))
 
     const dialog = await screen.findByTestId('error-dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Details' }))
     expect(dialog).toHaveTextContent('Datenbank gesperrt')
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Das Anschreiben konnte nicht gespeichert werden.')
     expect(coverLettersApi.exportPdf).not.toHaveBeenCalled()

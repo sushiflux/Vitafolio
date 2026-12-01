@@ -22,11 +22,13 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
 
-        using var instance = SingleInstance.TryAcquire(options.Dev);
+        // DATA_DIR names its own instance: a copy on another data folder (a test run) never meets the installed program
+        var dataOverride = DesktopPaths.DataDirectoryOverride();
+        using var instance = SingleInstance.TryAcquire(options.Dev, dataOverride);
         if (instance is null)
         {
             // Already running: bring that window to the front and end
-            SingleInstance.SignalRunning(options.Dev);
+            SingleInstance.SignalRunning(options.Dev, dataOverride);
             return 0;
         }
 
@@ -36,6 +38,12 @@ internal static class Program
         var paths = prepared.Paths;
         DesktopLog.Init(paths.LogDirectory);
         if (prepared.LogMessage is not null) DesktopLog.Warn(prepared.LogMessage);
+        // A test run never opens a window on the owner's main screen: without another screen there is no window, no dialog, only this line
+        if (!DevMonitor.TestWindowHasPlace(out var noPlace))
+        {
+            DesktopLog.Error(noPlace);
+            return 1;
+        }
         if (prepared.Problem is { } problem)
         {
             Dialogs.ShowError(null, Texts.DataMoveFailedTitle, Texts.DataMoveFailed(problem.From, problem.To), problem.Reason);

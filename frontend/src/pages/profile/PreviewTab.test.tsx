@@ -401,6 +401,7 @@ describe('PreviewTab: remembered choice', () => {
 
     const dialog = screen.getByRole('alertdialog')
     expect(dialog).toHaveTextContent('Die Auswahl konnte nicht gespeichert werden')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Details' }))
     expect(dialog).toHaveTextContent('Datenbank ist schreibgeschützt')
   })
 })

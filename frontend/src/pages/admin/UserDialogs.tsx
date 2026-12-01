@@ -16,7 +16,11 @@ import { Toggle } from '../../components/ui/Toggle'
 import { displayNameCheck, isValid, passwordCheck, repeatCheck } from '../../validation/rules'
 import { useServerErrors } from '../../validation/useServerErrors'
 
-function RoleChoice({ value, onChange }: { value: Role; onChange: (role: Role) => void }) {
+/**
+ * The role of an account. "Admin" is locked (visible, with the reason in the tooltip) for an account that already has application
+ * data: an admin only administers and has none, so such an account has to stay a normal one (the server checks it too).
+ */
+function RoleChoice({ value, onChange, adminLocked = false }: { value: Role; onChange: (role: Role) => void; adminLocked?: boolean }) {
   const { t } = useTranslation()
   return (
     <div>
@@ -27,7 +31,7 @@ function RoleChoice({ value, onChange }: { value: Role; onChange: (role: Role) =
         onChange={onChange}
         options={[
           { value: 'user', label: t('roles.user'), icon: 'users' },
-          { value: 'admin', label: t('roles.admin'), icon: 'userShield' },
+          { value: 'admin', label: t('roles.admin'), icon: 'userShield', disabled: adminLocked, ...(adminLocked ? { reason: t('admin.users.roleLocked') } : {}) },
         ]}
       />
       <p className="mt-1.5 text-[0.8125rem] text-ink-muted">{t(`admin.users.roleHint.${value}`)}</p>
@@ -36,7 +40,7 @@ function RoleChoice({ value, onChange }: { value: Role; onChange: (role: Role) =
 }
 
 /** The refusals the edit dialog gives in normal operation; every other failure is rare and laid over the content. */
-const EDIT_ANSWERS = ['user.last_admin', 'user.self_demote', 'user.self_disable'] as const
+const EDIT_ANSWERS = ['user.last_admin', 'user.self_demote', 'user.self_disable', 'user.role_has_content'] as const
 
 interface DialogBase {
   open: boolean
@@ -127,7 +131,7 @@ export function EditUserDialog({ open, onClose, user, self, onSaved }: DialogBas
           attempted={attempted}
           serverError={server.fields.displayName}
         />
-        <RoleChoice value={role} onChange={setRole} />
+        <RoleChoice value={role} onChange={setRole} adminLocked={user.hasContent && user.role !== 'admin'} />
         <Toggle checked={!disabled} onChange={(active) => setDisabled(!active)} label={t('admin.users.accountActive')} description={t('admin.users.accountActiveHint')} />
         {self && <p className="text-[0.8125rem] text-ink-muted">{t('admin.users.selfNote')}</p>}
         <AlertSlot

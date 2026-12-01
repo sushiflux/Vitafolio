@@ -41,7 +41,8 @@ public static partial class PathRules
     private const int MaxLength = 512;
 
     // Names Windows maps to devices whatever the extension; a backup made on Linux must still be restorable on Windows and the other way round
-    [GeneratedRegex(@"^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // A deny pattern: \z only stays as strict as $ because IsSafeRelative rejects every control character (so a final line feed) before it gets here
+    [GeneratedRegex(@"^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ReservedName();
 
     /// <summary>

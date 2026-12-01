@@ -30,6 +30,12 @@ public static class AuthConstants
     internal const string FailureCodeItem = "cv:auth_failure";
 
     public const string AdminPolicy = "admin";
+
+    /// <summary>Application data (profile, applications, cover letters, attachments, own AI settings): person accounts only.</summary>
+    public const string ContentPolicy = "content";
+
+    /// <summary>The fixed username of the admin account the Windows program creates at its setup.</summary>
+    public const string DesktopAdminUsername = "Administrator";
 }
 
 public static class ClaimsPrincipalExtensions

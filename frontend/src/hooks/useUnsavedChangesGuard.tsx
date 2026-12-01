@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { UNSAFE_DataRouterContext, useBlocker } from 'react-router'
+import type { Location } from 'react-router'
 import { useConfirm } from '../components/ui/ConfirmDialog'
 import { useRegisterUnsaved } from './unsavedRegistry'
 
@@ -19,7 +20,13 @@ export interface GuardTexts {
   confirmLabel: string
 }
 
-export function UnsavedChangesGuard({ when, texts }: { when: boolean; texts?: GuardTexts }) {
+/**
+ * Besides leaving the path, a page can name changes of its address that end the input too (an editor that is open for as long as
+ * "?letter=" is there: the path stays when the editor closes). `alsoWhen` gets both locations and says whether this change is one.
+ */
+export type LeavesInput = (current: Location, next: Location) => boolean
+
+export function UnsavedChangesGuard({ when, texts, alsoWhen }: { when: boolean; texts?: GuardTexts; alsoWhen?: LeavesInput }) {
   const dataRouter = useContext(UNSAFE_DataRouterContext)
   // The one-click update also has to know that something unsaved is open.
   useRegisterUnsaved(when)
@@ -36,15 +43,15 @@ export function UnsavedChangesGuard({ when, texts }: { when: boolean; texts?: Gu
   }, [when])
 
   // Blocking router navigation needs a data router (the app has one; a plain MemoryRouter in a component test has not).
-  return dataRouter ? <RouterBlocker when={when} texts={texts} /> : null
+  return dataRouter ? <RouterBlocker when={when} texts={texts} alsoWhen={alsoWhen} /> : null
 }
 
-function RouterBlocker({ when, texts }: { when: boolean; texts: GuardTexts | undefined }) {
+function RouterBlocker({ when, texts, alsoWhen }: { when: boolean; texts: GuardTexts | undefined; alsoWhen: LeavesInput | undefined }) {
   const { t } = useTranslation()
   const confirm = useConfirm()
-  // Only leaving the page is asked about. Switching a section of the page (another "?tab=", the assistant view) keeps the draft
-  // in the page, so it is no loss and no question.
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && currentLocation.pathname !== nextLocation.pathname)
+  // Only leaving the page is asked about (or a change the page names itself). Switching a section of the page (another "?tab=", the
+  // assistant view) keeps the draft in the page, so it is no loss and no question.
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && (currentLocation.pathname !== nextLocation.pathname || alsoWhen?.(currentLocation, nextLocation) === true))
   const asking = useRef(false)
 
   useEffect(() => {

@@ -5,12 +5,16 @@ namespace Cv.Desktop;
 
 /// <summary>
 /// Every text the program itself shows (loading view, dialogs) in German and English. The window's own language is not known before the
-/// UI has loaded (it is a setting of the account inside the database), so the Windows display language decides: English if Windows is
-/// English, German otherwise.
+/// UI has loaded (it is a setting of the account inside the database), so the Windows display language decides: German (any region)
+/// gives German, English and every other language give English.
 /// </summary>
 internal static class Texts
 {
-    public static bool English { get; set; } = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en";
+    public static bool English { get; set; } = IsEnglishFor(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+
+    /// <summary>First language by the system language: German only for "de" (any region), every other language gets English.</summary>
+    internal static bool IsEnglishFor(string twoLetterIsoLanguageName) =>
+        !string.Equals(twoLetterIsoLanguageName, "de", StringComparison.OrdinalIgnoreCase);
 
     private static string T(string german, string english) => English ? english : german;
 

@@ -3,15 +3,15 @@ import i18n from 'i18next'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../i18n'
 import { ApiError } from '../../api/client'
-import { publicApi, updatesApi } from '../../api/endpoints'
-import { ABOUT, offeredStatus, statusOf, versionOf } from '../../test/fixtures'
+import { publicApi, updatesApi, whatsNewApi } from '../../api/endpoints'
+import { ABOUT, notesOf, offeredStatus, statusOf, versionOf } from '../../test/fixtures'
 import { renderInApp } from '../../test/render'
 import { UpdatesTab } from './UpdatesTab'
 
 vi.mock('../../api/endpoints', () => ({
-  updatesApi: { status: vi.fn(), check: vi.fn(), setChannel: vi.fn(), install: vi.fn() },
+  updatesApi: { status: vi.fn(), check: vi.fn(), setChannel: vi.fn(), setAutoCheck: vi.fn(), install: vi.fn() },
   publicApi: { version: vi.fn(), about: vi.fn() },
-  whatsNewApi: { current: vi.fn(), pending: vi.fn(), markSeen: vi.fn() },
+  whatsNewApi: { current: vi.fn(), pending: vi.fn(), markSeen: vi.fn(), history: vi.fn() },
 }))
 
 beforeAll(async () => {
@@ -48,11 +48,22 @@ describe('update page: channel', () => {
     expect(screen.queryByText('Noch kein Kanal gewählt: Es gilt der Standard.')).toBeNull()
   })
 
-  it('names the image tag Docker and Unraid need for the channel', async () => {
+  it('shows the channel of a server read only, from its image tag, and offers no choice', async () => {
     vi.mocked(updatesApi.status).mockResolvedValue(statusOf({ host: 'server', channel: 'beta', channelSaved: true, dockerTag: 'beta', canInstall: false }))
     renderInApp(<UpdatesTab />, { mode: 'server' })
-    expect(await screen.findByText(/muss der Container das Image „ghcr.io\/example\/vitafolio:beta“ verwenden/)).toBeInTheDocument()
+    const readOnly = await screen.findByTestId('update-channel-readonly')
+    expect(readOnly).toHaveTextContent('Beta')
+    expect(screen.getByTestId('update-channel-image')).toHaveTextContent('ghcr.io/example/vitafolio:beta')
+    expect(screen.queryByRole('radiogroup', { name: 'Update-Kanal' })).toBeNull()
+    expect(within(screen.getByTestId('update-channel')).queryByRole('radio')).toBeNull()
+    expect(updatesApi.setChannel).not.toHaveBeenCalled()
     expect(screen.getByTestId('docker-command')).toHaveTextContent('docker pull ghcr.io/example/vitafolio:beta')
+  })
+
+  it('keeps the choice of the channel in the Windows program, where it decides what the built-in updater fetches', async () => {
+    renderInApp(<UpdatesTab />, { mode: 'desktop' })
+    expect(await screen.findByRole('radiogroup', { name: 'Update-Kanal' })).toBeInTheDocument()
+    expect(screen.queryByTestId('update-channel-readonly')).toBeNull()
   })
 
   it('shows a failed save of the channel in full', async () => {
@@ -65,16 +76,60 @@ describe('update page: channel', () => {
   })
 })
 
+describe('update page: automatic check', () => {
+  it('starts on "at every program start" and explains each choice', async () => {
+    renderInApp(<UpdatesTab />, { mode: 'desktop' })
+    const group = await screen.findByRole('radiogroup', { name: 'Automatisch nach Updates suchen' })
+    expect(within(group).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Bei jedem Programmstart', 'Täglich', 'Wöchentlich', 'Nur von Hand'])
+    expect(within(group).getByRole('radio', { name: 'Bei jedem Programmstart' })).toBeChecked()
+    expect(screen.getByTestId('update-auto-check-text')).toHaveTextContent('beim Start')
+  })
+
+  it.each([
+    ['Täglich', 'daily', 'höchstens einmal am Tag'],
+    ['Wöchentlich', 'weekly', 'höchstens einmal in der Woche'],
+    ['Nur von Hand', 'manual', 'nie von selbst'],
+  ])('saves "%s" and shows its explanation', async (label, value, explanation) => {
+    vi.mocked(updatesApi.setAutoCheck).mockResolvedValue(statusOf({ autoCheck: value as 'daily' | 'weekly' | 'manual' }))
+    renderInApp(<UpdatesTab />, { mode: 'desktop' })
+    fireEvent.click(await screen.findByRole('radio', { name: label }))
+    await waitFor(() => expect(updatesApi.setAutoCheck).toHaveBeenCalledWith(value))
+    await waitFor(() => expect(screen.getByTestId('update-auto-check-text')).toHaveTextContent(explanation))
+    expect(screen.getByRole('radio', { name: label })).toBeChecked()
+  })
+
+  it('shows a failed save in full', async () => {
+    vi.mocked(updatesApi.setAutoCheck).mockRejectedValue(new ApiError(500, { code: 'server.error', detail: 'db locked' }))
+    renderInApp(<UpdatesTab />, { mode: 'desktop' })
+    fireEvent.click(await screen.findByRole('radio', { name: 'Täglich' }))
+    const notice = await screen.findByTestId('error-notice')
+    expect(notice).toHaveTextContent('Die Einstellung konnte nicht gespeichert werden.')
+    expect(within(notice).getByTestId('copy-button')).toBeInTheDocument()
+  })
+})
+
 describe('update page: status', () => {
-  it('always lets the user search for updates and shows the answer', async () => {
+  it('shows the installed version with its channel, and always lets the user search for updates', async () => {
     vi.mocked(updatesApi.check).mockResolvedValue(offeredStatus())
     renderInApp(<UpdatesTab />, { mode: 'desktop' })
-    expect(screen.queryByTestId('update-available')).toBeNull()
-    fireEvent.click(await screen.findByTestId('updates-check'))
+    expect(await screen.findByTestId('updates-current')).toHaveTextContent('v2026.11.12.13.557')
+    expect(screen.getByTestId('channel-badge')).toHaveAttribute('data-channel', 'release')
+    fireEvent.click(screen.getByTestId('updates-check'))
 
     await waitFor(() => expect(updatesApi.check).toHaveBeenCalledTimes(1))
-    const card = await screen.findByTestId('update-available')
-    expect(card).toHaveTextContent('v2026.12.1 (4.200)')
+    // No box of its own for the update: that is the update slot of the About page. The tab draws no mark and names no offered version.
+    expect(screen.queryByTestId('update-slot')).toBeNull()
+    expect(screen.queryByTestId('update-mark')).toBeNull()
+    expect(screen.queryByText(/v2026.12.1/)).toBeNull()
+    expect(screen.getByTestId('updates-to-about')).toHaveAttribute('href', '/about')
+  })
+
+  it('opens what is new in this version and from there the complete changelog', async () => {
+    vi.mocked(whatsNewApi.current).mockResolvedValue(notesOf())
+    renderInApp(<UpdatesTab />, { mode: 'desktop' })
+    fireEvent.click(await screen.findByTestId('updates-whats-new'))
+    const dialog = await screen.findByRole('dialog', { name: /Neu in/ })
+    expect(within(dialog).getByTestId('whats-new-all')).toBeInTheDocument()
   })
 
   it('can search even in a development build, and says that it offers nothing', async () => {
@@ -88,7 +143,6 @@ describe('update page: status', () => {
     vi.mocked(updatesApi.status).mockResolvedValue(offeredStatus({ state: 'unknownVersion' }))
     renderInApp(<UpdatesTab />, { mode: 'desktop' })
     expect(await screen.findByText(/lässt sich nicht mit den veröffentlichten Versionen vergleichen/)).toBeInTheDocument()
-    expect(screen.queryByTestId('update-available')).toBeNull()
   })
 
   it('shows the failure of a check in full and copyable', async () => {
@@ -110,24 +164,5 @@ describe('update page: status', () => {
     renderInApp(<UpdatesTab />, { mode: 'desktop' })
     expect(await screen.findByText(/nicht mit dem Setup-Programm installiert/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Zu den GitHub Releases/ })).toHaveAttribute('href', 'https://example.com/org/vitafolio/releases')
-  })
-
-  it('does not turn a foreign address in the release data into a link', async () => {
-    vi.mocked(updatesApi.status).mockResolvedValue(offeredStatus({ available: { tag: 'v1', display: 'v1', channel: 'release', htmlUrl: 'javascript:alert(1)', notes: '<img src=x onerror=alert(1)>' } }))
-    renderInApp(<UpdatesTab />, { mode: 'desktop' })
-    const card = await screen.findByTestId('update-available')
-    expect(within(card).queryByRole('link')).toBeNull()
-    // The notes are text, never markup.
-    expect(card.querySelector('img')).toBeNull()
-    expect(card).toHaveTextContent('<img src=x onerror=alert(1)>')
-  })
-
-  it('shows a failed install run that is still in the status, complete and copyable', async () => {
-    vi.mocked(updatesApi.status).mockResolvedValue(
-      offeredStatus({ install: { state: 'failed', errorCode: 'updates.no_package', error: 'No package', errorDetails: 'No package for channel nightly' } }),
-    )
-    renderInApp(<UpdatesTab />, { mode: 'desktop' })
-    const notice = await screen.findByTestId('error-notice')
-    expect(notice).toHaveTextContent('kein Installationspaket für den gewählten Kanal')
   })
 })

@@ -1,4 +1,3 @@
-using Cv.Server.Configuration;
 using Cv.Server.Data;
 using Cv.Server.Errors;
 using Cv.Server.Security;
@@ -8,14 +7,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Cv.Server.Auth;
 
 /// <summary>
-/// Step-up check for actions that touch everyone's data (backup download, upload, restore): in server mode the admin's current password
-/// and - when 2FA is on - a code (TOTP or recovery code) in the same request. Desktop mode: the local owner, no check.
+/// Step-up check for actions that touch everyone's data (backup download, upload, restore): the admin's current password and - when 2FA
+/// is on - a code (TOTP or recovery code) in the same request. The same in both modes.
 /// </summary>
-public sealed class StepUp(AppDbContext db, Accounts accounts, TwoFactorService twoFactor, ActivityLogger activity, ServerSettings settings, AccountAttemptLimiter accountLimiter)
+public sealed class StepUp(AppDbContext db, Accounts accounts, TwoFactorService twoFactor, ActivityLogger activity, AccountAttemptLimiter accountLimiter)
 {
     public async Task VerifyAsync(HttpContext context, string? password, string? code, string action, CancellationToken ct)
     {
-        if (settings.IsDesktop) return;
         var id = context.User.RequiredUserId();
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct)
             ?? throw new ApiException(StatusCodes.Status401Unauthorized, "auth.invalid", "The account no longer exists.");

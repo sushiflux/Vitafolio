@@ -117,6 +117,7 @@ describe('the personal data saves by itself', () => {
       // The error is one click away, complete and copyable
       await userEvent.click(screen.getByRole('button', { name: 'Fehler anzeigen' }))
       const dialog = await screen.findByRole('alertdialog')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Details' }))
       expect(dialog).toHaveTextContent('Datenbank gesperrt')
       expect(dialog).toHaveTextContent('abc123')
       expect(within(dialog).getByRole('button', { name: /Kopieren/ })).toBeInTheDocument()

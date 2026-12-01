@@ -11,7 +11,7 @@ import {
   field,
   MEMBER_PASSWORD,
   openApp,
-  OWNER,
+  ADMIN,
   readBackupSettings,
   removeUsers,
   setInstanceSettings,
@@ -82,13 +82,13 @@ for (const language of ['de', 'en'] as const) {
 
     test('users: the edit dialog for the own account (last administrator, then the own-account refusals) moves nothing', async ({ page }) => {
       await openApp(page, '/admin?tab=users')
-      await page.getByTestId(`edit-${OWNER.username}`).click()
+      await page.getByTestId(`edit-${ADMIN.username}`).click()
       const dialog = page.getByRole('dialog')
       await expect(field(page, 'displayName')).toBeVisible()
       const before = await settledLayout(page)
 
       await expectNothingMoves(page, 'the display name emptied (required hint)', () => field(page, 'displayName').fill(''), before)
-      await expectNothingMoves(page, 'the display name back', () => field(page, 'displayName').fill(OWNER.displayName), before)
+      await expectNothingMoves(page, 'the display name back', () => field(page, 'displayName').fill(ADMIN.displayName), before)
       // The segments are "user" then "administrator": the first one takes the role away.
       await expectNothingMoves(page, 'the other role chosen (its hint text differs)', () => dialog.getByRole('radio').first().click(), before)
       const withRole = await settledLayout(page)
@@ -107,7 +107,7 @@ for (const language of ['de', 'en'] as const) {
       await dialog.getByRole('button').filter({ hasText: language === 'de' ? 'Abbrechen' : 'Cancel' }).click()
       await expect(dialog).toBeHidden()
       await page.reload()
-      await page.getByTestId(`edit-${OWNER.username}`).click()
+      await page.getByTestId(`edit-${ADMIN.username}`).click()
       await expect(field(page, 'displayName')).toBeVisible()
       await dialog.getByRole('radio').first().click()
       const again = await settledLayout(page)
@@ -272,7 +272,7 @@ for (const language of ['de', 'en'] as const) {
       await page.getByTestId('totp-start').click()
       await expect(page.getByTestId('totp-secret')).toBeVisible()
       const form = page.locator('form', { has: page.locator('input[name="code"]') })
-      await form.locator('input[name="currentPassword"]').fill(OWNER.password)
+      await form.locator('input[name="currentPassword"]').fill(ADMIN.password)
       const before = await settledLayout(page)
       await expectNothingMoves(page, 'a half code (nothing red while it is unfinished)', () => field(page, 'code').pressSequentially('123'), before)
       await expectNothingMoves(page, 'a letter in the code', () => field(page, 'code').fill('12a'), before)

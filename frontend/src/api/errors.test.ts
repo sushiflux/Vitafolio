@@ -35,7 +35,7 @@ describe('describeError', () => {
 
   it('keeps all technical details complete', () => {
     const error = new ApiError(500, { code: 'server.error', detail: 'Boom', traceId: 'trace-1' })
-    expect(describeError(t, error).technical).toEqual(['HTTP 500', 'Fehlercode: server.error', 'Meldung des Servers: Boom', 'Ablaufkennung: trace-1'])
+    expect(describeError(t, error).technical).toEqual(['HTTP 500', 'Fehlercode: server.error', 'Meldung des Servers: Boom', 'Fehler-ID: trace-1'])
   })
 
   it('says specifically that the server cannot be reached', () => {

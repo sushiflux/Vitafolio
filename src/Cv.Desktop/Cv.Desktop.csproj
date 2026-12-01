@@ -58,12 +58,16 @@
     <Content Include="..\..\version.txt" Link="version.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The customer changelog ("What's new"), the licence texts and the manuals (once they are built) travel with the program; a missing file simply stays out -->
+  <!-- The customer changelogs of the three channels ("What's new"), the licence texts and the manuals (once they are built) travel with the program; a missing file simply stays out -->
   <ItemGroup>
     <Content Include="..\..\CHANGELOG.md" Link="CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\CHANGELOG.md')" />
+    <Content Include="..\..\CHANGELOG.beta.md" Link="CHANGELOG.beta.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\CHANGELOG.beta.md')" />
+    <Content Include="..\..\CHANGELOG.nightly.md" Link="CHANGELOG.nightly.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\CHANGELOG.nightly.md')" />
     <Content Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\LICENSE')" />
     <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\THIRD-PARTY-NOTICES.md')" />
     <Content Include="..\..\docs\handbuch\**\*.pdf" Link="docs\handbuch\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The same manual as HTML (read in the app, at the section of the page); built next to the PDF by scripts/build-konzept.ps1 -->
+    <Content Include="..\..\docs\handbuch\**\*.html" Link="docs\handbuch\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The WebView2 package always references its WPF control too; this program uses only the WinForms one. Dropping the WPF

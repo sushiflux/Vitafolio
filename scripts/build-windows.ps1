@@ -17,7 +17,7 @@
   that runs from the source folder. "alpha" is the package label of a nightly on purpose: the package version is compared as a SemVer, which sorts
   pre-release labels alphabetically (alpha < beta < none), and the program's own update rule ranks a nightly below the beta and the release of the
   same commit in the same way.
-  The program folder carries LICENSE, THIRD-PARTY-NOTICES.md and CHANGELOG.md (checked below), so every installer contains the licence texts.
+  The program folder carries LICENSE, THIRD-PARTY-NOTICES.md and the three customer changelogs CHANGELOG.md, CHANGELOG.beta.md, CHANGELOG.nightly.md (checked below), so every installer contains the licence texts.
   Not signed: the exe and the installer carry no code signature, so Windows SmartScreen warns on first start. Signing needs a certificate
   and is a separate step of the release process.
 
@@ -95,8 +95,8 @@ $exeName = "$product.exe"
 if (-not (Test-Path -LiteralPath (Join-Path $publish $exeName))) { throw "$exeName wurde nicht erzeugt." }
 # Development settings of the server are not part of the program
 Remove-Item -LiteralPath (Join-Path $publish 'appsettings.Development.json') -Force -ErrorAction SilentlyContinue
-# Every installer carries the licence texts and the changelog of this version
-foreach ($legal in @('LICENSE', 'THIRD-PARTY-NOTICES.md', 'CHANGELOG.md', 'version.txt')) {
+# Every installer carries the licence texts and the changelogs of all channels
+foreach ($legal in @('LICENSE', 'THIRD-PARTY-NOTICES.md', 'CHANGELOG.md', 'CHANGELOG.beta.md', 'CHANGELOG.nightly.md', 'version.txt')) {
     if (-not (Test-Path -LiteralPath (Join-Path $publish $legal))) { throw "$legal fehlt im Programmordner (der Installer muss die Lizenztexte enthalten)." }
 }
 # The channel marker the program reads (release / beta / nightly)

@@ -6,10 +6,11 @@ name: Release
 #   Beta     v2026.11.12.13.557-beta        public pre-release Docker: <version>, beta
 #   Nightly  v2026.11.12.13.557-nightly     public pre-release Docker: <version>, nightly
 #
-# The tag must belong to the commit it sits on (scripts/release-meta.sh compares it with version.txt of that commit) and CHANGELOG.md must
-# have the entry of this version in English and German (scripts/release-notes.sh); otherwise the run stops before anything is built or pushed.
-# The title of the GitHub release is the readable version (five segments, the channel symbol in parentheses, scripts/version-display.sh);
-# its text is only that entry of CHANGELOG.md.
+# The tag must belong to the commit it sits on (scripts/release-meta.sh compares it with version.txt of that commit). The text of the GitHub
+# release is only the entry of this version in the customer changelog of the channel (CHANGELOG.nightly.md, CHANGELOG.beta.md, CHANGELOG.md;
+# scripts/release-notes.sh): a build without an entry gets the neutral text "No user-visible changes."; a half-written changelog (an entry in
+# one language only, no language blocks) stops the run before anything is built or pushed.
+# The title of the GitHub release is the readable version (five segments, the channel symbol in parentheses, scripts/version-display.sh).
 #
 # Docker image: ghcr.io/<owner>/<name> from "repository" in branding.json (lower case). Whoever pushes needs write access to that GHCR package. A package
 # that was created by another repository (the repository before the history was restarted) keeps its link to that one: in the browser, in the
@@ -19,8 +20,13 @@ name: Release
 # Which targets are built is one line in the message of the annotated tag: "platform: unraid", "platform: windows-desktop" or "platform: all"
 # (no line = all). The platform is never part of the tag name or of the release title.
 #
-# Order: facts and notes and the tests (ci.yml, called as a job; nothing below runs unless they passed) -> licence check -> Windows installer -> Docker image (the moving tags latest/beta/nightly only move when everything before
-# was green) -> one release is created as a draft with all files, checked, and only then made public.
+# Order: facts and notes and the tests (ci.yml, called as a job; nothing below runs unless they passed) -> licence check and scan for known
+# vulnerabilities in the dependencies -> Windows installer -> Docker image (built, scanned with Trivy, and only then pushed; the moving tags
+# latest/beta/nightly only move when everything before was green) -> one release is created as a draft with all files, checked, and only then
+# made public.
+#
+# No provenance and no SBOM attestation on the image ("provenance: false", "sbom: false" in every docker/build-push-action): the default
+# provenance attestation embeds the whole GitHub event, including the pusher's e-mail address, in the public image.
 on:
   push:
     tags:
@@ -47,6 +53,7 @@ jobs:
       display: ${{ steps.meta.outputs.display }}
       template_tag: ${{ steps.meta.outputs.template_tag }}
       repository: ${{ steps.meta.outputs.repository }}
+      image: ${{ steps.meta.outputs.image }}
       docker_tags: ${{ steps.meta.outputs.docker_tags }}
       product: ${{ steps.meta.outputs.product }}
       company: ${{ steps.meta.outputs.company }}
@@ -75,9 +82,10 @@ jobs:
           cat "$RUNNER_TEMP/platform.txt"
           cat "$RUNNER_TEMP/platform.txt" >> "$GITHUB_OUTPUT"
 
-      - name: Extract the release notes from CHANGELOG.md
+      # The script takes the changelog of the tag's channel itself (the same file release-meta.sh reports as "changelog")
+      - name: Extract the release notes from the changelog of the channel
         run: |
-          sh scripts/release-notes.sh "$GITHUB_REF_NAME" CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          sh scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
           cat "$RUNNER_TEMP/release-notes.md"
 
       - name: Keep the release notes for the last job
@@ -95,7 +103,7 @@ jobs:
       contents: read
 
   licenses:
-    name: Check the third-party licences
+    name: Check the third-party licences and scan the dependencies
     needs: [inspect, tests]
     runs-on: windows-latest
     steps:
@@ -123,6 +131,29 @@ jobs:
       # missing licence text and when THIRD-PARTY-NOTICES.md is out of date (run scripts/build-notices.ps1 to renew it)
       - name: Check the licences
         run: node scripts/generate-third-party-notices.ts --check --strict
+
+      # "dotnet list package --vulnerable" ends with exit code 0 even when it finds something, so its output is evaluated: every project must
+      # report "has no vulnerable packages" and none may report "has the following vulnerable packages". The transitive packages are looked at too.
+      - name: Scan the NuGet packages for known vulnerabilities
+        shell: bash
+        env:
+          # The evaluation below looks for the English wording of the tool
+          DOTNET_CLI_UI_LANGUAGE: en
+        run: |
+          dotnet list Cv.slnx package --vulnerable --include-transitive 2>&1 | tee nuget-vulnerable.txt
+          if grep -q "has the following vulnerable packages" nuget-vulnerable.txt; then
+            echo "::error::Known vulnerabilities in NuGet packages, see the list above."
+            exit 1
+          fi
+          if ! grep -q "has no vulnerable packages" nuget-vulnerable.txt; then
+            echo "::error::The scan of the NuGet packages gave no result (no project reported its state)."
+            exit 1
+          fi
+
+      # What ships in the web UI: the production dependencies only; high and critical findings stop the run
+      - name: Scan the npm packages for known vulnerabilities
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
 
   windows:
     name: Build the Windows installer
@@ -207,13 +238,18 @@ jobs:
         id: date
         run: echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
-      # linux/amd64 only: the Typst engine ships a native library for linux-x64 and win-x64, not for arm64
-      - name: Build and push the image
+      # The image is built and loaded into the runner's Docker first, scanned, and pushed only when the scan passed: what is scanned is exactly
+      # what is published. linux/amd64 only: the Typst engine ships a native library for linux-x64 and win-x64, not for arm64.
+      # provenance and sbom stay off (see the top of this file).
+      - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64
-          push: true
+          push: false
+          load: true
+          provenance: false
+          sbom: false
           tags: ${{ needs.inspect.outputs.docker_tags }}
           build-args: |
             APP_TITLE=${{ needs.inspect.outputs.product }}
@@ -225,6 +261,34 @@ jobs:
             IMAGE_TAG=${{ needs.inspect.outputs.image_tag }}
             VCS_REF=${{ github.sha }}
             BUILD_DATE=${{ steps.date.outputs.build_date }}
+
+      # Known vulnerabilities (operating system packages and libraries) and secrets in the image. CRITICAL or HIGH stops the run. The vulnerability
+      # database is downloaded fresh (no cache), so the scan never judges by yesterday's data. Trivy itself is pinned to one version.
+      - name: Scan the image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ needs.inspect.outputs.image }}:${{ needs.inspect.outputs.image_tag }}
+          version: v0.76.2
+          cache: "false"
+          scanners: vuln,secret
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          format: table
+
+      # Which database the verdict rests on (version and date), kept in the log of every run
+      - name: Log the Trivy version and its vulnerability database
+        if: ${{ !cancelled() }}
+        run: trivy version
+
+      - name: Push the scanned image
+        env:
+          DOCKER_TAGS: ${{ needs.inspect.outputs.docker_tags }}
+        run: |
+          IFS=','
+          for reference in $DOCKER_TAGS; do
+            docker push "$reference"
+          done
 
       - name: Render the Unraid template
         env:

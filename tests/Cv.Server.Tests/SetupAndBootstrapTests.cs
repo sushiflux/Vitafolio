@@ -106,7 +106,7 @@ public sealed class SetupAndBootstrapTests(ServerFixture server) : IClassFixture
     }
 
     [Fact]
-    public async Task Content_security_policy_allows_the_pdf_preview_frame_and_nothing_wider()
+    public async Task Content_security_policy_allows_the_pdf_preview_and_manual_frames_and_nothing_wider()
     {
         var client = server.Client();
         var response = await client.GetAsync("/api/auth/me");
@@ -114,8 +114,9 @@ public sealed class SetupAndBootstrapTests(ServerFixture server) : IClassFixture
         var directives = policy.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .ToDictionary(directive => directive.Split(' ')[0], directive => directive.Split(' ').Skip(1).ToArray());
 
-        // The preview iframe loads a blob: URL made by the page itself - exactly that source, no wildcard, no data:, no foreign host.
-        Assert.Equal(new[] { "blob:" }, directives["frame-src"]);
+        // The preview iframe loads a blob: URL made by the page itself, the manual iframe a page of the server itself - exactly these
+        // two sources, no wildcard, no data:, no foreign host.
+        Assert.Equal(new[] { "'self'", "blob:" }, directives["frame-src"]);
         // Plugins and objects stay blocked, nobody may frame the app, and everything else still falls back to the own origin.
         Assert.Equal(new[] { "'none'" }, directives["object-src"]);
         Assert.Equal(new[] { "'none'" }, directives["frame-ancestors"]);

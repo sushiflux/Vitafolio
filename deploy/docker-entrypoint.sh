@@ -47,13 +47,33 @@ if [ -n "$backup_dir" ]; then mkdir -p "$backup_dir"; fi
 # The temp folder exists before the ownership pass below, so it is handed to the app user together with the rest of the data folder
 use_data_temp
 
-# Only what does not belong to the user yet - a full chown on every start would be slow on a big folder
-for dir in "$data_dir" "$backup_dir"; do
-    [ -n "$dir" ] || continue
-    find "$dir" \( ! -user "$puid" -o ! -group "$pgid" \) -exec chown -h "$puid:$pgid" {} +
-    # Data written by earlier versions may be readable by group and others: tighten it (only what is not private yet)
-    find "$dir" -perm /077 -exec chmod go-rwx {} +
-done
+# Hands a path (and, with "tree", everything below it) to the app user and closes it to group and others.
+# Only what does not belong to the user yet is chowned - a full chown on every start would be slow on a big folder; data written by
+# earlier versions may be readable by group and others, so only what is not private yet gets chmod.
+fix_owner() {
+    depth="$1"
+    path="$2"
+    if [ "$depth" = "tree" ]; then
+        find "$path" \( ! -user "$puid" -o ! -group "$pgid" \) -exec chown -h "$puid:$pgid" {} +
+        find "$path" -perm /077 -exec chmod go-rwx {} +
+    else
+        find "$path" -maxdepth 0 \( ! -user "$puid" -o ! -group "$pgid" \) -exec chown -h "$puid:$pgid" {} +
+        find "$path" -maxdepth 0 -perm /077 -exec chmod go-rwx {} +
+    fi
+}
+
+# The data folder belongs to the app entirely
+fix_owner tree "$data_dir"
+
+# The backup folder is a host folder: only the folder itself and what the app writes into it are touched, never anything else that
+# may lie next to it. These are the names of BackupService (the tiers recent, daily, uploaded; incoming for uploads in progress) and the
+# two marker files of the backup schedule (.last-hash, .last-scheduled).
+if [ -n "$backup_dir" ]; then
+    fix_owner folder "$backup_dir"
+    for name in recent daily uploaded incoming .last-hash .last-scheduled; do
+        if [ -e "$backup_dir/$name" ] || [ -L "$backup_dir/$name" ]; then fix_owner tree "$backup_dir/$name"; fi
+    done
+fi
 
 export HOME=/tmp
 exec setpriv --reuid="$puid" --regid="$pgid" --clear-groups --no-new-privs -- dotnet "$app" "$@"

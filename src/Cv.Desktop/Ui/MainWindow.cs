@@ -54,6 +54,7 @@ internal sealed class MainWindow : Form
         BackColor = _palette.Page;
         StartPosition = FormStartPosition.Manual;
         Name = "mainWindow";
+        ShowInTaskbar = !DevMonitor.TestWindowInactive;
 
         _loading = new LoadingView(_palette);
         Controls.Add(_loading);
@@ -96,6 +97,17 @@ internal sealed class MainWindow : Form
 
     /// <summary>With <c>CV_DEV_MONITOR</c> set the window opens without taking the focus.</summary>
     protected override bool ShowWithoutActivation => DevMonitor.Active;
+
+    /// <summary>A test run of the real program (<c>CV_TEST_WINDOW=inactive</c>): the window can never be activated and has no taskbar button.</summary>
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle = DevMonitor.InactiveExStyle(cp.ExStyle, DevMonitor.TestWindowInactive);
+            return cp;
+        }
+    }
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -441,11 +453,15 @@ internal sealed class MainWindow : Form
     /// <summary>After the server has stopped (nothing holds the program files any more); a failure leaves the installed version as it is and says so.</summary>
     private void ApplyPreparedUpdate()
     {
-        if (!_applyUpdate || _installer is null) return;
+        if (_installer is null) return;
+        // The restart button asked for it, or "Beim Beenden installieren" booked it for this close
+        if (!_applyUpdate && !_installer.ApplyOnExit) return;
         try
         {
-            _installer.ApplyPrepared();
-            DesktopLog.Info("Das Update wird nach dem Beenden installiert, danach startet das Programm neu.");
+            _installer.ApplyPrepared(restart: _applyUpdate);
+            DesktopLog.Info(_applyUpdate
+                ? "Das Update wird nach dem Beenden installiert, danach startet das Programm neu."
+                : "Das vorgemerkte Update wird nach dem Beenden installiert.");
         }
         catch (Exception ex)
         {

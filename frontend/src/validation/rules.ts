@@ -65,6 +65,18 @@ export function userNameCheck(policy: Rules['username'] | undefined): Check {
   })
 }
 
+/**
+ * The username rule plus one name that is taken from the start (the fixed admin account of the Windows program): the server
+ * answers it with "taken", so the form says so while typing instead of after the submit.
+ */
+export function withReservedName(base: Check, reserved: string): Check {
+  const problem: Problem = { key: 'errors.codes.user.username_taken' }
+  return rule([...base.problems, problem], (value, context): Problem | undefined => {
+    if (value.trim().toLowerCase() === reserved.toLowerCase()) return problem
+    return base(value, context)
+  })
+}
+
 /** The display name: required and within the server's length. */
 export function displayNameCheck(policy: TextRule | undefined): Check {
   const problems: Problem[] = [{ key: 'rules.displayName.required' }]

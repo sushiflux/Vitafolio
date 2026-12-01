@@ -15,7 +15,8 @@
 #
 # Keys: tag, channel (release|beta|nightly), is_prerelease, version_short, build_id, image_tag, display (the readable version, the title of
 # the GitHub release), template_tag (the Docker tag the rendered Unraid template points at), repository, image, docker_tags (comma separated,
-# complete image references), product, company.
+# complete image references), product, company, changelog (the customer changelog file of the channel: CHANGELOG.md for a release,
+# CHANGELOG.beta.md, CHANGELOG.nightly.md; scripts/release-notes.sh picks the same file from the tag).
 
 set -eu
 
@@ -80,16 +81,19 @@ case "$channel" in
     release)
         is_prerelease=false
         template_tag=latest
+        changelog=CHANGELOG.md
         docker_tags="$image:$image_tag,$image:latest,$image:beta,$image:nightly"
         ;;
     beta)
         is_prerelease=true
         template_tag=beta
+        changelog=CHANGELOG.beta.md
         docker_tags="$image:$image_tag,$image:beta"
         ;;
     nightly)
         is_prerelease=true
         template_tag=nightly
+        changelog=CHANGELOG.nightly.md
         docker_tags="$image:$image_tag,$image:nightly"
         ;;
 esac
@@ -107,3 +111,4 @@ printf 'image=%s\n' "$image"
 printf 'docker_tags=%s\n' "$docker_tags"
 printf 'product=%s\n' "$product"
 printf 'company=%s\n' "$company"
+printf 'changelog=%s\n' "$changelog"

@@ -23,6 +23,8 @@ export function statusOf(overrides: Partial<UpdateStatusDto> = {}): UpdateStatus
     channel: 'none',
     channelSaved: false,
     dockerTag: 'latest',
+    autoCheck: 'startup',
+    checkFailedManually: false,
     canInstall: true,
     install: IDLE_INSTALL,
     ...overrides,
@@ -34,7 +36,7 @@ export function offeredStatus(overrides: Partial<UpdateStatusDto> = {}): UpdateS
   return statusOf({
     state: 'available',
     hasUpdate: true,
-    available: { tag: 'v2026.12.1', display: 'v2026.12.1 (4.200)', channel: 'release', htmlUrl: 'https://example.com/releases/v2026.12.1', publishedAt: '2026-12-01T09:00:00Z', notes: 'Notes' },
+    available: { tag: 'v2026.12.1', display: 'v2026.12.1 (4.200)', channel: 'release', htmlUrl: 'https://example.com/releases/v2026.12.1', publishedAt: '2026-12-01T09:00:00Z', downloadSize: 118_000_000 },
     ...overrides,
   })
 }
@@ -57,7 +59,11 @@ export function bootstrapOf(mode: 'server' | 'desktop'): Bootstrap {
     productName: 'Vitafolio',
     mode,
     setupRequired: false,
-    registrationOpen: false,
+    hasAccounts: true,
+    setupCreatesPersonAccount: false,
+    legacyOwnerName: null,
+    // The desktop program lets people sign up once it is set up; a server only while the admin allows it.
+    registrationOpen: mode === 'desktop',
     rules: { username: { minLength: 3, maxLength: 32, pattern: '^[a-z]+$' }, displayName: { minLength: 1, maxLength: 80 }, password: { minLength: 12, maxLength: 128 } },
     languages: ['de', 'en'],
     documentDesigns: [{ id: 'classic' }, { id: 'modern' }, { id: 'plain' }],
@@ -75,9 +81,11 @@ export function notesOf(overrides: Partial<WhatsNew> = {}): WhatsNew {
     tag: 'v2026.12.1',
     language: 'de',
     summary: null,
-    sections: [
-      { category: 'new', title: 'Neu', items: ['Der **Lebenslauf** hat ein neues Design.', 'Befehl `docker pull` zeigt den Tag.'] },
-      { category: 'fixed', title: 'Behoben', items: ['Ein Absturz beim Speichern.'] },
+    lines: [
+      { area: 'Lebenslauf', category: 'new', text: 'Der **Lebenslauf** hat ein neues Design.', audience: 'all', maintenance: false },
+      { area: 'Lebenslauf', category: 'new', text: 'Befehl `docker pull` zeigt den Tag.', audience: 'all', maintenance: false },
+      { area: 'Export', category: 'fixed', text: 'Ein Absturz beim Speichern.', audience: 'all', maintenance: false },
+      { area: null, category: 'fixed', text: 'Mehrere kleine Fehler behoben.', audience: 'all', maintenance: true },
     ],
     ...overrides,
   }
@@ -89,4 +97,5 @@ export const ABOUT: AboutInfo = {
   sourceUrl: 'https://example.com/org/vitafolio',
   thirdPartyLicensesUrl: '/third-party-licenses.json',
   handbook: { de: true, en: true },
+  handbookPdf: { de: true, en: true },
 }

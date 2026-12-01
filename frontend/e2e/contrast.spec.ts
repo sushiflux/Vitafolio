@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { contrastBetween, openApp, SIGNED_OUT, token, useTheme } from './support'
+import { contrastBetween, openApp, PERSON, PERSON_STATE, SIGNED_OUT, token, useTheme } from './support'
 
 // WCAG 2.x on the main token pairs, computed from the real rendered values in BOTH themes (4.5:1 for text, 3:1 for UI
 // parts). The full pair list lives in the unit test of the token file; this one proves it for what the browser renders.
@@ -33,15 +33,32 @@ for (const theme of ['light', 'dark'] as const) {
     await context.close()
   })
 
-  test(`rendered text on the overview is readable in the ${theme} theme`, async ({ page }) => {
-    await openApp(page)
-    // The account's saved theme wins over the browser's, so choose it the way a user does (and put it back afterwards).
+  // The overview belongs to a person: it runs on the shared person's session (an administrator has no overview).
+  test.describe(`the person's overview, ${theme} theme`, () => {
+    test.use({ storageState: PERSON_STATE })
+
+    test(`rendered text on the overview is readable in the ${theme} theme`, async ({ page }) => {
+      await openApp(page, '/', PERSON)
+      // The account's saved theme wins over the browser's, so choose it the way a user does (and put it back afterwards).
+      await page.getByRole('radio', { name: theme === 'light' ? 'Hell' : 'Dunkel' }).click()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      const shown = theme
+      const background = await page.evaluate(() => getComputedStyle(document.querySelector('main')!).backgroundColor)
+      const text = await page.locator('main section h2').first().evaluate((element) => getComputedStyle(element).color)
+      expect(await contrastBetween(page, text, background), `${shown} theme`).toBeGreaterThanOrEqual(4.5)
+      // Back to the default (the app has the two themes light and dark only; the account is left as it was found)
+      await page.getByRole('radio', { name: 'Hell' }).click()
+    })
+  })
+
+  // The administration is the page of an administrator: the same check on its own sidebar and page.
+  test(`rendered text on the administration is readable in the ${theme} theme`, async ({ page }) => {
+    await openApp(page, '/admin?tab=users')
     await page.getByRole('radio', { name: theme === 'light' ? 'Hell' : 'Dunkel' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-    const shown = theme
     const background = await page.evaluate(() => getComputedStyle(document.querySelector('main')!).backgroundColor)
-    const text = await page.locator('main section h2').first().evaluate((element) => getComputedStyle(element).color)
-    expect(await contrastBetween(page, text, background), `${shown} theme`).toBeGreaterThanOrEqual(4.5)
-    await page.getByRole('radio', { name: 'System' }).click()
+    const text = await page.locator('main h1').first().evaluate((element) => getComputedStyle(element).color)
+    expect(await contrastBetween(page, text, background), `${theme} theme`).toBeGreaterThanOrEqual(4.5)
+    await page.getByRole('radio', { name: 'Hell' }).click()
   })
 }

@@ -9,6 +9,7 @@
 # Local runtime state and generated output
 .data/
 .backups/
+backups/
 .run/
 .logs/
 artifacts/
@@ -33,10 +34,11 @@ src/Cv.Desktop/
 tests/
 scripts/
 
-# Of the documents only the built manuals go into the image: the sources stay out, the PDFs come along as soon as they exist
+# Of the documents only the built manuals go into the image: the sources stay out, the HTML and PDF files come along as soon as they exist
 docs/*
 !docs/handbuch
 docs/handbuch/**
 !docs/handbuch/**/*.pdf
+!docs/handbuch/**/*.html
 # ... plus an empty marker file, so that the folder is never empty in the build context (COPY docs/handbuch must work before the first PDF exists)
 !docs/handbuch/.gitkeep

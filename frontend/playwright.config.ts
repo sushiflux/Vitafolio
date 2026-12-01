@@ -12,8 +12,8 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   // The manual capture does a lot in one test (demo data, many screens)
   timeout: capture ? 300_000 : 60_000,
-  // One shared first account whose security settings several tests change: everything runs one after another and every
-  // test leaves the account as it found it.
+  // Two shared accounts (the administrator and one person) whose settings several tests change: everything runs one after
+  // another and every test leaves the accounts as it found them.
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],
@@ -35,14 +35,16 @@ export default defineConfig({
       ]
     : [
         { name: 'setup', testMatch: 'setup.spec.ts', use: { ...devices['Desktop Chrome'] } },
-        // The setup test saves the owner's session; the other tests start with it (the sign-in is rate limited on purpose).
+        // The setup test creates the administrator (setup page) and one person account (through the admin API) and saves a session
+        // of each. The other tests start with the administrator's (the sign-in is rate limited on purpose); a spec that needs a
+        // person on the shared session asks for e2e/.auth/person.json with test.use (PERSON_STATE in e2e/support.ts).
         {
           name: 'chromium',
           dependencies: ['setup'],
           testIgnore: ['setup.spec.ts', '**/handbuch/**', 'restore.spec.ts'],
-          use: { ...devices['Desktop Chrome'], storageState: 'e2e/.auth/owner.json' },
+          use: { ...devices['Desktop Chrome'], storageState: 'e2e/.auth/admin.json' },
         },
-        // A restore ends every session (the signing key is replaced), including the one the other tests share, so it runs
+        // A restore ends every session (the signing key is replaced), including the ones the other tests share, so it runs
         // last and signs in itself.
         { name: 'destructive', dependencies: ['chromium'], testMatch: 'restore.spec.ts', use: { ...devices['Desktop Chrome'] } },
       ],

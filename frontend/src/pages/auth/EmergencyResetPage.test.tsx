@@ -19,6 +19,9 @@ const bootstrap: Bootstrap = {
   mode: 'server',
   setupRequired: false,
   setupTokenRequired: false,
+  hasAccounts: true,
+  setupCreatesPersonAccount: false,
+  legacyOwnerName: null,
   registrationOpen: false,
   rules: {
     username: { minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9._-]+$' },

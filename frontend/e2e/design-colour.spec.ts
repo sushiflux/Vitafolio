@@ -792,6 +792,8 @@ test.describe('laid-over failures leave the retry control free', () => {
     // Trouble that is no answer of the normal flow opens the error dialog (complete, with its Copy button) instead of covering the dialog
     const failure = page.getByRole('alertdialog').filter({ has: page.getByTestId('error-dialog') })
     await expect(failure).toBeVisible()
+    // The server's own text is in the technical details, behind the arrow
+    await failure.getByRole('button', { name: t('errors.technical.toggle') }).click()
     await expect(failure.getByTestId('error-dialog')).toContainText('Ein technischer Fehler, der in voller Länge lesbar bleibt.')
     await expect(failure.getByTestId('copy-button')).toBeVisible()
     await expect(page.getByTestId('alert-overlay'), 'nothing is laid over the import dialog').toHaveCount(0)

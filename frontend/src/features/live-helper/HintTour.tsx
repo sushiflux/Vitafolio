@@ -67,8 +67,8 @@ interface HintTourProps {
   screen: HintScreen | null
   open: boolean
   onClose: () => void
-  /** "Show the introduction": the caller closes the hints and opens the introduction. */
-  onShowIntro: () => void
+  /** "Show the introduction": the caller closes the hints and opens the introduction. Left out (no link) where there is none, e.g. for an admin. */
+  onShowIntro?: () => void
   /** "Manual": the caller closes the hints and opens the manual. */
   onOpenHandbook: () => void
 }
@@ -260,10 +260,12 @@ export function HintTour({ screen, open, onClose, onShowIntro, onOpenHandbook }:
             </div>
 
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-sm font-semibold">
-              <button type="button" className="inline-flex items-center gap-1.5 rounded-xs text-link hover:underline" onClick={onShowIntro}>
-                <Icon name="compass" size={15} />
-                {t('liveHelper.hints.intro')}
-              </button>
+              {onShowIntro && (
+                <button type="button" className="inline-flex items-center gap-1.5 rounded-xs text-link hover:underline" onClick={onShowIntro}>
+                  <Icon name="compass" size={15} />
+                  {t('liveHelper.hints.intro')}
+                </button>
+              )}
               <button type="button" className="inline-flex items-center gap-1.5 rounded-xs text-link hover:underline" onClick={onOpenHandbook}>
                 <Icon name="book" size={15} />
                 {t('liveHelper.hints.handbook')}

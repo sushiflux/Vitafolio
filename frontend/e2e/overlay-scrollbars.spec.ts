@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { contrastBetween, openApp, useTheme } from './support'
+import { contrastBetween, openApp, PERSON, PERSON_STATE, useTheme } from './support'
 
 // Overlay scrollbars (src/styles/overlayScrollbars.ts, .os-thumb in src/styles/index.css), at the narrowest supported window:
 //  - the native scrollbar is hidden and never takes layout room: nothing moves when a page or an inner area becomes scrollable
@@ -10,7 +10,8 @@ import { contrastBetween, openApp, useTheme } from './support'
 //  - the thumb has at least 3:1 contrast against the page and the sidebar surface in light and dark
 //  - the same for an inner scroll area (the list of the sidebar)
 // The areas are made scrollable by appending a tall filler: that works the same on every page and in every language.
-test.use({ viewport: { width: 1024, height: 700 } })
+// The overview is a person's page: the shared person's session (the checks hold for the administration's pages the same way).
+test.use({ viewport: { width: 1024, height: 700 }, storageState: PERSON_STATE })
 
 const FILLER = 'e2e-scroll-filler'
 
@@ -79,7 +80,7 @@ async function wheelOver(page: Page, x: number, y: number, delta = 300) {
 
 test.describe('overlay scrollbars at the narrowest window (1024 px)', () => {
   test('the page keeps its full width and nothing moves when it becomes scrollable', async ({ page }) => {
-    await openApp(page, '/')
+    await openApp(page, '/', PERSON)
     const measure = () =>
       page.evaluate(() => {
         const rect = (element: Element) => {
@@ -110,7 +111,7 @@ test.describe('overlay scrollbars at the narrowest window (1024 px)', () => {
   })
 
   test('the native scrollbar is hidden on the page and on an inner scroll area', async ({ page }) => {
-    await openApp(page, '/')
+    await openApp(page, '/', PERSON)
     await addFiller(page, 'page')
     await addFiller(page, 'nav')
     const native = await page.evaluate(() => {
@@ -135,7 +136,7 @@ test.describe('overlay scrollbars at the narrowest window (1024 px)', () => {
   })
 
   test('a thumb exists only where something scrolls, appears while scrolling and fades out by itself', async ({ page }) => {
-    await openApp(page, '/')
+    await openApp(page, '/', PERSON)
     // Nothing is scrolled yet and the sidebar list does not scroll without a filler: no visible thumb
     expect((await thumbOf(page, 'nav'))?.visible ?? false, 'no thumb for a list that does not scroll').toBe(false)
     await addFiller(page, 'page')
@@ -154,7 +155,7 @@ test.describe('overlay scrollbars at the narrowest window (1024 px)', () => {
   })
 
   test('the thumb appears when the pointer is near the right edge and stays while the pointer is on it', async ({ page }) => {
-    await openApp(page, '/')
+    await openApp(page, '/', PERSON)
     await addFiller(page, 'page')
     await page.mouse.move(600, 350)
     await page.mouse.move(1024 - 6, 350)
@@ -167,7 +168,7 @@ test.describe('overlay scrollbars at the narrowest window (1024 px)', () => {
   })
 
   test('dragging the thumb scrolls the page, up and down', async ({ page }) => {
-    await openApp(page, '/')
+    await openApp(page, '/', PERSON)
     await addFiller(page, 'page')
     await wheelOver(page, 600, 350, 200)
     await expect.poll(async () => (await thumbOf(page, 'page'))?.visible).toBe(true)
@@ -194,7 +195,7 @@ test.describe('overlay scrollbars at the narrowest window (1024 px)', () => {
   })
 
   test('the sidebar list has its own thumb inside the sidebar, drags, and does not take width', async ({ page }) => {
-    await openApp(page, '/')
+    await openApp(page, '/', PERSON)
     await addFiller(page, 'nav', 3000)
     const widths = () =>
       page.evaluate(() => {
@@ -223,7 +224,7 @@ test.describe('overlay scrollbars at the narrowest window (1024 px)', () => {
   })
 
   test('with reduced motion the thumb has no transition at all; otherwise it fades', async ({ page }) => {
-    await openApp(page, '/')
+    await openApp(page, '/', PERSON)
     await addFiller(page, 'page')
     await wheelOver(page, 600, 350)
     await expect.poll(async () => (await thumbOf(page, 'page'))?.visible).toBe(true)
@@ -245,7 +246,7 @@ test.describe('overlay scrollbars at the narrowest window (1024 px)', () => {
   for (const theme of ['light', 'dark'] as const) {
     test(`the thumb colour has at least 3:1 contrast against the page and the sidebar in the ${theme} theme`, async ({ page }) => {
       await useTheme(page, theme)
-      await openApp(page, '/')
+      await openApp(page, '/', PERSON)
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
       await addFiller(page, 'page')
       await wheelOver(page, 600, 350)

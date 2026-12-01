@@ -26,6 +26,7 @@ import {
   totpCheck,
   urlCheck,
   userNameCheck,
+  withReservedName,
 } from './rules'
 
 const live = { settled: false }
@@ -103,6 +104,17 @@ describe('username and display name', () => {
 
   it('survives a pattern the browser cannot compile instead of throwing while typing', () => {
     expect(() => userNameCheck({ ...rules.username, pattern: '([' })('abc', live)).not.toThrow()
+  })
+
+  it('refuses a taken name from the first keystroke on, whatever its case, and still applies the ordinary rule to the rest', () => {
+    const reserved = withReservedName(check, 'Administrator')
+    expect(reserved('Administrator', live)).toEqual({ key: 'errors.codes.user.username_taken' })
+    expect(reserved('  administrator ', live)).toEqual({ key: 'errors.codes.user.username_taken' })
+    expect(reserved('admin', live)).toBeUndefined()
+    expect(reserved('a b', live)?.key).toBe('rules.userName.characters')
+    // The field reserves room for its own message as well as for the base rule's.
+    expect(reserved.problems.map((problem) => problem.key)).toContain('errors.codes.user.username_taken')
+    expect(reserved.problems.length).toBe(check.problems.length + 1)
   })
 
   it('checks the display name length', () => {

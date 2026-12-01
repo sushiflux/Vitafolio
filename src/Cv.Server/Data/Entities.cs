@@ -8,7 +8,7 @@ public static class Roles
     public static bool IsValid(string? role) => role is Admin or User;
 }
 
-/// <summary>An account. Server mode: created by setup, by an admin or by self-registration. Desktop mode: the one local owner.</summary>
+/// <summary>An account, created by setup, by an admin or by self-registration (both modes). Admins manage the app and own no content.</summary>
 public sealed class User
 {
     public Guid Id { get; set; }
@@ -23,12 +23,12 @@ public sealed class User
 
     public string Role { get; set; } = Roles.User;
 
-    /// <summary>Framework PasswordHasher output; empty for the desktop owner (who never signs in).</summary>
+    /// <summary>Framework PasswordHasher output; empty for the legacy desktop owner (who never signs in).</summary>
     public string PasswordHash { get; set; } = "";
 
     public bool Disabled { get; set; }
 
-    /// <summary>The automatically created owner account of the Windows program.</summary>
+    /// <summary>The owner account earlier versions of the Windows program created automatically; the desktop setup converts it into a person account.</summary>
     public bool IsLocalOwner { get; set; }
 
     public bool TotpEnabled { get; set; }
@@ -110,7 +110,7 @@ public sealed class Session
 
     public DateTime? RevokedAt { get; set; }
 
-    /// <summary>logout | revoked | refresh_reuse | password_changed | user_disabled | password_set.</summary>
+    /// <summary>logout | revoked | refresh_reuse | password_changed | user_disabled | password_set | setup_reset.</summary>
     public string? RevokedReason { get; set; }
 
     public string? Ip { get; set; }

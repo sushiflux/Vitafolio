@@ -25,7 +25,7 @@ public sealed class ServerSettings
     /// <summary>The customer changelog shipped with the program ("What's new" reads it); may not exist in a development checkout.</summary>
     public string? ChangelogPath { get; init; }
 
-    /// <summary>Folder with <c>de/</c> and <c>en/</c> holding the manual as PDF; missing until the manuals are built.</summary>
+    /// <summary>Folder with <c>de/</c> and <c>en/</c> holding the manual (HTML to read in the app, PDF to download); missing until the manuals are built.</summary>
     public string? HandbookDirectory { get; init; }
 
     public string? WebRootPath { get; init; }
@@ -114,7 +114,7 @@ public sealed class ServerSettings
             versionFile = File.Exists(nextToApp) || repoRoot is null ? nextToApp : Path.Combine(repoRoot, "version.txt");
         }
 
-        var changelog = NonEmpty(options.ChangelogPath) ?? NonEmpty(configuration["CHANGELOG_FILE"]) ?? FirstExistingFile(repoRoot, "CHANGELOG.md");
+        var changelog = NonEmpty(options.ChangelogPath) ?? NonEmpty(configuration["CHANGELOG_FILE"]) ?? ResolveChangelog(repoRoot, channel);
         var handbook = NonEmpty(options.HandbookDirectory) ?? NonEmpty(configuration["HANDBOOK_DIR"])
             ?? (Directory.Exists(Path.Combine(AppContext.BaseDirectory, "docs", "handbuch")) || repoRoot is null
                 ? Path.Combine(AppContext.BaseDirectory, "docs", "handbuch")
@@ -208,6 +208,31 @@ public sealed class ServerSettings
     {
         var nextToApp = Path.Combine(AppContext.BaseDirectory, name);
         return File.Exists(nextToApp) || repoRoot is null ? nextToApp : Path.Combine(repoRoot, name);
+    }
+
+    /// <summary>The customer changelog of a channel: one continuous history per channel (nightly, beta, release); a development run reads the release file.</summary>
+    public static string ChangelogFileName(string channel) => channel switch
+    {
+        "nightly" or "alpha" => "CHANGELOG.nightly.md",
+        "beta" => "CHANGELOG.beta.md",
+        _ => "CHANGELOG.md",
+    };
+
+    /// <summary>
+    /// The file of the build's channel next to the program (a development checkout: the repository root). A package or checkout that does not have it
+    /// yet falls back to the release file; when that is missing as well, the channel file's path is returned and the reader treats it as "no notes".
+    /// </summary>
+    internal static string ResolveChangelog(string? repoRoot, string channel)
+    {
+        var own = ChangelogFileName(channel);
+        string[] names = own == "CHANGELOG.md" ? ["CHANGELOG.md"] : [own, "CHANGELOG.md"];
+        foreach (var name in names)
+        {
+            var nextToApp = Path.Combine(AppContext.BaseDirectory, name);
+            if (File.Exists(nextToApp)) return nextToApp;
+            if (repoRoot is not null && File.Exists(Path.Combine(repoRoot, name))) return Path.Combine(repoRoot, name);
+        }
+        return FirstExistingFile(repoRoot, own);
     }
 
     private static string? NonEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

@@ -52,7 +52,6 @@ public sealed class AdminController(AppDbContext db, ActivityLogger activity, Se
         || after.AiAllowedHosts.Except(before.AiAllowedHosts, StringComparer.Ordinal).Any();
 
     [HttpGet("activity")]
-    [ServerModeOnly]
     public async Task<IActionResult> Activity([FromQuery] int? page, [FromQuery] int? pageSize, [FromQuery] string? action,
         [FromQuery] Guid? userId, CancellationToken ct)
     {

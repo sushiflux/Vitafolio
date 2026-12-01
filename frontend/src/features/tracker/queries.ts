@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { ApiError } from '../../api/client'
 import { applicationsApi, profileApi } from '../../api/endpoints'
 import type { ContentSuggestion } from '../../api/types'
 import { useErrorDialog } from '../../components/ui/ErrorDialog'
@@ -7,6 +8,16 @@ import { knownIdsOf } from './cvSelection'
 
 /** The query key of one application's details, so the list page, the details and the edit form all write to the same cache entry. */
 export const applicationDetailKey = (id: string | null) => ['applications', 'detail', id] as const
+
+/**
+ * The retry rule of a query whose answer is final when the server refuses it on its own terms (deleted id, no access, bad request):
+ * a 4xx is never repeated, so a missing application is told at once instead of after the 7 seconds of three retries. Network failures
+ * and 5xx still get the usual three tries.
+ */
+export function retryUnlessClientError(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500) return false
+  return failureCount < 3
+}
 
 /** Every application, unfiltered: the query of the export page and the dashboard, and the cache entry of the tracker page without filters. */
 export const allApplicationsKey = ['applications', 'list', 'all', ''] as const

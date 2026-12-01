@@ -5,35 +5,68 @@ import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import type { APIRequestContext, Browser, BrowserContext, Download, Locator, Page, Route } from '@playwright/test'
 
+/** An account of the shared E2E instance that the setup test signs in and saves a session for. */
+export interface SharedAccount {
+  username: string
+  displayName: string
+  password: string
+}
+
 /**
- * The first account of the E2E instance (created by the setup test, an administrator). The suite runs serially and every
- * test leaves the account as it found it.
+ * The first account of the E2E instance (created by the setup test): the administrator. An admin account only administers the
+ * app (accounts, settings, backups, updates, activity log, its own "Mein Konto" page) and has no application data: every content
+ * page leads to /admin and every content endpoint answers 403 `auth.admin_no_content`. The suite runs serially and every test
+ * leaves the account as it found it. Its saved session is the default of the `chromium` project ({@link ADMIN_STATE}).
  */
-export const OWNER = {
-  username: 'e2e-owner',
-  displayName: 'E2E Owner',
+export const ADMIN: SharedAccount = {
+  username: 'e2e-admin',
+  displayName: 'E2E Admin',
   password: 'correct horse battery staple e2e',
-} as const
+}
+
+/**
+ * The shared person account (role `user`), created by the setup test through the admin API. Specs that need application data on the
+ * shared session (the overview, the sidebar of a person ...) run with {@link PERSON_STATE}; most content specs use the `member`
+ * fixture, which creates an account of its own per test.
+ */
+export const PERSON: SharedAccount = {
+  username: 'e2e-person',
+  displayName: 'E2E Person',
+  password: 'another correct horse battery staple',
+}
+
+/** The sessions the setup test saves (git-ignored folder): the administrator's is the default, a spec asks for the person's. */
+export const ADMIN_STATE = 'e2e/.auth/admin.json'
+export const PERSON_STATE = 'e2e/.auth/person.json'
 
 /** Fields are found by their name and buttons by their type, so the helpers work in every language the suite runs in. */
 export const field = (page: Page, name: string) => page.locator(`input[name="${name}"]`)
 
-export async function signIn(page: Page, password: string = OWNER.password, username: string = OWNER.username) {
+export async function signIn(page: Page, password: string = ADMIN.password, username: string = ADMIN.username) {
   await page.goto('/login')
   await field(page, 'username').fill(username)
   await field(page, 'password').fill(password)
   await page.locator('button[type="submit"]').click()
 }
 
-export async function signInComplete(page: Page) {
-  await signIn(page)
-  await expect(page.getByTestId('current-user')).toContainText(OWNER.displayName)
+/** Signs in through the sign-in page as `who` (the administrator unless told otherwise) and waits for the app. */
+export async function signInComplete(page: Page, who: SharedAccount = ADMIN) {
+  await signIn(page, who.password, who.username)
+  await expect(page.getByTestId('current-user')).toContainText(who.displayName)
 }
 
-/** Opens a page of the signed-in app with the session saved by the setup test (no new sign-in). */
-export async function openApp(page: Page, path = '/') {
+/**
+ * Opens a page of the signed-in app with the session saved by the setup test (no new sign-in). `who` names the account that
+ * session belongs to: the administrator by default, {@link PERSON} for a spec that runs with {@link PERSON_STATE}.
+ */
+export async function openApp(page: Page, path = '/', who: Pick<SharedAccount, 'displayName'> = ADMIN) {
   await page.goto(path)
-  await expect(page.getByTestId('current-user')).toContainText(OWNER.displayName)
+  await expect(page.getByTestId('current-user')).toContainText(who.displayName)
+}
+
+/** A browser window with a saved session of the shared instance (German, 1280 px unless told otherwise); close the context afterwards. */
+export async function savedSessionContext(browser: Browser, state: string, viewport = { width: 1280, height: 800 }): Promise<BrowserContext> {
+  return browser.newContext({ storageState: state, locale: 'de-DE', viewport })
 }
 
 /** For tests that sign in or out themselves: an empty browser, so the saved session stays untouched. */
@@ -257,6 +290,8 @@ export interface ListedUser {
   role: 'admin' | 'user'
   disabled: boolean
   twoFactorEnabled: boolean
+  /** The account has application data of its own (profile entries, applications, letters, attachments, own AI access): it cannot become an admin. */
+  hasContent: boolean
 }
 
 /** Creates an account through the admin API (the caller is signed in as an administrator). */
@@ -324,7 +359,7 @@ export interface InstanceSettings {
 }
 
 /** Sets the instance switches through the API. Weakening one needs the step-up, so the credentials go along by default. */
-export const setInstanceSettings = (who: Requester, settings: InstanceSettings, credentials: { password?: string; code?: string } = { password: OWNER.password }) =>
+export const setInstanceSettings = (who: Requester, settings: InstanceSettings, credentials: { password?: string; code?: string } = { password: ADMIN.password }) =>
   apiOk<InstanceSettings>(who, 'PUT', '/api/admin/settings', { ...settings, ...credentials })
 
 /** Opens a page of an account that is already signed in (waits for the app shell). */
@@ -334,7 +369,7 @@ export async function openAs(page: Page, displayName: string, path = '/') {
 }
 
 /** Types the current password (and, for an account with two-factor, a code) into the step-up dialog and presses its confirm button. */
-export async function confirmStepUp(page: Page, password: string = OWNER.password, code?: string) {
+export async function confirmStepUp(page: Page, password: string = ADMIN.password, code?: string) {
   const dialog = page.getByRole('alertdialog')
   await dialog.locator('input[name="reauthPassword"]').fill(password)
   if (code !== undefined) await dialog.locator('input[name="reauthCode"]').fill(code)
@@ -364,14 +399,14 @@ export async function ensureBackup(who: Requester): Promise<ListedBackup> {
 }
 
 /** The bytes of a backup file, fetched with the step-up the server demands (the password). */
-export async function downloadBackupBytes(who: Requester, id: string, password: string = OWNER.password): Promise<Buffer> {
+export async function downloadBackupBytes(who: Requester, id: string, password: string = ADMIN.password): Promise<Buffer> {
   const response = await who.request.fetch(`/api/admin/backups/${id}/download`, { method: 'POST', headers: { 'X-Cv-Request': '1' }, data: { password } })
   if (!response.ok()) throw new Error(`Download of ${id} failed: ${response.status()} ${await response.text()}`)
   return response.body()
 }
 
 /** Uploads a backup file through the API (multipart, with the step-up password); the answer is returned whatever the status is. */
-export async function uploadBackupApi(who: Requester, bytes: Buffer, name = 'e2e-upload.db', password: string = OWNER.password) {
+export async function uploadBackupApi(who: Requester, bytes: Buffer, name = 'e2e-upload.db', password: string = ADMIN.password) {
   const response = await who.request.fetch('/api/admin/backups/upload', {
     method: 'POST',
     headers: { 'X-Cv-Request': '1' },
@@ -382,7 +417,7 @@ export async function uploadBackupApi(who: Requester, bytes: Buffer, name = 'e2e
 }
 
 /** Deletes every uploaded backup (tier "uploaded"): the uploads of a test are never part of what other tests expect. */
-export async function deleteUploadedBackups(who: Requester, password: string = OWNER.password) {
+export async function deleteUploadedBackups(who: Requester, password: string = ADMIN.password) {
   for (const backup of (await listBackups(who)).filter((entry) => entry.kind === 'uploaded')) {
     await apiOk(who, 'DELETE', `/api/admin/backups/${backup.id}`, { password })
   }

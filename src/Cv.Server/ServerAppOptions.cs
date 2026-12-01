@@ -6,7 +6,7 @@ public enum HostMode
     /// <summary>Docker / development: accounts, sign-in, sessions.</summary>
     Server,
 
-    /// <summary>Windows program: one local owner, no sign-in, loopback only, authenticated by the host's per-run cookie.</summary>
+    /// <summary>Windows program: accounts and sign-in like the server, loopback only, every API request also needs the host's per-run cookie.</summary>
     Desktop,
 }
 
@@ -36,10 +36,10 @@ public sealed class ServerAppOptions
     /// <summary><c>dev</c> | <c>beta</c> | <c>nightly</c> | <c>release</c>.</summary>
     public string? Channel { get; init; }
 
-    /// <summary>The bundled customer changelog (<c>CHANGELOG.md</c>); default: next to the program, in a source checkout the repository's.</summary>
+    /// <summary>The bundled customer changelog; default: the file of the build's channel (<c>CHANGELOG.md</c>, <c>CHANGELOG.beta.md</c> or <c>CHANGELOG.nightly.md</c>) next to the program, in a source checkout the repository's, chosen by <c>ServerSettings.ResolveChangelog</c>.</summary>
     public string? ChangelogPath { get; init; }
 
-    /// <summary>The folder holding <c>de/</c> and <c>en/</c> with the manual PDFs; default: <c>docs/handbuch</c> next to the program or in the repository.</summary>
+    /// <summary>The folder holding <c>de/</c> and <c>en/</c> with the manual (HTML for reading in the app, PDF for download); default: <c>docs/handbuch</c> next to the program or in the repository.</summary>
     public string? HandbookDirectory { get; init; }
 
     /// <summary>Only the Windows program installs updates itself; everything else leaves this empty and the install endpoint answers accordingly.</summary>

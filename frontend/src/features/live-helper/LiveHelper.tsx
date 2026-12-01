@@ -32,10 +32,14 @@ export function LiveHelper({ helper, onOpenHandbook }: LiveHelperProps) {
         screen={helper.screen}
         open={helper.hintsOpen}
         onClose={closeHints}
-        onShowIntro={() => {
-          closeHints()
-          startIntro()
-        }}
+        onShowIntro={
+          helper.introAvailable
+            ? () => {
+                closeHints()
+                startIntro()
+              }
+            : undefined
+        }
         onOpenHandbook={() => {
           closeHints()
           onOpenHandbook()

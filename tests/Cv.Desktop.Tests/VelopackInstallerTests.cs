@@ -131,6 +131,24 @@ public sealed class VelopackInstallerTests : IDisposable
         Assert.Equal(1, closed);
     }
 
+    [Fact]
+    public async Task An_update_can_only_be_booked_for_the_close_after_a_successful_download()
+    {
+        Directory.CreateDirectory(_packages);
+        var files = new Dictionary<string, byte[]> { ["releases.win.json"] = Feed("2026.11.12", "Vitafolio-2026.11.12-full.nupkg", Package()), ["Vitafolio-2026.11.12-full.nupkg"] = Package() };
+        var installer = new VelopackInstaller("owner/repo", () => { }, new TestVelopackLocator("Vitafolio", "2026.11.10", _packages), new FakeDownloader("v2026.11.12", files));
+
+        Assert.False(installer.ApplyOnExit);
+        Assert.Throws<UpdateInstallException>(() => installer.SetApplyOnExit(true));
+        Assert.False(installer.ApplyOnExit);
+
+        await installer.PrepareAsync(new UpdateTarget("v2026.11.12", "win"), _ => { }, Ct);
+        installer.SetApplyOnExit(true);
+        Assert.True(installer.ApplyOnExit);
+        installer.SetApplyOnExit(false);
+        Assert.False(installer.ApplyOnExit);
+    }
+
     [Theory]
     [InlineData("2026.11.12", "2026.11.12-beta.13.557")]
     [InlineData("2026.11.12-beta.13.557", "2026.11.12-alpha.13.557")]

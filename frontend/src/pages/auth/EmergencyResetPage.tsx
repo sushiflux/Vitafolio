@@ -6,7 +6,7 @@ import { authApi } from '../../api/endpoints'
 import { useAppState } from '../../auth/AppState'
 import { reserveFor } from '../../components/forms/reserve'
 import { NewPasswordFields } from '../../components/forms/NewPasswordFields'
-import { AuthLayout } from '../../components/layout/AuthLayout'
+import { AuthHeading, AuthLayout } from '../../components/layout/AuthLayout'
 import { AlertSlot } from '../../components/ui/AlertSlot'
 import { Button } from '../../components/ui/Button'
 import { LiveTextField } from '../../components/ui/LiveTextField'
@@ -76,7 +76,7 @@ export function EmergencyResetPage() {
 
   return (
     <AuthLayout>
-      <h1 className="text-[1.75rem] leading-tight">{t('emergencyReset.title')}</h1>
+      <AuthHeading>{t('emergencyReset.title')}</AuthHeading>
       <p className="mt-2 mb-4 text-ink-muted">{t('emergencyReset.intro')}</p>
 
       {successUsername ? (

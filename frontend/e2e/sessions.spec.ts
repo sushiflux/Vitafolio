@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { apiCall, createUser, MEMBER_PASSWORD, newBrowserContext, openAs, removeUsers, signedInContext, signIn } from './support'
 
 // "Angemeldete Geräte": a second browser signs in, shows up in the first one's list, is ended from there, and its next
-// request lands on the sign-in page. Own made-up account, so the owner's saved session is never touched.
+// request lands on the sign-in page. Own made-up account, so the shared saved sessions are never touched.
 const NAME = 'e2e-sessions'
 
 test.beforeEach(async ({ page }) => {

@@ -12,6 +12,7 @@ import { AiAssistantModal } from '../../components/ai/AiAssistantModal'
 import { AutoSaveStatus } from '../../components/ui/AutoSaveStatus'
 import { Button } from '../../components/ui/Button'
 import { useConfirm } from '../../components/ui/ConfirmDialog'
+import { CORNER_HOST_INTERACTIVE, CornerAction } from '../../components/ui/CornerAction'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { useErrorDialog } from '../../components/ui/ErrorDialog'
 import { Icon } from '../../components/ui/Icon'
@@ -29,7 +30,9 @@ import { useDateFormat } from '../../hooks/useDateFormat'
 import { usePdfPreview } from '../../hooks/usePdfPreview'
 import { useRestoreDraft } from '../../hooks/useRestoreDraft'
 import { UnsavedChangesGuard, useLeaveTexts } from '../../hooks/useUnsavedChangesGuard'
+import type { LeavesInput } from '../../hooks/useUnsavedChangesGuard'
 import { useHintScreen } from '../../features/live-helper/hints'
+import { useUrlParams } from '../../hooks/useUrlParams'
 
 type EditorTab = 'editor' | 'preview'
 
@@ -45,8 +48,32 @@ export function CoverLettersPage() {
   const accountId = useOptionalAppState()?.session.user?.id
   const language = i18n.language?.startsWith('en') ? 'en' : 'de'
 
-  // The letter that is open in the editor, as the server gave it; null = the list is shown. What is typed lives in the editor.
-  const [opened, setOpened] = useState<CoverLetter | null>(null)
+  // The open letter is in the address ("?letter=<id>", the editor tab in "?editorTab="), so a reload keeps the editor open. Without
+  // "letter" the list is shown. What is typed lives in the editor.
+  const { params, update } = useUrlParams()
+  const letterId = params.get('letter')
+  // A letter that was just created is known already; every other one is loaded by its id (also after a reload).
+  const [created, setCreated] = useState<CoverLetter | null>(null)
+  const byId = useQuery({
+    queryKey: ['coverLetter', letterId],
+    queryFn: () => coverLettersApi.get(letterId ?? ''),
+    enabled: Boolean(letterId) && created?.id !== letterId,
+    // The editor takes the letter once and owns the typing from then on: nothing is kept for a later opening, nothing is refetched.
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+  })
+  const opened = letterId && created?.id === letterId ? created : letterId && byId.data?.id === letterId ? byId.data : null
+  // Set while the page itself closes the editor (back button after its own question, a deleted letter): the guard must not ask again.
+  const closing = useRef(false)
+  useEffect(() => {
+    closing.current = false
+  }, [letterId])
+  const closeEditor = () => {
+    closing.current = true
+    setCreated(null)
+    update({ letter: null, editorTab: null })
+  }
 
   const letters = useQuery({ queryKey: ['coverLetters'], queryFn: coverLettersApi.list })
   const refreshList = () => void queryClient.invalidateQueries({ queryKey: ['coverLetters'] })
@@ -92,28 +119,31 @@ export function CoverLettersPage() {
       }
       return coverLettersApi.create(payload)
     },
-    onSuccess: (created) => {
-      setOpened(created)
+    onSuccess: (letter) => {
+      setCreated(letter)
+      update({ letter: letter.id, editorTab: null })
       refreshList()
     },
     onError: (error) => showError(error, t('coverLetters.errors.create')),
   })
 
-  const openFromList = useMutation({
-    mutationFn: (id: string) => coverLettersApi.get(id),
-    onSuccess: setOpened,
-    onError: (error, id) => {
-      // The letter is gone: its local copy has nothing to come back to.
-      if (error instanceof ApiError && error.status === 404 && accountId) removeDraft(draftKey(accountId, `${DRAFT_FORM}.${id}`))
-      showError(error, t('coverLetters.errors.load'))
-    },
-  })
+  // The letter of the address could not be loaded (gone, no access): tell why, and show the list instead of an empty editor.
+  const loadError = byId.error
+  useEffect(() => {
+    if (!loadError || !letterId) return
+    // The letter is gone: its local copy has nothing to come back to.
+    if (loadError instanceof ApiError && loadError.status === 404 && accountId) removeDraft(draftKey(accountId, `${DRAFT_FORM}.${letterId}`))
+    showError(loadError, t('coverLetters.errors.load'))
+    update({ letter: null, editorTab: null })
+    // Only when a failure arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadError])
 
   const remove = useMutation({
     mutationFn: (id: string) => coverLettersApi.delete(id),
     onSuccess: (_result, id) => {
       if (accountId) removeDraft(draftKey(accountId, `${DRAFT_FORM}.${id}`))
-      setOpened((current) => (current?.id === id ? null : current))
+      if (letterId === id) closeEditor()
       refreshList()
     },
     onError: (error) => showError(error, t('coverLetters.errors.delete')),
@@ -129,12 +159,23 @@ export function CoverLettersPage() {
       <CoverLetterEditor
         key={opened.id}
         initial={opened}
+        closing={closing}
         onClose={() => {
-          setOpened(null)
+          closeEditor()
           refreshList()
         }}
         onDelete={(id, title) => void askDelete(id, title)}
       />
+    )
+  }
+
+  // A letter of the address that is still loading: the header stays, the list does not flash up in between.
+  if (letterId && byId.isPending && !loadError) {
+    return (
+      <>
+        <PageHeader title={t('coverLetters.title')} subtitle={t('coverLetters.subtitle')} />
+        <Loading />
+      </>
     )
   }
 
@@ -174,11 +215,13 @@ export function CoverLettersPage() {
       ) : (
         <ul className="card-grid [--card-min:20rem]" data-hint="letters-list">
           {list.map((letter) => (
-            <li key={letter.id} className="card group relative flex flex-col justify-between p-5 transition-colors focus-within:border-indicator hover:border-indicator">
+            <li key={letter.id} className={`${CORNER_HOST_INTERACTIVE} group flex flex-col justify-between p-5`}>
+              {/* The trash can sits in the notch of the corner; the title keeps clear of it. */}
+              <CornerAction kind="delete" label={t('coverLetters.deleteNamed', { title: letter.title })} onClick={() => void askDelete(letter.id, letter.title)} />
               <div>
-                <div className="flex items-start justify-between gap-2">
+                <div className="corner-clear flex min-h-[calc(var(--corner-notch)_-_1rem)] items-start justify-between gap-2">
                   <h2 className="min-w-0 text-base font-semibold text-ink">
-                    <button type="button" onClick={() => openFromList.mutate(letter.id)} className="line-clamp-2 text-left after:absolute after:inset-0 after:content-['']">
+                    <button type="button" onClick={() => update({ letter: letter.id, editorTab: null })} className="line-clamp-2 text-left after:absolute after:inset-0 after:content-['']">
                       {letter.title}
                     </button>
                   </h2>
@@ -188,11 +231,6 @@ export function CoverLettersPage() {
               </div>
               <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-xs text-ink-muted">
                 <span>{letter.date ?? dates.dateTime(letter.updatedAt)}</span>
-                <Button variant="danger-text" small iconOnly icon="trash" className="relative z-10" title={t('common.delete')} onClick={() => void askDelete(letter.id, letter.title)}>
-                  <span className="sr-only">
-                    {t('common.delete')}: {letter.title}
-                  </span>
-                </Button>
               </div>
             </li>
           ))}
@@ -202,9 +240,16 @@ export function CoverLettersPage() {
   )
 }
 
+/** The editor is open for as long as "?letter=" names its letter: when it disappears or changes, the typing is gone from the screen. */
+function letterChanged(current: { search: string }, next: { search: string }): boolean {
+  return new URLSearchParams(current.search).get('letter') !== new URLSearchParams(next.search).get('letter')
+}
+
 interface CoverLetterEditorProps {
   /** The letter as the server has it now. Later changes of this value are ignored: the editor owns what is typed. */
   initial: CoverLetter
+  /** True while the page closes the editor itself; the guard then lets the change of the address through. */
+  closing: { current: boolean }
   onClose: () => void
   onDelete: (id: string, title: string) => void
 }
@@ -214,13 +259,14 @@ interface CoverLetterEditorProps {
  * stand, and nothing typed is lost when the server cannot be reached - it stays in a local copy that is offered again on the
  * next opening.
  */
-function CoverLetterEditor({ initial, onClose, onDelete }: CoverLetterEditorProps) {
+function CoverLetterEditor({ initial, closing, onClose, onDelete }: CoverLetterEditorProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const showError = useErrorDialog()
   const accountId = useOptionalAppState()?.session.user?.id
   const leaveTexts = useLeaveTexts()
+  const leavesLetter: LeavesInput = (current, next) => !closing.current && letterChanged(current, next)
   // The editor is a screen of its own for the live helper (the address is the same as the list's).
   useHintScreen('coverLetterEditor')
 
@@ -228,7 +274,8 @@ function CoverLetterEditor({ initial, onClose, onDelete }: CoverLetterEditorProp
   const [meta, setMeta] = useState({ hasSignature: initial.hasSignature, updatedAt: initial.updatedAt })
   // The state of the server the typing is based on (marks the local copy).
   const serverBase = useRef(initial.updatedAt)
-  const [tab, setTab] = useState<EditorTab>('editor')
+  const { params, update: updateUrl } = useUrlParams()
+  const tab: EditorTab = params.get('editorTab') === 'preview' ? 'preview' : 'editor'
   const [attempted, setAttempted] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [translateOpen, setTranslateOpen] = useState(false)
@@ -350,7 +397,7 @@ function CoverLetterEditor({ initial, onClose, onDelete }: CoverLetterEditorProp
 
   const changeTab = async (next: EditorTab) => {
     if (next === 'preview' && !(await ensureSaved())) return
-    setTab(next)
+    updateUrl({ editorTab: next })
   }
 
   const tabs: TabItem<EditorTab>[] = [
@@ -372,7 +419,7 @@ function CoverLetterEditor({ initial, onClose, onDelete }: CoverLetterEditorProp
   return (
     <>
       {/* Only input that could not be saved is worth a question; whatever is on its way is sent when the page is left. */}
-      <UnsavedChangesGuard when={auto.state.unsent} texts={leaveTexts} />
+      <UnsavedChangesGuard when={auto.state.unsent} texts={leaveTexts} alsoWhen={leavesLetter} />
       <PageHeader
         title={t('coverLetters.title')}
         subtitle={t('coverLetters.editTitle')}

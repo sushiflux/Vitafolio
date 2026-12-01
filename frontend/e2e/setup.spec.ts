@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { expectNothingMoves, field, markHelperSeen, OWNER, settledLayout } from './support'
+import { ADMIN, ADMIN_STATE, apiOk, createUser, expectNothingMoves, field, markHelperSeen, PERSON, PERSON_STATE, SIGNED_OUT, settledLayout } from './support'
+import { labelsFor } from './labels'
 
-// Runs first (project "setup") on a fresh instance: creates the first account, which becomes the administrator.
+// Runs first (project "setup") on a fresh instance: creates the administrator (the setup page makes the first account an admin, who
+// only administers the app) and a person account (through the admin API), and saves a session of each for the other specs.
 test.use({ viewport: { width: 1024, height: 768 } })
 
 /** The one-time setup code from the server's log; the e2e runner hands it over in CV_SETUP_TOKEN. */
@@ -24,6 +26,10 @@ for (const language of ['de', 'en'] as const) {
     await page.goto('/')
     await expect(page).toHaveURL(/\/setup$/)
     await expect(field(page, 'username')).toBeVisible()
+    // The page says what the account is for: it only administers and has no application data (the first start has no accounts yet,
+    // so the text for "an admin is missing, but accounts exist" is not the one shown)
+    await expect(page.getByText(labelsFor(language)('setup.adminHint'))).toBeVisible()
+    await expect(page.getByText(labelsFor(language)('setup.intro'), { exact: true })).toBeVisible()
     const before = await settledLayout(page)
 
     if (bootstrap.setupTokenRequired) {
@@ -60,10 +66,10 @@ test('a wrong setup code is answered at its field and moves nothing', async ({ p
   test.skip(!(await asksForSetupToken(page)), 'the server does not ask for a setup code')
   await page.goto('/setup')
   await field(page, 'setupToken').fill('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG')
-  await field(page, 'username').fill(OWNER.username)
-  await field(page, 'displayName').fill(OWNER.displayName)
-  await field(page, 'password').fill(OWNER.password)
-  await field(page, 'repeat').fill(OWNER.password)
+  await field(page, 'username').fill(ADMIN.username)
+  await field(page, 'displayName').fill(ADMIN.displayName)
+  await field(page, 'password').fill(ADMIN.password)
+  await field(page, 'repeat').fill(ADMIN.password)
   const before = await settledLayout(page)
   await expectNothingMoves(
     page,
@@ -78,8 +84,8 @@ test('a wrong setup code is answered at its field and moves nothing', async ({ p
   await expect(page).toHaveURL(/\/setup$/)
 })
 
-test('setup creates the first account, signs in and lands on the overview', async ({ page }) => {
-  // The session saved at the end of this test is what all other tests start with: the live helper counts as seen in it (see support.ts).
+test('setup creates the administrator, signs in and lands on the administration (it has nothing else)', async ({ page }) => {
+  // The session saved at the end of this test is the default of all other tests: the live helper counts as seen in it (see support.ts).
   await markHelperSeen(page)
   await page.goto('/setup')
   if (await asksForSetupToken(page)) {
@@ -87,18 +93,42 @@ test('setup creates the first account, signs in and lands on the overview', asyn
     // Typed the way a person pastes it: lower case, without dashes.
     await field(page, 'setupToken').fill(SETUP_TOKEN!.replaceAll('-', '').toLowerCase())
   }
-  await field(page, 'username').fill(OWNER.username)
-  await field(page, 'displayName').fill(OWNER.displayName)
-  await field(page, 'password').fill(OWNER.password)
-  await field(page, 'repeat').fill(OWNER.password)
+  await field(page, 'username').fill(ADMIN.username)
+  await field(page, 'displayName').fill(ADMIN.displayName)
+  await field(page, 'password').fill(ADMIN.password)
+  await field(page, 'repeat').fill(ADMIN.password)
   await page.locator('button[type="submit"]').click()
 
-  await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByTestId('current-user')).toContainText(OWNER.displayName)
-  // The first account is the administrator: the administration area is in the navigation.
+  // An admin account only administers: after the setup it is on the administration, not on an (empty) overview.
+  await expect(page).toHaveURL(/\/admin(\?.*)?$/)
+  await expect(page.getByTestId('current-user')).toContainText(ADMIN.displayName)
   await expect(page.locator('nav a[href="/admin"]')).toBeVisible()
   // The other tests reuse this session instead of signing in again.
-  await page.context().storageState({ path: 'e2e/.auth/owner.json' })
+  await page.context().storageState({ path: ADMIN_STATE })
+})
+
+test('the administrator creates the person account the content specs work with, and its session is saved', async ({ browser }) => {
+  // The administrator's saved session creates the account through the admin API (the same rules as the users tab).
+  const admin = await browser.newContext({ storageState: ADMIN_STATE })
+  const adminPage = await admin.newPage()
+  await adminPage.goto('/')
+  await expect(adminPage.getByTestId('current-user')).toContainText(ADMIN.displayName)
+  const created = await createUser(adminPage, PERSON.username, { displayName: PERSON.displayName, password: PERSON.password })
+  expect(created.role).toBe('user')
+  await admin.close()
+
+  // The person signs in in a window of its own (the helper counts as seen there, see SIGNED_OUT) and lands on the overview.
+  const context = await browser.newContext({ storageState: SIGNED_OUT, locale: 'de-DE' })
+  await apiOk(context, 'POST', '/api/auth/login', { username: PERSON.username, password: PERSON.password })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.getByTestId('current-user')).toContainText(PERSON.displayName)
+  await expect(page).toHaveURL(/\/$/)
+  // A person has the application's pages and no administration.
+  await expect(page.locator('nav a[href="/profile"]')).toBeVisible()
+  await expect(page.locator('nav a[href="/admin"]')).toHaveCount(0)
+  await context.storageState({ path: PERSON_STATE })
+  await context.close()
 })
 
 test('setup is not possible a second time', async ({ page }) => {

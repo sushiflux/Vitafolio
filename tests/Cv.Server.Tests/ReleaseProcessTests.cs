@@ -1,4 +1,4 @@
-// Copyright (c) 2026 SushiFlux Development
+// Copyright (c) 2026 SushiFlux
 using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -83,6 +83,7 @@ public sealed class ReleaseMetaTests : IDisposable
         Assert.Equal("2026.11.12", values["image_tag"]);
         Assert.Equal("v2026.11.12.13.557", values["display"]);
         Assert.Equal("latest", values["template_tag"]);
+        Assert.Equal("CHANGELOG.md", values["changelog"]);
         Assert.Equal($"{Image}:2026.11.12,{Image}:latest,{Image}:beta,{Image}:nightly", values["docker_tags"]);
     }
 
@@ -97,6 +98,7 @@ public sealed class ReleaseMetaTests : IDisposable
         Assert.Equal("2026.11.12.13.557-beta", values["image_tag"]);
         Assert.Equal("v2026.11.12.13.557 (β)", values["display"]);
         Assert.Equal("beta", values["template_tag"]);
+        Assert.Equal("CHANGELOG.beta.md", values["changelog"]);
         Assert.Equal($"{Image}:2026.11.12.13.557-beta,{Image}:beta", values["docker_tags"]);
     }
 
@@ -110,6 +112,7 @@ public sealed class ReleaseMetaTests : IDisposable
         Assert.Equal("true", values["is_prerelease"]);
         Assert.Equal("v2026.11.12.13.557 (α)", values["display"]);
         Assert.Equal("nightly", values["template_tag"]);
+        Assert.Equal("CHANGELOG.nightly.md", values["changelog"]);
         Assert.Equal($"{Image}:2026.11.12.13.557-nightly,{Image}:nightly", values["docker_tags"]);
         Assert.DoesNotContain(":latest", values["docker_tags"]);
         Assert.DoesNotContain(":beta", values["docker_tags"]);
@@ -261,18 +264,97 @@ public sealed class ReleaseNotesTests : IDisposable
     }
 
     [Fact]
-    public void A_beta_gets_exactly_its_own_entry_in_both_languages()
+    public void A_beta_gets_its_own_entry_first_and_only_entries_of_its_own_channel_behind_it()
     {
         var result = Notes("v2026.11.20.5.100-beta");
         Assert.Equal(0, result.ExitCode);
-        Assert.StartsWith("## English\n\nBeta intro EN.", result.Output);
+        // The older beta entry of the fixture follows, so every entry stands behind its heading, the own one first
+        Assert.StartsWith("## English\n\n## v2026.11.20.5.100 (β) · Unraid\n\nBeta intro EN.", result.Output);
         Assert.Contains("- Beta feature EN", result.Output);
-        Assert.Contains("\n## Deutsch\n\nBeta Einleitung DE.", result.Output);
+        Assert.Contains("\n## Deutsch\n\n## v2026.11.20.5.100 (β) · Unraid\n\nBeta Einleitung DE.", result.Output);
         Assert.Contains("- Beta Funktion DE", result.Output);
+        Assert.Contains("## v2026.11.1 (19.31258 β)\n\nOld beta form EN.", result.Output);
+        Assert.Contains("## v2026.11.1 (19.31258 β)\n\nAlte Beta-Form DE.", result.Output);
+        // Nightly and release entries are other channels
         Assert.DoesNotContain("Nightly", result.Output);
         Assert.DoesNotContain("Release", result.Output);
-        Assert.DoesNotContain("## v2026", result.Output);
         Assert.DoesNotContain("---", result.Output);
+    }
+
+    private static string Block(string anchor, string language, params (string Heading, string Line)[] entries) =>
+        $"<a name=\"{anchor}\"></a>\n## {language}\n\n" + string.Concat(entries.Select(e => $"{e.Heading}\n\n### Area\n- ✨ **New:** {e.Line}\n\n")) + "---\n\n";
+
+    private static string Beta(int day) => $"## v2026.11.{day}.1.{day} (β) · 2026-11-{day:00}";
+
+    private static string Channel(params int[] days) =>
+        "# Changelog\n\n"
+        + Block("english", "English", days.Select(d => (Beta(d), $"EN {d}")).ToArray())
+        + Block("deutsch", "Deutsch", days.Select(d => (Beta(d), $"DE {d}")).ToArray());
+
+    [Fact]
+    public void The_next_entries_of_the_channel_follow_the_own_one_and_the_app_parser_reads_them_as_several_entries()
+    {
+        var result = Notes("v2026.11.20.1.20-beta", Channel(20, 19, 18));
+
+        Assert.Equal(0, result.ExitCode);
+        var output = result.Output.ReplaceLineEndings("\n");
+        Assert.StartsWith("## English\n\n## v2026.11.20.1.20 (β) · 2026-11-20\n\n", output);
+        // Newest first, in both languages
+        Assert.True(output.IndexOf("EN 20", StringComparison.Ordinal) < output.IndexOf("EN 19", StringComparison.Ordinal));
+        Assert.True(output.IndexOf("EN 19", StringComparison.Ordinal) < output.IndexOf("EN 18", StringComparison.Ordinal));
+        Assert.True(output.IndexOf("## Deutsch", StringComparison.Ordinal) < output.IndexOf("DE 20", StringComparison.Ordinal));
+        Assert.True(output.IndexOf("DE 20", StringComparison.Ordinal) < output.IndexOf("DE 18", StringComparison.Ordinal));
+        Assert.DoesNotContain("DE 20", output[..output.IndexOf("## Deutsch", StringComparison.Ordinal)]);
+
+        foreach (var (language, prefix) in new[] { ("en", "EN"), ("de", "DE") })
+        {
+            var entries = ChangelogParser.ReadReleaseNotes(output, language, "v2026.11.20.1.20 (β)");
+            Assert.Equal(["v2026.11.20.1.20 (β)", "v2026.11.19.1.19 (β)", "v2026.11.18.1.18 (β)"], entries.Select(e => e.Version));
+            Assert.Equal(["2026-11-20", "2026-11-19", "2026-11-18"], entries.Select(e => e.Date));
+            Assert.Equal([$"{prefix} 20", $"{prefix} 19", $"{prefix} 18"], entries.Select(e => Assert.Single(e.Lines).Text));
+        }
+    }
+
+    [Fact]
+    public void Only_entries_behind_the_own_one_follow_and_the_neutral_text_stays_when_there_is_no_own_entry()
+    {
+        var result = Notes("v2026.11.19.1.19-beta", Channel(20, 19, 18));
+        Assert.Equal(0, result.ExitCode);
+        Assert.StartsWith("## English\n\n## v2026.11.19.1.19 (β) · 2026-11-19\n\n", result.Output);
+        Assert.DoesNotContain("EN 20", result.Output);
+        Assert.Contains("EN 18", result.Output);
+
+        // The oldest entry has nothing behind it: the bare entry without a heading
+        var oldest = Notes("v2026.11.18.1.18-beta", Channel(20, 19, 18));
+        Assert.Equal("## English\n\n### Area\n- ✨ **New:** EN 18\n\n## Deutsch\n\n### Area\n- ✨ **New:** DE 18\n", oldest.Output.ReplaceLineEndings("\n"));
+
+        var none = Notes("v2026.11.99.1.99-beta", Channel(20, 19, 18));
+        Assert.Equal(NeutralText, none.Output.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void At_most_ten_older_entries_follow_and_the_text_stays_well_below_the_limit_of_a_release()
+    {
+        var days = Enumerable.Range(1, 25).Reverse().ToArray();
+        var result = Notes("v2026.11.25.1.25-beta", Channel(days));
+        Assert.Equal(0, result.ExitCode);
+        var english = ChangelogParser.ReadReleaseNotes(result.Output, "en", "x");
+        Assert.Equal(11, english.Count);
+        Assert.Equal("v2026.11.15.1.15 (β)", english[^1].Version);
+
+        // Very long entries: the older ones stop at the size limit of a language part, the own entry is always complete
+        var big = new string('x', 9000);
+        var heavy = "# Changelog\n\n"
+            + Block("english", "English", Enumerable.Range(1, 10).Reverse().Select(d => (Beta(d), big + d)).ToArray())
+            + Block("deutsch", "Deutsch", Enumerable.Range(1, 10).Reverse().Select(d => (Beta(d), big + d)).ToArray());
+        var limited = Notes("v2026.11.10.1.10-beta", heavy);
+        Assert.Equal(0, limited.ExitCode);
+        Assert.True(limited.Output.Length < 100_000, limited.Output.Length.ToString());
+        var entries = ChangelogParser.ReadReleaseNotes(limited.Output, "en", "x");
+        Assert.InRange(entries.Count, 2, 6);
+        Assert.Equal("v2026.11.10.1.10 (β)", entries[0].Version);
+        // A run of the newest entries: nothing is skipped to fit a smaller one in
+        Assert.Equal(Enumerable.Range(0, entries.Count).Select(i => $"v2026.11.{10 - i}.1.{10 - i} (β)"), entries.Select(e => e.Version));
     }
 
     [Fact]
@@ -298,18 +380,123 @@ public sealed class ReleaseNotesTests : IDisposable
         Assert.Contains(german, result.Output);
     }
 
+    private const string NeutralText = "## English\n\nNo user-visible changes.\n\n## Deutsch\n\nKeine sichtbaren Änderungen.\n";
+
     [Theory]
     [InlineData("v2026.11.20.5.100-nightly")]   // the entry is a beta
     [InlineData("v2026.11.20.5.100")]           // ... not a release
     [InlineData("v2026.11.20.5.101-beta")]      // other counters
     [InlineData("v2026.11.99")]                 // no entry at all
     [InlineData("v2026.11.7")]                  // only a nightly entry of that version exists
-    public void A_missing_entry_stops_the_run_with_a_clear_message(string tag)
+    public void A_build_without_an_entry_gets_the_neutral_text_instead_of_stopping_the_run(string tag)
     {
         var result = Notes(tag);
-        Assert.Equal(1, result.ExitCode);
-        Assert.Equal(string.Empty, result.Output);
-        Assert.Contains("no English entry for " + tag, result.Error);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(NeutralText, result.Output.ReplaceLineEndings("\n"));
+        Assert.Equal(string.Empty, result.Error);
+    }
+
+    [Fact]
+    public void An_entry_that_holds_only_maintenance_lines_is_the_release_text_as_it_is()
+    {
+        const string text = """
+            # Changelog
+
+            **[English](#english) · [Deutsch](#deutsch)**
+
+            ---
+
+            <a name="english"></a>
+            ## English
+
+            ## v2026.11.21.6.40 (α)
+
+            ### General
+
+            - 🔄 Technical foundation updated.
+            - 🔒 Security updates of the components used.
+
+            ---
+
+            <a name="deutsch"></a>
+            ## Deutsch
+
+            ## v2026.11.21.6.40 (α)
+
+            ### Allgemein
+
+            - 🔄 Technische Grundlage aktualisiert.
+            - 🔒 Sicherheitsupdates der verwendeten Komponenten.
+            """;
+
+        var result = Notes("v2026.11.21.6.40-nightly", text);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal("## English\n\n### General\n\n- 🔄 Technical foundation updated.\n- 🔒 Security updates of the components used.\n\n"
+            + "## Deutsch\n\n### Allgemein\n\n- 🔄 Technische Grundlage aktualisiert.\n- 🔒 Sicherheitsupdates der verwendeten Komponenten.\n", result.Output.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void A_changelog_with_both_language_blocks_but_no_entry_at_all_gives_the_neutral_text()
+    {
+        var result = Notes("v2026.11.21.6.40-beta", "# Changelog\n\n<a name=\"english\"></a>\n## English\n\n---\n\n<a name=\"deutsch\"></a>\n## Deutsch\n");
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(NeutralText, result.Output.ReplaceLineEndings("\n"));
+    }
+
+    [Theory]
+    [InlineData("v2026.11.22.7.10-nightly", "CHANGELOG.nightly.md", "Nightly news EN", "Nightly news DE")]
+    [InlineData("v2026.11.22.7.10-beta", "CHANGELOG.beta.md", "Beta news EN", "Beta news DE")]
+    [InlineData("v2026.11.22", "CHANGELOG.md", "Release news EN", "Release news DE")]
+    public void Without_a_file_argument_the_script_reads_the_changelog_of_the_tags_channel(string tag, string file, string english, string german)
+    {
+        var shell = ReleaseFiles.Shell();
+        Assert.SkipUnless(shell is not null, "no POSIX shell on this machine");
+        Directory.CreateDirectory(_folder);
+        // Three files, each with an entry for its own channel only: a script that read the wrong file would find nothing and give the neutral text
+        foreach (var (name, heading, en, de) in new[]
+        {
+            ("CHANGELOG.nightly.md", "## v2026.11.22.7.10 (α)", "Nightly news EN", "Nightly news DE"),
+            ("CHANGELOG.beta.md", "## v2026.11.22.7.10 (β)", "Beta news EN", "Beta news DE"),
+            ("CHANGELOG.md", "## v2026.11.22", "Release news EN", "Release news DE"),
+        })
+        {
+            File.WriteAllText(Path.Combine(_folder, name),
+                $"# Changelog\n\n<a name=\"english\"></a>\n## English\n\n{heading}\n\n{en}\n\n---\n\n<a name=\"deutsch\"></a>\n## Deutsch\n\n{heading}\n\n{de}\n");
+        }
+
+        var result = ReleaseFiles.Run(shell!, _folder, "release-notes.sh", tag);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal($"## English\n\n{english}\n\n## Deutsch\n\n{german}\n", result.Output.ReplaceLineEndings("\n"));
+        // The name the release workflow's facts report is the same file
+        Directory.CreateDirectory(Path.Combine(_folder, "meta"));
+        File.WriteAllText(Path.Combine(_folder, "meta", "version.txt"), "v2026.11.22\nv2026.11.22.7.10\n");
+        File.Copy(Path.Combine(ReleaseFiles.Root, "branding.json"), Path.Combine(_folder, "meta", "branding.json"), overwrite: true);
+        var meta = ReleaseFiles.Run(shell!, _folder, "release-meta.sh", tag, ReleaseFiles.Slashes(Path.Combine(_folder, "meta")));
+        Assert.True(meta.ExitCode == 0, meta.Error);
+        Assert.Equal(file, meta.Values["changelog"]);
+    }
+
+    [Fact]
+    public void The_customer_changelogs_of_all_channels_exist_and_a_build_without_news_gets_the_neutral_text()
+    {
+        var shell = ReleaseFiles.Shell();
+        Assert.SkipUnless(shell is not null, "no POSIX shell on this machine");
+        foreach (var file in new[] { "CHANGELOG.md", "CHANGELOG.beta.md", "CHANGELOG.nightly.md" })
+        {
+            var text = ReleaseFiles.Read(file);
+            Assert.Contains("**[English](#english) · [Deutsch](#deutsch)**", text);
+            Assert.Contains("<a name=\"english\"></a>", text);
+            Assert.Contains("<a name=\"deutsch\"></a>", text);
+        }
+        // The new channel files hold no stamped entry yet: a tag of a version nobody wrote an entry for reads them without failing
+        foreach (var tag in new[] { "v2026.11.99.1.1-nightly", "v2026.11.99.1.1-beta" })
+        {
+            var result = ReleaseFiles.Run(shell!, ReleaseFiles.Root, "release-notes.sh", tag);
+            Assert.True(result.ExitCode == 0, result.Error);
+            Assert.Equal(NeutralText, result.Output.ReplaceLineEndings("\n"));
+        }
     }
 
     [Fact]
@@ -360,7 +547,7 @@ public sealed class ReleaseNotesTests : IDisposable
     [InlineData("v2026.11.7", "v2026.11.7", "v2026.11.7.0.11", "release", false)]
     public void The_script_and_the_apps_changelog_parser_agree_on_what_belongs_to_a_version(string tag, string shortVersion, string buildId, string channel, bool found)
     {
-        var script = Notes(tag).ExitCode == 0;
+        var script = !Notes(tag).Output.Contains("No user-visible changes.", StringComparison.Ordinal);
         var parsed = ChangelogParser.FindEntry(Changelog, "en", shortVersion, buildId, channel) is not null;
         Assert.Equal(found, parsed);
         Assert.Equal(parsed, script);
@@ -596,6 +783,77 @@ public sealed class ReleaseWorkflowTests
             Assert.Matches(@"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$", action);
     }
 
+    [Theory]
+    [InlineData("release.yml")]
+    [InlineData("ci.yml")]
+    public void No_image_build_carries_a_provenance_or_an_sbom_attestation(string file)
+    {
+        // The default provenance attestation embeds the whole GitHub event (with the pusher's e-mail address) in the public image
+        var text = ReleaseFiles.Read(".github", "workflows", file);
+        var builds = Regex.Split(text, @"\n      - name: ").Skip(1).Where(step => step.Contains("docker/build-push-action@", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(builds);
+        foreach (var step in builds)
+        {
+            Assert.Contains("provenance: false", step);
+            Assert.Contains("sbom: false", step);
+        }
+    }
+
+    [Fact]
+    public void The_image_is_built_loaded_scanned_and_only_then_pushed()
+    {
+        var release = ReleaseFiles.Read(".github", "workflows", "release.yml");
+        Assert.DoesNotContain("push: true", release);
+        var build = release.IndexOf("- name: Build the image", StringComparison.Ordinal);
+        var scan = release.IndexOf("aquasecurity/trivy-action@", StringComparison.Ordinal);
+        var version = release.IndexOf("trivy version", StringComparison.Ordinal);
+        var push = release.IndexOf("docker push", StringComparison.Ordinal);
+        Assert.True(build >= 0 && build < scan && scan < push && version > scan, "order: build, scan, log of the database version, push");
+        var buildStep = release[build..scan];
+        Assert.Contains("load: true", buildStep);
+        Assert.Contains("push: false", buildStep);
+        var scanStep = release[scan..push];
+        Assert.Contains("severity: CRITICAL,HIGH", scanStep);
+        Assert.Contains("exit-code: \"1\"", scanStep);
+        Assert.Matches(@"version: v\d+\.\d+\.\d+", scanStep);
+        // Whoever reads the log can see which database the verdict rests on
+        Assert.Contains("run: trivy version", scanStep);
+    }
+
+    [Fact]
+    public void The_dependencies_are_scanned_before_anything_is_built()
+    {
+        var release = ReleaseFiles.Read(".github", "workflows", "release.yml");
+        var jobs = Regex.Split(release[release.IndexOf("\njobs:\n", StringComparison.Ordinal)..], @"\n  (?=[a-z_]+:\n)").Skip(1).ToList();
+        var licenses = jobs.Single(j => j.StartsWith("licenses:", StringComparison.Ordinal));
+        // The exit code of "dotnet list package --vulnerable" is 0 even with findings, so the output is evaluated
+        Assert.Contains("dotnet list Cv.slnx package --vulnerable --include-transitive", licenses);
+        Assert.Contains("has the following vulnerable packages", licenses);
+        Assert.Contains("has no vulnerable packages", licenses);
+        Assert.Contains("DOTNET_CLI_UI_LANGUAGE: en", licenses);
+        Assert.Contains("npm audit --omit=dev --audit-level=high", licenses);
+        foreach (var job in new[] { "windows:", "docker:" })
+            Assert.Contains("licenses", jobs.Single(j => j.StartsWith(job, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void The_windows_program_is_started_for_real_in_ci()
+    {
+        var ci = ReleaseFiles.Read(".github", "workflows", "ci.yml");
+        var job = ci[ci.IndexOf("\n  desktop-smoke:", StringComparison.Ordinal)..];
+        job = job[..job.IndexOf("\n  frontend:", StringComparison.Ordinal)];
+        Assert.Contains("runs-on: windows-latest", job);
+        Assert.Contains("dotnet publish src", job);
+        Assert.Contains("'--smoke'", job);
+        Assert.Contains("ExitCode", job);
+        // What the self test checks is in the program (Smoke.cs): the setup, the preview and the policy that lets the frame show it
+        var smoke = ReleaseFiles.Read("src", "Cv.Desktop", "Smoke.cs");
+        Assert.Contains("api/setup/desktop", smoke);
+        Assert.Contains("api/profile/preview/pdf", smoke);
+        Assert.Contains("application/pdf", smoke);
+        Assert.Contains("frame-src 'self' blob:", smoke);
+    }
+
     [Fact]
     public void Nothing_is_built_or_published_unless_the_tests_passed()
     {
@@ -690,7 +948,8 @@ public sealed class ReleaseWorkflowTests
         Assert.Contains($"ARG REPOSITORY={Branding.Repository}", dockerfile);
         Assert.Contains("org.opencontainers.image.source=\"https://github.com/${REPOSITORY}\"", dockerfile);
         Assert.Contains("org.opencontainers.image.vendor=\"${APP_COMPANY}\"", dockerfile);
-        Assert.Equal("SushiFlux Development", Branding.Company);
+        Assert.Equal("SushiFlux", Branding.Company);
+        Assert.Equal("sushiflux/Vitafolio", Branding.Repository);
     }
 
     [Fact]
@@ -743,6 +1002,26 @@ public sealed class EntrypointTempTests : IDisposable
     private static string Normal(string path) => Regex.Replace(path.Replace('\\', '/'), "^/([A-Za-z])/", m => m.Groups[1].Value + ":/").ToLowerInvariant();
 
     [Fact]
+    public void The_entrypoint_hands_over_only_the_backup_folder_itself_and_what_the_app_writes_into_it()
+    {
+        var script = ReleaseFiles.Read("deploy", "docker-entrypoint.sh");
+        // Never a pass over the whole backup folder: it is a host folder that may hold other things
+        Assert.DoesNotMatch(@"for dir in .*backup_dir", script);
+        Assert.Contains("fix_owner tree \"$data_dir\"", script);
+        Assert.Contains("fix_owner folder \"$backup_dir\"", script);
+        var names = Regex.Match(script, @"for name in (?<names>[^;\n]+); do").Groups["names"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // Exactly what BackupService and the backup schedule write at the top of the backup folder
+        Assert.Equal(
+            new[] { Cv.Server.Backups.BackupService.TierRecent, Cv.Server.Backups.BackupService.TierDaily, Cv.Server.Backups.BackupService.TierUploaded, "incoming", ".last-hash", ".last-scheduled" }.Order(),
+            names.Order());
+        // The hardening stays: umask, no root user, the privilege drop
+        Assert.Contains("umask 077", script);
+        Assert.Contains("PUID=0", script);
+        Assert.Contains("--no-new-privs", script);
+        Assert.Contains("only for Vitafolio's", ReleaseFiles.Read("docker-compose.yml"));
+    }
+
+    [Fact]
     public void The_entrypoint_sets_the_temp_folder_for_both_ways_it_can_start()
     {
         var script = ReleaseFiles.Read("deploy", "docker-entrypoint.sh");
@@ -762,14 +1041,232 @@ public sealed class BrandingNamesTests
     [InlineData("", 0)]
     [InlineData("   ", 0)]
     [InlineData("\"SushiFlux Develop\"", 1)]
-    [InlineData("\n    \"SushiFlux Develop\",\n    \"Old Name\"\n  ", 2)]
+    [InlineData("\n    \"SushiFlux Develop\",\n    \"SushiFlux Development\"\n  ", 2)]
     [InlineData("\"A\", \"a\"", 1)]
     public void The_names_in_the_raw_list_text_are_read(string? raw, int count) => Assert.Equal(count, Branding.ParseNames(raw).Count);
 
     [Fact]
     public void The_company_has_its_final_name_and_the_earlier_one_is_remembered()
     {
-        Assert.Equal("SushiFlux Development", Branding.Company);
+        Assert.Equal("SushiFlux", Branding.Company);
+        // Both earlier names are remembered: the Windows program moves the data folder of either one
         Assert.Contains("SushiFlux Develop", Branding.PreviousCompanies);
+        Assert.Contains("SushiFlux Development", Branding.PreviousCompanies);
+    }
+}
+
+/// <summary>The pre-commit hook run for real in a throw-away repository: each customer changelog gets only its own placeholder stamped.</summary>
+public sealed class CommitHookTests : IDisposable
+{
+    private readonly string _repo = Path.Combine(Path.GetTempPath(), "cv-hook", Guid.NewGuid().ToString("N"));
+
+    private static ReleaseFiles.Result Git(string workingDirectory, params string[] arguments)
+    {
+        var info = new ProcessStartInfo("git") { WorkingDirectory = workingDirectory, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (var argument in new[] { "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false" }.Concat(arguments)) info.ArgumentList.Add(argument);
+        try
+        {
+            return ReleaseFiles.Start(info);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return new ReleaseFiles.Result(-1, string.Empty, "git is not available");
+        }
+    }
+
+    private static string Changelog(string heading) =>
+        $"# Changelog\n\n<a name=\"english\"></a>\n## English\n\n{heading}\n\n### ✨ New\n\n- Something\n\n## v2026.11.1 (19.31258 β)\n\nOld entry.\n";
+
+    /// <summary>A changelog with both language blocks, as the release script and the app read it.</summary>
+    private static string BilingualChangelog(string heading) =>
+        $"# Changelog\n\n<a name=\"english\"></a>\n## English\n\n{heading}\n\n### Area\n- ✨ **New:** Something\n\n---\n\n"
+        + $"<a name=\"deutsch\"></a>\n## Deutsch\n\n{heading}\n\n### Bereich\n- ✨ **Neu:** Etwas\n";
+
+    private ReleaseFiles.Result Hook(string releaseHeading, string betaHeading, string nightlyHeading, Func<string, string>? changelog = null)
+    {
+        changelog ??= heading => Changelog(heading);
+        var shell = ReleaseFiles.Shell();
+        Assert.SkipUnless(shell is not null, "no POSIX shell on this machine");
+        Directory.CreateDirectory(Path.Combine(_repo, "scripts"));
+        Assert.SkipUnless(Git(_repo, "init", "-q").ExitCode == 0, "git is not available");
+        File.Copy(Path.Combine(ReleaseFiles.Root, "scripts", "version-display.sh"), Path.Combine(_repo, "scripts", "version-display.sh"));
+        File.Copy(Path.Combine(ReleaseFiles.Root, "scripts", "git-hooks", "pre-commit"), Path.Combine(_repo, "hook.sh"));
+        File.WriteAllText(Path.Combine(_repo, "CHANGELOG.md"), changelog(releaseHeading));
+        File.WriteAllText(Path.Combine(_repo, "CHANGELOG.beta.md"), changelog(betaHeading));
+        File.WriteAllText(Path.Combine(_repo, "CHANGELOG.nightly.md"), changelog(nightlyHeading));
+        Assert.Equal(0, Git(_repo, "add", "-A").ExitCode);
+        return ReleaseFiles.Start(new ProcessStartInfo(shell!, "hook.sh") { WorkingDirectory = _repo, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false });
+    }
+
+    private string Heading(string file) => File.ReadAllLines(Path.Combine(_repo, file)).First(line => line.StartsWith("## v", StringComparison.Ordinal) && !line.Contains("19.31258", StringComparison.Ordinal) && !line.StartsWith("## English", StringComparison.Ordinal));
+
+    [Fact]
+    public void Each_changelog_gets_the_symbol_of_its_channel_the_date_and_keeps_the_platform_suffix_behind_the_date()
+    {
+        var result = Hook("## vNEXT", "## vNEXT β · Unraid", "## vNEXT α");
+
+        Assert.True(result.ExitCode == 0, result.Error);
+        Assert.Matches(@"^## v\d+\.\d+\.\d+\.\d+\.\d+ · \d{4}-\d{2}-\d{2}$", Heading("CHANGELOG.md"));
+        Assert.Matches(@"^## v\d+\.\d+\.\d+\.\d+\.\d+ \(β\) · \d{4}-\d{2}-\d{2} · Unraid$", Heading("CHANGELOG.beta.md"));
+        Assert.Matches(@"^## v\d+\.\d+\.\d+\.\d+\.\d+ \(α\) · \d{4}-\d{2}-\d{2}$", Heading("CHANGELOG.nightly.md"));
+        // The stamped files are part of the commit (staged again)
+        var staged = Git(_repo, "diff", "--cached", "--name-only").Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Contains("CHANGELOG.beta.md", staged);
+        Assert.Contains("CHANGELOG.nightly.md", staged);
+        // The old entry below keeps its heading
+        Assert.Contains("## v2026.11.1 (19.31258 β)", File.ReadAllText(Path.Combine(_repo, "CHANGELOG.beta.md")));
+    }
+
+    [Fact]
+    public void The_stamped_heading_with_its_date_is_found_by_the_release_script_and_by_the_apps_parser()
+    {
+        var shell = ReleaseFiles.Shell();
+        Assert.SkipUnless(shell is not null, "no POSIX shell on this machine");
+        var result = Hook("## vNEXT", "## vNEXT β · Unraid", "## vNEXT α", BilingualChangelog);
+        Assert.True(result.ExitCode == 0, result.Error);
+
+        var versions = File.ReadAllText(Path.Combine(_repo, "version.txt")).ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var shortVersion = versions[0];
+        var buildId = versions[1];
+        var beta = Path.Combine(_repo, "CHANGELOG.beta.md");
+        var date = Regex.Match(Heading("CHANGELOG.beta.md"), @"(\d{4}-\d{2}-\d{2})").Groups[1].Value;
+
+        // The release text of the beta: the script finds the dated heading with its platform and prints the entry
+        var notes = ReleaseFiles.Run(shell!, _repo, "release-notes.sh", buildId + "-beta", ReleaseFiles.Slashes(beta));
+        Assert.True(notes.ExitCode == 0, notes.Error);
+        Assert.Contains("- ✨ **New:** Something", notes.Output);
+        Assert.Contains("- ✨ **Neu:** Etwas", notes.Output);
+        Assert.DoesNotContain("No user-visible changes.", notes.Output);
+
+        // The server's parser reads the same heading, version and date apart
+        var entry = ChangelogParser.FindEntry(File.ReadAllText(beta).ReplaceLineEndings("\n"), "en", shortVersion, buildId, "beta");
+        Assert.NotNull(entry);
+        Assert.Equal(date, entry.Date);
+        Assert.Matches(@"^v\d+\.\d+\.\d+\.\d+\.\d+ \(β\)$", entry.Version);
+        Assert.Equal("Something", Assert.Single(entry.Lines).Text);
+    }
+
+    [Theory]
+    [InlineData("## vNEXT α", "## vNEXT β", "## vNEXT α")]        // the nightly placeholder in the release file
+    [InlineData("## vNEXT", "## vNEXT", "## vNEXT α")]             // the release placeholder in the beta file
+    [InlineData("## vNEXT", "## vNEXT β", "## vNEXT β")]           // the beta placeholder in the nightly file
+    public void A_placeholder_of_another_channel_stops_the_commit_and_changes_and_stages_none_of_the_files(string release, string beta, string nightly)
+    {
+        var result = Hook(release, beta, nightly);
+
+        Assert.Equal(1, result.ExitCode);
+        var headings = new Dictionary<string, string> { ["CHANGELOG.md"] = release, ["CHANGELOG.beta.md"] = beta, ["CHANGELOG.nightly.md"] = nightly };
+        // The refused file is named
+        Assert.Contains(headings.Keys.Single(file => !IsOwnPlaceholder(file, headings[file])), result.Error);
+        foreach (var (file, heading) in headings)
+        {
+            var original = Changelog(heading).ReplaceLineEndings("\n");
+            // No file is stamped, and none is staged in a stamped state (so a second try starts from the same state)
+            Assert.Equal(original, File.ReadAllText(Path.Combine(_repo, file)).ReplaceLineEndings("\n"));
+            Assert.Equal(original, Git(_repo, "show", ":" + file).Output.ReplaceLineEndings("\n"));
+        }
+    }
+
+    private static bool IsOwnPlaceholder(string file, string heading) => heading == file switch
+    {
+        "CHANGELOG.md" => "## vNEXT",
+        "CHANGELOG.beta.md" => "## vNEXT β",
+        _ => "## vNEXT α",
+    };
+
+    public void Dispose()
+    {
+        if (!Directory.Exists(_repo)) return;
+        // Git marks object files read-only
+        foreach (var file in Directory.EnumerateFiles(_repo, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
+        Directory.Delete(_repo, recursive: true);
+    }
+}
+
+/// <summary>The customer stack files and the scripts around them (compose template, start script, port settings).</summary>
+public sealed class StackFilesTests
+{
+    [Fact]
+    public void The_compose_file_is_the_customer_template_with_the_backups_on_the_host()
+    {
+        var compose = ReleaseFiles.Read("docker-compose.yml");
+        Assert.Matches(@"(?m)^name: vitafolio$", compose);
+        Assert.Contains($"image: ghcr.io/{Branding.Repository.ToLowerInvariant()}:latest", compose);
+        Assert.DoesNotContain("build:", compose);
+        Assert.DoesNotContain("vitafolio-live", compose);
+        // The backups are a bind mount of a host folder, the data a named volume
+        Assert.Contains("BACKUP_DIR: /backups", compose);
+        Assert.Matches(@"(?m)^\s+- \$\{BACKUP_PATH:-\./backups\}:/backups$", compose);
+        Assert.Matches(@"(?m)^\s+- data:/data$", compose);
+        Assert.Equal(2, Regex.Matches(compose, @"(?m)^\s+- (?:data|\$\{BACKUP_PATH:-\./backups\}):/").Count);
+    }
+
+    [Fact]
+    public void There_is_no_local_production_stack_in_the_start_script()
+    {
+        var start = ReleaseFiles.Read("start.ps1");
+        Assert.DoesNotContain("-Env", start);
+        Assert.DoesNotContain("Start-Live", start);
+        Assert.DoesNotContain("vitafolio-live", start);
+        Assert.DoesNotContain("live-http", ReleaseFiles.Read("scripts", "dev-common.ps1"));
+    }
+
+    [Fact]
+    public void The_status_counts_the_zip_backups_and_the_old_database_copies()
+    {
+        var start = ReleaseFiles.Read("start.ps1");
+        Assert.Contains("app-*.zip", start);
+        Assert.Contains("app-*.db", start);
+    }
+
+    [Fact]
+    public void The_ports_come_from_the_fixed_defaults_and_are_overridden_only_on_purpose()
+    {
+        var common = ReleaseFiles.Read("scripts", "dev-common.ps1");
+        // No search in the user's profile folders
+        Assert.DoesNotContain("USERPROFILE", common);
+        Assert.DoesNotContain("ports.json", common);
+        Assert.Contains("CV_PORTS_FILE", common);
+        Assert.Contains("dev.local.json", common);
+    }
+
+    [Fact]
+    public void The_windows_program_goes_to_a_monitor_that_is_not_the_main_screen()
+    {
+        var start = ReleaseFiles.Read("start.ps1");
+        Assert.Contains("CV_DEV_MONITOR", start);
+        Assert.Contains("'auto'", ReleaseFiles.Read("scripts", "dev-common.ps1") + start);
+        // The monitor is picked by role before the program starts: never the main screen (also not a named one that has become it),
+        // and with only one screen the start stops instead of opening there
+        Assert.Contains("Resolve-DevMonitor", start);
+        var pick = ReleaseFiles.Read("scripts", "monitor-pick.ps1");
+        Assert.Contains("-not $_.Primary", pick);
+        Assert.Contains("elseif ($found.Primary)", pick);
+        Assert.Contains("throw", pick);
+        Assert.DoesNotContain("normalen Bildschirm", start);
+    }
+
+    [Fact]
+    public void The_concept_and_manual_build_takes_the_playwright_version_from_the_package_file()
+    {
+        var script = ReleaseFiles.Read("scripts", "build-konzept.ps1");
+        Assert.DoesNotMatch(@"\d+\.\d+\.\d+", script);
+        Assert.Contains("frontend\\package.json", script);
+        Assert.Contains("devDependencies.'@playwright/test'", script);
+    }
+
+    [Fact]
+    public void Every_channel_changelog_travels_with_the_image_and_the_windows_package()
+    {
+        var names = new[] { "CHANGELOG.md", "CHANGELOG.beta.md", "CHANGELOG.nightly.md" };
+        var dockerfile = ReleaseFiles.Read("Dockerfile");
+        var csproj = ReleaseFiles.Read("src", "Cv.Desktop", "Cv.Desktop.csproj");
+        var build = ReleaseFiles.Read("scripts", "build-windows.ps1");
+        foreach (var name in names)
+        {
+            Assert.Contains(name, dockerfile);
+            Assert.Contains($"Include=\"..\\..\\{name}\"", csproj);
+            Assert.Contains($"'{name}'", build);
+        }
     }
 }

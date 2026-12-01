@@ -9,18 +9,20 @@ import { INTRO_KEY, resetLiveHelper } from '../../features/live-helper/storage'
 import { draftKey, writeDraft } from '../../hooks/draftStore'
 import { useAutoSave } from '../../hooks/useAutoSave'
 import { ThemeProvider } from '../../theme/ThemeProvider'
-import { ABOUT, notesOf, offeredStatus, statusOf, versionOf } from '../../test/fixtures'
+import type { User } from '../../api/types'
+import { ABOUT, ADMIN, MEMBER, notesOf, offeredStatus, statusOf, versionOf } from '../../test/fixtures'
 import { renderInApp } from '../../test/render'
 import { AppShell } from './AppShell'
+import { PageHeader } from '../ui/Page'
 import { useSidebarNav } from './SidebarNav'
 
 vi.mock('../../api/endpoints', () => ({
   authApi: { logout: vi.fn() },
   accountApi: { savePreferences: vi.fn() },
-  updatesApi: { status: vi.fn(), check: vi.fn(), setChannel: vi.fn(), install: vi.fn() },
+  updatesApi: { status: vi.fn(), check: vi.fn(), setChannel: vi.fn(), setAutoCheck: vi.fn(), install: vi.fn(), download: vi.fn(), installOnExit: vi.fn(), changes: vi.fn() },
   publicApi: { version: vi.fn(), about: vi.fn() },
   whatsNewApi: { pending: vi.fn(), current: vi.fn(), markSeen: vi.fn() },
-  docsApi: { handbookPdf: vi.fn() },
+  docsApi: { handbookPdf: vi.fn(), keepSession: vi.fn() },
   aiApi: { getConfig: vi.fn() },
 }))
 
@@ -36,9 +38,10 @@ beforeEach(() => {
   vi.mocked(publicApi.version).mockResolvedValue(versionOf('v2026.11.12.13.557'))
   vi.mocked(publicApi.about).mockResolvedValue(ABOUT)
   vi.mocked(updatesApi.status).mockResolvedValue(statusOf())
-  vi.mocked(whatsNewApi.pending).mockResolvedValue(notesOf({ show: false, sections: [] }))
+  vi.mocked(whatsNewApi.pending).mockResolvedValue(notesOf({ show: false, lines: [] }))
   vi.mocked(whatsNewApi.markSeen).mockResolvedValue(undefined)
   vi.mocked(docsApi.handbookPdf).mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))
+  vi.mocked(docsApi.keepSession).mockResolvedValue(undefined)
 })
 
 /** A page with sub-pages of its own, like the master profile (it is rendered at /profile, the row that has sub-pages). */
@@ -55,6 +58,28 @@ function SectionPage() {
   return <p>section page</p>
 }
 
+/** The administration, whose topics are its sub-pages (it is rendered at /admin). */
+function AdminSectionPage() {
+  const section = useMemo(
+    () => ({
+      label: 'Bereiche der App-Administration',
+      items: ['users', 'settings', 'updates', 'activity', 'backups'].map((id) => ({ id, label: `Thema ${id}`, to: `?tab=${id}` })),
+      activeId: 'users',
+    }),
+    [],
+  )
+  useSidebarNav(section)
+  return (
+    <>
+      <PageHeader title="Verwaltung der Seite" />
+      <p>admin page</p>
+    </>
+  )
+}
+
+/** A person (the sidebar of an admin is another one, see "an admin only administers"). Same id as the admin of the fixtures. */
+const PERSON: User = { ...ADMIN, username: 'person', displayName: 'Person', role: 'user' }
+
 function renderShell(options: Parameters<typeof renderInApp>[1] = {}) {
   return renderInApp(
     <ThemeProvider>
@@ -62,10 +87,12 @@ function renderShell(options: Parameters<typeof renderInApp>[1] = {}) {
         <Route element={<AppShell />}>
           <Route path="/" element={<p>page</p>} />
           <Route path="/profile" element={<SectionPage />} />
+          <Route path="/settings" element={<PageHeader title="Einstellungen der Seite" />} />
+          <Route path="/admin" element={<AdminSectionPage />} />
         </Route>
       </Routes>
     </ThemeProvider>,
-    options,
+    { user: PERSON, ...options },
   )
 }
 
@@ -90,7 +117,7 @@ describe('version and About page in the sidebar', () => {
 
   it('leads from the info icon to the About page with licence, source code and the notes of this version', async () => {
     renderShell()
-    expect(await screen.findByTestId('open-about')).toHaveAttribute('href', '/settings?tab=about')
+    expect(await screen.findByTestId('open-about')).toHaveAttribute('href', '/about')
   })
 
   it('has no page footer next to the sidebar', async () => {
@@ -106,20 +133,46 @@ describe('manual and update hint in the navigation', () => {
     renderShell()
     fireEvent.click(await screen.findByTestId('open-handbook'))
     expect(await screen.findByRole('dialog', { name: 'Handbuch' })).toBeInTheDocument()
-    expect(await screen.findByTitle('Handbuch als PDF')).toBeInTheDocument()
+    // On the overview the manual opens at the section about the main window
+    expect(await screen.findByTitle('Handbuch')).toHaveAttribute('src', expect.stringContaining('#das-hauptfenster-und-die-navigation'))
   })
 
-  it('shows the update icon for the administrator of a server when an update is available', async () => {
+  it('opens the manual from the help icon of a page at the section of that page and tab, in the language and colours of the app', async () => {
+    renderShell({ route: '/settings?tab=security' })
+    fireEvent.click(await screen.findByTestId('page-help-manual'))
+    expect(await screen.findByRole('dialog', { name: 'Handbuch' })).toBeInTheDocument()
+    const frame = await screen.findByTitle('Handbuch')
+    expect(frame).toHaveAttribute('src', '/api/docs/handbook/html?lang=de&theme=light#ihr-konto-schutzen')
+    expect(frame.getAttribute('sandbox')).not.toContain('allow-scripts')
+  })
+
+  it('keeps the question mark of the live helper next to the book in the header of every page', async () => {
+    renderShell({ route: '/settings' })
+    const group = await screen.findByRole('group', { name: 'Hilfe zu dieser Seite' })
+    expect(within(group).getByTestId('page-help-manual')).toBeInTheDocument()
+    expect(within(group).getByTestId('page-help-hints')).toBeInTheDocument()
+  })
+
+  it('shows an available update as a dot on the info icon for the administrator of a server, and no entry of its own', async () => {
     vi.mocked(updatesApi.status).mockResolvedValue(offeredStatus({ host: 'server', canInstall: false }))
-    renderShell({ mode: 'server' })
-    expect(await screen.findByTestId('update-nav')).toHaveTextContent('Update verfügbar')
+    renderShell({ mode: 'server', user: ADMIN, route: '/admin' })
+    await waitFor(() => expect(screen.getByTestId('open-about')).toHaveAttribute('data-update-mark', 'dot'))
+    expect(screen.getByTestId('open-about')).toHaveAttribute('aria-label', 'Info · Update verfügbar')
+    expect(screen.queryByTestId('update-nav')).toBeNull()
   })
 
-  it('shows no update icon in a development build', async () => {
+  it('shows no mark in a development build', async () => {
     vi.mocked(updatesApi.status).mockResolvedValue(offeredStatus({ state: 'devBuild', currentChannel: 'dev' }))
-    renderShell()
+    renderShell({ user: ADMIN, route: '/admin' })
     await waitFor(() => expect(updatesApi.status).toHaveBeenCalled())
-    expect(screen.queryByTestId('update-nav')).toBeNull()
+    expect(screen.getByTestId('open-about')).toHaveAttribute('data-update-mark', 'none')
+  })
+
+  it('shows no mark to a person: only the administrator looks after updates', async () => {
+    vi.mocked(updatesApi.status).mockResolvedValue(offeredStatus())
+    renderShell({ mode: 'desktop', user: MEMBER })
+    expect(await screen.findByTestId('open-about')).toHaveAttribute('data-update-mark', 'none')
+    expect(updatesApi.status).not.toHaveBeenCalled()
   })
 })
 
@@ -141,15 +194,16 @@ describe('live helper in the shell', () => {
     expect(localStorage.getItem(INTRO_KEY)).toBe('1')
   })
 
-  it('has a help button that starts the introduction where the page has no hints', async () => {
-    renderShell()
-    fireEvent.click(await screen.findByTestId('open-help'))
+  it('has no help entry in the sidebar: the question mark in the page header starts the introduction where the page has no hints', async () => {
+    renderShell({ route: '/settings' })
+    fireEvent.click(await screen.findByTestId('page-help-hints'))
+    expect(screen.queryByTestId('open-help')).toBeNull()
     expect(await screen.findByRole('dialog', { name: /Willkommen bei/ })).toBeInTheDocument()
   })
 
   it('leads from the last step of the introduction to the manual', async () => {
-    renderShell()
-    fireEvent.click(await screen.findByTestId('open-help'))
+    renderShell({ route: '/settings' })
+    fireEvent.click(await screen.findByTestId('page-help-hints'))
     const intro = await screen.findByRole('dialog', { name: /Willkommen bei/ })
     for (let i = 0; i < 5; i++) fireEvent.click(within(intro).getByRole('button', { name: /^Weiter/ }))
     fireEvent.click(await within(intro).findByRole('button', { name: 'Handbuch öffnen' }))
@@ -158,9 +212,9 @@ describe('live helper in the shell', () => {
   })
 
   it('marks the controls it can point at', async () => {
-    renderShell()
-    await screen.findByTestId('open-help')
-    for (const target of ['nav-profile', 'nav-export', 'nav-guide', 'shell-ai', 'shell-handbook', 'shell-help', 'shell-collapse']) {
+    renderShell({ route: '/settings' })
+    await screen.findByTestId('page-help-hints')
+    for (const target of ['nav-profile', 'nav-export', 'nav-guide', 'shell-ai', 'shell-handbook', 'shell-collapse', 'page-help']) {
       expect(document.querySelector(`[data-hint="${target}"]`), target).not.toBeNull()
     }
   })
@@ -225,10 +279,76 @@ describe('sub-pages in the sidebar tree', () => {
     expect(aside.className).not.toMatch(/overflow-y-(auto|scroll)/)
   })
 
-  it('shows the update hint in the tree', async () => {
+  it('has no update entry in the tree: the hint is the mark on the info icon', async () => {
     vi.mocked(updatesApi.status).mockResolvedValue(offeredStatus({ host: 'server', canInstall: false }))
-    renderShell({ mode: 'server', route: '/profile' })
-    expect(await screen.findByTestId('update-nav')).toHaveTextContent('Update verfügbar')
+    renderShell({ mode: 'server', user: ADMIN, route: '/admin' })
+    await waitFor(() => expect(screen.getByTestId('open-about')).toHaveAttribute('data-update-mark', 'dot'))
+    expect(screen.queryByTestId('update-nav')).toBeNull()
+  })
+})
+
+describe('an admin only administers', () => {
+  it('has the administration with its topics as sub-pages and the manual (the help is the question mark in the page header) - and nothing with application data', async () => {
+    renderShell({ user: ADMIN, route: '/admin' })
+    const nav = await screen.findByRole('navigation', { name: 'Hauptnavigation' })
+    const admin = within(nav).getByRole('link', { name: 'App-Administration' })
+    expect(admin).toHaveAttribute('aria-expanded', 'true')
+    expect(admin).toHaveAttribute('data-hint', 'nav-admin')
+    const subs = within(nav).getByRole('navigation', { name: 'Bereiche der App-Administration' })
+    expect(within(subs).getAllByRole('link')).toHaveLength(5)
+    expect(within(subs).getByRole('link', { name: 'Thema users' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByTestId('open-handbook')).toBeInTheDocument()
+    expect(within(nav).queryByTestId('open-help')).toBeNull()
+    expect(screen.getByTestId('page-help-hints')).toBeInTheDocument()
+
+    for (const name of ['Übersicht', 'Stammprofil', 'Anschreiben', 'Bewerbungen', 'Export', 'Ratgeber']) {
+      expect(within(nav).queryByRole('link', { name }), name).toBeNull()
+    }
+    expect(within(nav).queryByRole('button', { name: 'KI-Einstellungen' })).toBeNull()
+  })
+
+  it('keeps the own account apart from the administration, below the list, and can sign out', async () => {
+    renderShell({ user: ADMIN, route: '/admin' })
+    const nav = await screen.findByRole('navigation', { name: 'Hauptnavigation' })
+    const account = screen.getByRole('link', { name: 'Mein Konto' })
+    expect(account).toHaveAttribute('href', '/settings')
+    expect(nav.contains(account)).toBe(false)
+    expect(screen.queryByRole('link', { name: 'Einstellungen' })).toBeNull()
+    expect(screen.getByTestId('sign-out')).toBeInTheDocument()
+  })
+
+  it('is a person with the usual tree otherwise: no administration entry, with the settings entry named "Einstellungen"', async () => {
+    renderShell()
+    const nav = await screen.findByRole('navigation', { name: 'Hauptnavigation' })
+    expect(within(nav).queryByRole('link', { name: 'App-Administration' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Einstellungen' })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Stammprofil' })).toBeInTheDocument()
+  })
+
+  it('gets no introduction of the application data at the first start', async () => {
+    resetLiveHelper()
+    renderShell({ user: ADMIN, route: '/admin' })
+    await screen.findByTestId('page-help-hints')
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    expect(screen.queryByRole('dialog', { name: /Willkommen bei/ })).toBeNull()
+    // ... and the question mark of the page does not start it either.
+    fireEvent.click(screen.getByTestId('page-help-hints'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('dialog', { name: /Willkommen bei/ })).toBeNull()
+  })
+})
+
+describe('the Windows program has accounts like a server', () => {
+  it('shows the role of the account and a sign-out button, no "local account"', async () => {
+    renderShell({ mode: 'desktop' })
+    expect(await screen.findByTestId('sign-out')).toBeInTheDocument()
+    expect(screen.getByTestId('current-user').parentElement).toHaveTextContent('Benutzer')
+    expect(screen.queryByText('Lokales Konto')).toBeNull()
+  })
+
+  it('shows the administration to an admin there as well', async () => {
+    renderShell({ mode: 'desktop', user: ADMIN, route: '/admin' })
+    expect(await screen.findByRole('link', { name: 'App-Administration' })).toBeInTheDocument()
   })
 })
 

@@ -32,7 +32,7 @@ function useNow(intervalMs = 60_000): number {
 
 /**
  * The whole "Datensicherung" area: the schedule module with its live week preview, and the backups with their actions.
- * Server mode: App-Administration (admins). Desktop program: Einstellungen (the local owner).
+ * App-Administration (admins), in server mode and in the desktop program.
  */
 export function BackupsPanel() {
   const { t } = useTranslation()
@@ -51,7 +51,7 @@ export function BackupsPanel() {
             void list.refetch()
           }}
         >
-          {t('errorScreen.retry')}
+          {t('common.retry')}
         </Button>
       </div>
     )
@@ -177,7 +177,6 @@ function BackupsEditor({ info, entries }: { info: BackupSettingsInfo; entries: P
         <BackupList
           entries={entries}
           maxUploadBytes={info.maxUploadBytes}
-          desktop={desktop}
           twoFactor={session.user?.twoFactorEnabled ?? false}
           language={i18n.language}
           onChanged={() => void queryClient.invalidateQueries({ queryKey: ['backups'] })}

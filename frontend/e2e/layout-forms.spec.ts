@@ -467,28 +467,18 @@ for (const language of LANGUAGES) {
   })
 }
 
-// ---- the update page (an administrator's page: the owner's saved session) ------------------------------------------------------------
+// ---- the update page (an administrator's page: the administrator's saved session) ------------------------------------------------------------
 
 for (const language of LANGUAGES) {
-  plain(`update channel (${language}): choosing a channel changes its explanation and the image tag without moving anything around them`, async ({ page }) => {
+  plain(`update channel (${language}): a server shows the channel of its image tag read only, with nothing to choose`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem('cv.language', value), language)
     await openApp(page, '/admin?tab=updates')
-    try {
-      await expect(page.getByTestId('update-channel')).toBeVisible()
-      const before = await settledLayout(page)
-      for (const channel of ['beta', 'nightly', 'none'] as const) {
-        await expectNothingMoves(
-          page,
-          `the channel "${channel}" chosen (another explanation, another tag in the notice and the command)`,
-          async () => {
-            await page.getByTestId('update-channel').getByRole('radio').nth(['none', 'beta', 'nightly'].indexOf(channel)).click()
-            await expect.poll(async () => (await apiOk<{ channel: string }>(page, 'GET', '/api/updates/status')).channel).toBe(channel)
-          },
-          before,
-        )
-      }
-    } finally {
-      await apiOk(page, 'PUT', '/api/admin/updates/channel', { channel: 'none' })
-    }
+    await expect(page.getByTestId('update-channel')).toBeVisible()
+    // The channel is the image tag's: the server refuses to change it (409 updates.channel_fixed), so the page offers no switch at all
+    await expect(page.getByTestId('update-channel-readonly')).toBeVisible()
+    await expect(page.getByTestId('update-channel').getByRole('radio')).toHaveCount(0)
+    const status = await apiOk<{ dockerTag: string }>(page, 'GET', '/api/updates/status')
+    await expect(page.getByTestId('update-channel-image')).toContainText(`:${status.dockerTag}`)
+    await expect(page.getByTestId('docker-command')).toContainText(`:${status.dockerTag}`)
   })
 }

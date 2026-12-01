@@ -35,9 +35,17 @@ a dossier of cover sheet, cover letter, CV and attachments as one PDF.
 
 **Platforms**
 
-- **Windows program** (own window, installer, no sign-in, updates with one click).
+- **Windows program** (own window, installer, accounts with sign-in, updates are downloaded in the background and installed with one click).
 - **Docker image** for Unraid, NAS and Linux servers with a web interface, accounts, two-factor sign-in and an Unraid template
   (`unraid/vitafolio.xml`).
+
+**Docker quick start**
+
+The file [`docker-compose.yml`](docker-compose.yml) in this repository is the template. Save it on the Docker host and run
+`docker compose up -d`. It uses the image `ghcr.io/sushiflux/vitafolio` (tag `latest`), serves the web interface on port 8080, keeps
+the data in a Docker volume and the backups in a folder of their own (`./backups`, or `BACKUP_PATH` in a `.env` file). The one-time
+setup code for the first account is in the log (`docker compose logs app`). Administrators see new versions on the "About" page
+(info icon at the bottom of the sidebar); an update is installed by pulling the new image. All settings are explained in the manual.
 
 **Versions and channels**
 
@@ -51,7 +59,7 @@ a dossier of cover sheet, cover letter, CV and attachments as one PDF.
 
 **Manual:** [English](docs/handbuch/en/HANDBOOK.md) · [Deutsch](docs/handbuch/de/HANDBUCH.md)
 
-**Licence:** [GNU Affero General Public License v3.0](LICENSE) · © 2026 SushiFlux Development
+**Licence:** [GNU Affero General Public License v3.0](LICENSE) · © 2026 SushiFlux
 
 ---
 
@@ -82,9 +90,18 @@ angelehnt an DIN 5008 und eine Mappe aus Deckblatt, Anschreiben, Lebenslauf und 
 
 **Plattformen**
 
-- **Windows-Programm** (eigenes Fenster, Installer, keine Anmeldung, Update mit einem Klick).
+- **Windows-Programm** (eigenes Fenster, Installer, Konten mit Anmeldung, Updates werden im Hintergrund geladen und mit einem Klick installiert).
 - **Docker-Image** für Unraid, NAS und Linux-Server mit Weboberfläche, Konten, Zwei-Faktor-Anmeldung und einer Unraid-Vorlage
   (`unraid/vitafolio.xml`).
+
+**Schnellstart mit Docker**
+
+Die Datei [`docker-compose.yml`](docker-compose.yml) in diesem Repository ist die Vorlage. Legen Sie sie auf dem Docker-Rechner ab und
+starten Sie mit `docker compose up -d`. Sie nimmt das Image `ghcr.io/sushiflux/vitafolio` (Kennung `latest`), bietet die Weboberfläche auf
+Port 8080 an, legt die Daten in einem Docker-Volume ab und die Sicherungen in einem eigenen Ordner (`./backups`, oder `BACKUP_PATH` in
+einer `.env`-Datei). Den einmaligen Einrichtungscode für das erste Konto finden Sie im Protokoll (`docker compose logs app`).
+Administratoren sehen neue Versionen auf der Seite „Über“ (Info-Symbol unten in der Seitenleiste); ein Update spielen Sie ein, indem Sie
+das neue Image laden. Alle Einstellungen erklärt das Handbuch.
 
 **Versionen und Kanäle**
 
@@ -98,4 +115,4 @@ angelehnt an DIN 5008 und eine Mappe aus Deckblatt, Anschreiben, Lebenslauf und 
 
 **Handbuch:** [Deutsch](docs/handbuch/de/HANDBUCH.md) · [English](docs/handbuch/en/HANDBOOK.md)
 
-**Lizenz:** [GNU Affero General Public License v3.0](LICENSE) · © 2026 SushiFlux Development
+**Lizenz:** [GNU Affero General Public License v3.0](LICENSE) · © 2026 SushiFlux

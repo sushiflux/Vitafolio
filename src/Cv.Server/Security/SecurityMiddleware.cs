@@ -9,12 +9,26 @@ public static class SecurityMiddleware
     /// <summary>
     /// The content security policy of the served UI: only the server's own origin for scripts, styles, fonts, images and API calls; no
     /// framing; no plugins. Inline style attributes are allowed (the UI's animation library sets them), inline scripts are not.
-    /// The one exception for embedded content: the PDF previews are shown in an <c>&lt;iframe&gt;</c> whose source is a <c>blob:</c> URL
-    /// the page created itself from a response of its own API, so frames may load <c>blob:</c> (and nothing else); <c>object-src</c> stays <c>'none'</c>.
+    /// The exceptions for embedded content: the PDF previews are shown in an <c>&lt;iframe&gt;</c> whose source is a <c>blob:</c> URL
+    /// the page created itself from a response of its own API, and the manual is shown in an <c>&lt;iframe&gt;</c> that loads
+    /// <see cref="ManualPath"/> from the server itself, so frames may load <c>blob:</c> and the own origin (and nothing else);
+    /// <c>object-src</c> stays <c>'none'</c>. The manual page itself gets <see cref="ManualContentSecurityPolicy"/>.
     /// </summary>
     public const string ContentSecurityPolicy =
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; " +
-        "connect-src 'self'; frame-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+        "connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+    /// <summary>The address of the manual as HTML; the one answer that may be framed (by this app only).</summary>
+    public const string ManualPath = "/api/docs/handbook/html";
+
+    /// <summary>
+    /// The policy of the manual page: no script of any kind, no network, only its own inline style and its pictures as data; no form,
+    /// no base tag; framed only by the app's own pages (frame-ancestors, with X-Frame-Options SAMEORIGIN for old browsers); sandboxed as a
+    /// page of its own, so it never has the app's origin even when opened directly - links to the web may still open a tab of their own.
+    /// </summary>
+    public const string ManualContentSecurityPolicy =
+        "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; " +
+        "frame-ancestors 'self'; sandbox allow-popups allow-popups-to-escape-sandbox";
 
     /// <summary>Standard security headers on every response; API answers are never cached.</summary>
     public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) => app.Use(async (context, next) =>
@@ -23,12 +37,13 @@ public static class SecurityMiddleware
         {
             var headers = context.Response.Headers;
             headers.XContentTypeOptions = "nosniff";
-            headers.XFrameOptions = "DENY";
+            var manual = context.Request.Path.Equals(ManualPath, StringComparison.OrdinalIgnoreCase);
+            headers.XFrameOptions = manual ? "SAMEORIGIN" : "DENY";
             headers["Referrer-Policy"] = "no-referrer";
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
             headers["Cross-Origin-Resource-Policy"] = "same-origin";
             headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
-            headers.ContentSecurityPolicy = ContentSecurityPolicy;
+            headers.ContentSecurityPolicy = manual ? ManualContentSecurityPolicy : ContentSecurityPolicy;
             if (context.Request.Path.StartsWithSegments("/api") && !headers.ContainsKey("Cache-Control"))
             {
                 headers.CacheControl = "no-store";

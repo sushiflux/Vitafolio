@@ -1,8 +1,5 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Encodings.Web;
-using Cv.Server.Configuration;
 using Cv.Server.Data;
 using Cv.Server.Errors;
 using Cv.Server.Services;
@@ -13,14 +10,10 @@ using Microsoft.Extensions.Options;
 namespace Cv.Server.Auth;
 
 /// <summary>
-/// The one authentication scheme of the server.
-/// <list type="bullet">
-/// <item><b>Server mode:</b> the JWT from cookie <c>cv_access</c>; its session must still be active and its user enabled (checked on
-/// every request, so revoking a session or disabling an account takes effect at once).</item>
-/// <item><b>Desktop mode:</b> the local owner, but only when cookie <c>cv_desktop</c> equals the host's per-run token (constant-time) AND
-/// the Host header is exactly <c>127.0.0.1:&lt;port&gt;</c> (DNS rebinding protection). Other programs and browsers on the PC do not have
-/// the cookie.</item>
-/// </list>
+/// The one authentication scheme of the server, the same in both modes: the JWT from cookie <c>cv_access</c>; its session must still be
+/// active and its user enabled (checked on every request, so revoking a session or disabling an account takes effect at once). In desktop
+/// mode every <c>/api</c> request has passed the program's own guard before (exact host and the per-run cookie <c>cv_desktop</c>, see
+/// <c>HostGuard.UseDesktopHostGuard</c>).
 /// Failures answer 401 with a code: <c>auth.required</c> (nothing presented), <c>auth.expired</c> (refresh and retry),
 /// <c>auth.invalid</c> (bad token or ended session), <c>auth.disabled</c>.
 /// </summary>
@@ -28,31 +21,13 @@ public sealed class CvAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    ServerSettings settings,
     TokenService tokens,
     SettingsService instanceSettings,
-    DesktopOwner desktopOwner,
     AppDbContext db,
     TimeProvider time)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
-    {
-        return settings.IsDesktop ? AuthenticateDesktop() : await AuthenticateServerAsync();
-    }
-
-    private AuthenticateResult AuthenticateDesktop()
-    {
-        var cookie = Request.Cookies[AuthConstants.DesktopCookie];
-        if (string.IsNullOrEmpty(cookie) || !string.Equals(Request.Host.Value, settings.DesktopHost, StringComparison.Ordinal)
-            || !FixedTimeEquals(cookie, settings.DesktopToken!) || desktopOwner.User is not { } owner)
-        {
-            return Fail("auth.required");
-        }
-        return Success(owner, sessionId: null, mustSetupTwoFactor: false);
-    }
-
-    private async Task<AuthenticateResult> AuthenticateServerAsync()
     {
         var token = Request.Cookies[AuthConstants.AccessCookie];
         if (string.IsNullOrEmpty(token)) return Fail("auth.required");
@@ -109,45 +84,4 @@ public sealed class CvAuthenticationHandler(
 
     protected override Task HandleForbiddenAsync(AuthenticationProperties properties) =>
         ApiProblem.WriteAsync(Context, StatusCodes.Status403Forbidden, "auth.forbidden", "You are not allowed to do this.");
-
-    private static bool FixedTimeEquals(string a, string b) =>
-        CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
-}
-
-/// <summary>Desktop mode: the automatically created owner account (role admin). Loaded at start; null in server mode.</summary>
-public sealed class DesktopOwner
-{
-    public User? User { get; private set; }
-
-    internal void Set(User user) => User = user;
-
-    /// <summary>Creates the owner on the first start of the Windows program, or loads it.</summary>
-    internal static void Ensure(IServiceProvider services, ILogger logger)
-    {
-        using var scope = services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var time = services.GetRequiredService<TimeProvider>();
-        var owner = db.Users.AsNoTracking().FirstOrDefault(u => u.IsLocalOwner);
-        if (owner is null)
-        {
-            var now = time.GetUtcNow().UtcDateTime;
-            var name = Environment.UserName;
-            owner = new User
-            {
-                Id = Guid.NewGuid(),
-                Username = "owner",
-                NormalizedUsername = "owner",
-                DisplayName = string.IsNullOrWhiteSpace(name) ? "Owner" : (name.Length > 64 ? name[..64] : name),
-                Role = Roles.Admin,
-                IsLocalOwner = true,
-                CreatedAt = now,
-                UpdatedAt = now,
-            };
-            db.Users.Add(owner);
-            db.SaveChanges();
-            db.ChangeTracker.Clear();
-            logger.LogInformation("Lokales Besitzerkonto für das Windows-Programm angelegt.");
-        }
-        services.GetRequiredService<DesktopOwner>().Set(owner);
-    }
 }

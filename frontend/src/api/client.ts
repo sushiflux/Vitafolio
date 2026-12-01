@@ -12,6 +12,8 @@ export class ApiError extends Error {
   /** Problems per field, each a code with its values. */
   readonly fieldErrors: Record<string, FieldProblem[]>
   readonly traceId: string | undefined
+  /** Only sent to administrators: exception type and message behind an unexpected failure (no stack trace). */
+  readonly technical: string | undefined
   /** Seconds the server asks to wait before the next try (429/503), if it said so. */
   readonly retryAfter: number | undefined
 
@@ -24,6 +26,7 @@ export class ApiError extends Error {
     this.detail = problem?.detail
     this.fieldErrors = problem?.errors ?? {}
     this.traceId = problem?.traceId
+    this.technical = problem?.technical
     this.retryAfter = retryAfter
   }
 }

@@ -44,7 +44,6 @@ public sealed class AccountController(
     }
 
     [HttpPost("password")]
-    [ServerModeOnly]
     [EnableRateLimiting(RateLimitPolicies.Password)]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest body, CancellationToken ct)
     {
@@ -69,7 +68,6 @@ public sealed class AccountController(
     }
 
     [HttpPost("2fa/totp/setup")]
-    [ServerModeOnly]
     [AllowDuringTwoFactorSetup]
     public async Task<IActionResult> TotpSetup(CancellationToken ct)
     {
@@ -81,7 +79,6 @@ public sealed class AccountController(
     }
 
     [HttpPost("2fa/totp/enable")]
-    [ServerModeOnly]
     [AllowDuringTwoFactorSetup]
     [EnableRateLimiting(RateLimitPolicies.TwoFactor)]
     public async Task<IActionResult> TotpEnable([FromBody] TotpEnableRequest body, CancellationToken ct)
@@ -117,7 +114,6 @@ public sealed class AccountController(
     }
 
     [HttpPost("2fa/disable")]
-    [ServerModeOnly]
     [EnableRateLimiting(RateLimitPolicies.TwoFactor)]
     public async Task<IActionResult> TwoFactorDisable([FromBody] TwoFactorDisableRequest body, CancellationToken ct)
     {
@@ -152,7 +148,6 @@ public sealed class AccountController(
     }
 
     [HttpGet("sessions")]
-    [ServerModeOnly]
     public async Task<IReadOnlyList<SessionDto>> Sessions(CancellationToken ct)
     {
         var id = User.RequiredUserId();
@@ -166,7 +161,6 @@ public sealed class AccountController(
     }
 
     [HttpDelete("sessions/{id:guid}")]
-    [ServerModeOnly]
     public async Task<IActionResult> RevokeSession(Guid id, CancellationToken ct)
     {
         var userId = User.RequiredUserId();

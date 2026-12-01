@@ -1,7 +1,8 @@
 name: CI
 
 # Checks on every push and pull request: .NET build + tests (Windows runner, because the Windows program targets net11.0-windows),
-# the web UI (typecheck, lint, unit tests, build) and the Docker image (built without pushing, then started and health-checked).
+# the self test of the published Windows program (--smoke: set up, profile, PDF preview), the web UI (typecheck, lint, unit tests, build) and
+# the Docker image (built without pushing, then started and health-checked).
 #
 # This file is the single source of the checks. release.yml calls it (workflow_call) and builds or publishes nothing unless it passed, so a tag
 # push is not checked here a second time (tags-ignore); the called run belongs to the tag run of release.yml.
@@ -55,6 +56,59 @@ jobs:
       # Unknown or not allowed licences and an out-of-date THIRD-PARTY-NOTICES.md fail here, not only at the release (scripts/build-notices.ps1 renews it)
       - name: Check the third-party licences
         run: node scripts/generate-third-party-notices.ts --check
+
+  # The Windows program is started the way it ships (published, self-contained, with the built web UI) and does what a person does first:
+  # sets itself up, saves a profile, asks for the PDF preview (src/Cv.Desktop/Smoke.cs). The unit tests above do not start the program.
+  # A Windows runner is needed (net11.0-windows); this is free on a public repository.
+  desktop-smoke:
+    name: Windows program self test
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET (version from global.json)
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # The program bundles the built web UI (the publish fails without it)
+      - name: Build the web UI
+        working-directory: frontend
+        run: |
+          npm ci --no-fund --no-audit
+          npm run build
+
+      # The same publish as scripts/build-windows.ps1 (win-x64, self-contained)
+      - name: Publish the program
+        run: dotnet publish src\Cv.Desktop\Cv.Desktop.csproj -c Release -r win-x64 --self-contained true -o artifacts\smoke -p:DebugType=none --nologo
+
+      # The program is a windowed exe: its report is read from the redirected output, its result from the exit code
+      - name: Run the self test
+        shell: powershell
+        run: |
+          $product = (Get-Content -LiteralPath branding.json -Raw -Encoding UTF8 | ConvertFrom-Json).name
+          $exe = Join-Path $PWD "artifacts\smoke\$product.exe"
+          if (-not (Test-Path -LiteralPath $exe)) { throw "$exe wurde nicht erzeugt." }
+          $out = Join-Path $env:RUNNER_TEMP 'smoke-out.txt'
+          $err = Join-Path $env:RUNNER_TEMP 'smoke-err.txt'
+          $process = Start-Process -FilePath $exe -ArgumentList '--smoke' -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          # Reading the handle keeps the exit code available after the process ended
+          $null = $process.Handle
+          $finished = $process.WaitForExit(300000)
+          if (-not $finished) { $process.Kill() }
+          Get-Content -LiteralPath $out -Encoding UTF8
+          if ((Test-Path -LiteralPath $err) -and (Get-Item -LiteralPath $err).Length -gt 0) { Get-Content -LiteralPath $err -Encoding UTF8 }
+          if (-not $finished) { throw 'Der Selbsttest hat nicht rechtzeitig geantwortet.' }
+          if ($process.ExitCode -ne 0) { throw "Der Selbsttest ist fehlgeschlagen (Exitcode $($process.ExitCode))." }
 
   frontend:
     name: Web UI
@@ -112,13 +166,16 @@ jobs:
             echo "detail=" >> "$GITHUB_OUTPUT"
           fi
 
-      # Built without pushing anything; loaded into the runner's Docker so the next step can start it
+      # Built without pushing anything; loaded into the runner's Docker so the next step can start it. No provenance and no SBOM attestation
+      # in any build of this repository (the default provenance embeds the whole GitHub event, including e-mail addresses).
       - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
           load: true
+          provenance: false
+          sbom: false
           tags: app:ci
           build-args: |
             APP_TITLE=${{ steps.meta.outputs.title }}

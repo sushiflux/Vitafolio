@@ -2,8 +2,11 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Cv.Server.Configuration;
+using Cv.Server.Data;
+using Cv.Server.Services;
 using Cv.Server.Tests.Support;
 using Cv.Server.Updates;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cv.Server.Tests;
@@ -220,11 +223,22 @@ public sealed class UpdateServiceTests
     [Fact]
     public async Task A_saved_channel_wins_over_the_build()
     {
-        var (service, _) = Service("nightly", UpdateChannels.None, Json(Release("v2026.11.12.1.1-nightly"), Release("v2026.11.11")));
+        var (service, _) = Service("nightly", UpdateChannels.None, Json(Release("v2026.11.12.1.1-nightly"), Release("v2026.11.11", false, "Vitafolio-2026.11.11-full.nupkg", "releases.win.json")), HostMode.Desktop);
         var status = await service.GetStatusAsync(ct: Ct);
         Assert.Equal(UpdateChannels.None, status.Channel);
         Assert.True(status.ChannelSaved);
         Assert.Equal("v2026.11.11", status.Available!.Tag);
+    }
+
+    [Fact]
+    public async Task A_docker_host_ignores_a_stored_channel_and_reports_the_build_channel()
+    {
+        var (service, _) = Service("nightly", UpdateChannels.None, Json(Release("v2026.11.12.1.1-nightly"), Release("v2026.11.11")));
+        var status = await service.GetStatusAsync(ct: Ct);
+        Assert.Equal(UpdateChannels.Nightly, status.Channel);
+        Assert.False(status.ChannelSaved);
+        Assert.Equal("nightly", status.DockerTag);
+        Assert.Equal("v2026.11.12.1.1-nightly", status.Available!.Tag);
     }
 
     [Fact]
@@ -330,30 +344,59 @@ public sealed class UpdateChannelPinTests(NightlyBuildFixture server) : IClassFi
     [Fact]
     public async Task A_nightly_build_saves_its_channel_at_the_first_start_so_a_later_full_release_does_not_drop_it()
     {
-        var admin = await server.AdminAsync();
-        // The startup worker runs in the background
-        JsonElement status = default;
-        for (var i = 0; i < 100; i++)
+        _ = await server.AdminAsync();
+        // The startup worker runs in the background; the stored choice is read from the settings (the Docker status ignores it, see below)
+        var settings = server.Factory.Services.GetRequiredService<SettingsService>();
+        string? saved = null;
+        for (var i = 0; i < 100 && saved is null; i++)
         {
-            status = await (await admin.GetAsync("/api/updates/status")).JsonAsync();
-            if (status.GetProperty("channelSaved").GetBoolean()) break;
-            await Task.Delay(50, TestContext.Current.CancellationToken);
+            saved = await settings.GetUpdateChannelAsync(TestContext.Current.CancellationToken);
+            if (saved is null) await Task.Delay(50, TestContext.Current.CancellationToken);
         }
-        Assert.True(status.GetProperty("channelSaved").GetBoolean());
-        Assert.Equal("nightly", status.GetProperty("channel").GetString());
+        Assert.Equal("nightly", saved);
     }
 }
 
 public sealed class UpdateChannelEndpointTests(NightlyBuildFixture server) : IClassFixture<NightlyBuildFixture>
 {
     [Fact]
-    public async Task Only_an_admin_changes_the_channel_and_the_value_is_checked()
+    public async Task With_docker_the_channel_follows_the_image_tag_and_cannot_be_changed()
     {
         var admin = await server.AdminAsync();
         var (user, _) = await server.UserAsync(admin, "channel-user");
 
         var forbidden = await user.PutAsync("/api/admin/updates/channel", new { channel = "beta" });
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        var refused = await admin.PutAsync("/api/admin/updates/channel", new { channel = "beta" });
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("updates.channel_fixed", await refused.CodeAsync());
+
+        // A choice stored by other means (e.g. a restored Windows backup) does not change what the status reports: the build channel
+        var settings = server.Factory.Services.GetRequiredService<SettingsService>();
+        using (var scope = server.Factory.Services.CreateScope())
+        {
+            await settings.SaveUpdateChannelAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), "none", TestContext.Current.CancellationToken);
+        }
+        var status = await (await admin.GetAsync("/api/updates/status")).JsonAsync();
+        Assert.Equal("nightly", status.GetProperty("channel").GetString());
+        Assert.False(status.GetProperty("channelSaved").GetBoolean());
+        Assert.Equal("nightly", status.GetProperty("dockerTag").GetString());
+        Assert.False(status.GetProperty("canInstall").GetBoolean());
+    }
+}
+
+/// <summary>The Windows program: the admin chooses the channel, the value is checked.</summary>
+[Collection(nameof(DesktopCollection))]
+public sealed class UpdateChannelDesktopTests
+{
+    [Fact]
+    public async Task The_windows_program_lets_the_admin_choose_the_channel()
+    {
+        await using var desktop = await DesktopInstance.StartAsync();
+        (await desktop.Client().PostAsync("/api/setup/desktop", new { adminPassword = "admin-password-123", username = "anna", displayName = "Anna Muster", password = "person-password-123" })).EnsureSuccessStatusCode();
+        var admin = desktop.Client();
+        (await admin.PostAsync("/api/auth/login", new { username = "Administrator", password = "admin-password-123" })).EnsureSuccessStatusCode();
 
         var wrong = await admin.PutAsync("/api/admin/updates/channel", new { channel = "rc" });
         Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
@@ -367,6 +410,5 @@ public sealed class UpdateChannelEndpointTests(NightlyBuildFixture server) : ICl
 
         var status = await (await admin.GetAsync("/api/updates/status")).JsonAsync();
         Assert.Equal("beta", status.GetProperty("channel").GetString());
-        Assert.False(status.GetProperty("canInstall").GetBoolean());
     }
 }

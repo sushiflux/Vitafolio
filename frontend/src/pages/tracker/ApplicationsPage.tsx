@@ -1,14 +1,12 @@
-// Copyright (c) 2026 SushiFlux Development
+// Copyright (c) 2026 SushiFlux
 // Licensed under the AGPL-3.0-only.
 
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router'
 import { applicationsApi } from '../../api/endpoints'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
-import { useErrorDialog } from '../../components/ui/ErrorDialog'
 import { Icon } from '../../components/ui/Icon'
 import { ErrorNotice } from '../../components/ui/Notice'
 import { Loading, PageHeader } from '../../components/ui/Page'
@@ -17,10 +15,10 @@ import { SelectField } from '../../components/ui/SelectField'
 import { ApplicationsTable } from '../../features/tracker/ApplicationsTable'
 import { ApplicationFormDialog } from '../../features/tracker/ApplicationFormDialog'
 import { KanbanBoard } from '../../features/tracker/KanbanBoard'
-import { applicationDetailKey } from '../../features/tracker/queries'
 import { useApplicationActions } from '../../features/tracker/useApplicationActions'
 import { STATUS_ORDER } from '../../features/tracker/status'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import { useUrlParams } from '../../hooks/useUrlParams'
 import { AttachmentsModal } from './AttachmentsModal'
 
 type ViewMode = 'kanban' | 'list'
@@ -36,44 +34,49 @@ const METRIC_TEXT: Record<MetricTone, string> = {
 
 export function ApplicationsPage() {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const showError = useErrorDialog()
 
-  // The filters live in the address, so the dashboard (and a bookmark) can lead to a filtered list: "?status=interview", "?followUp=1".
-  // "?new=1" (the empty dashboard and the empty export page lead here) opens the form for a new application right away, and
-  // "?open=<id>" opens the details of that application; both markers are removed again.
-  const [params, setParams] = useSearchParams()
+  // What the page shows lives in the address, so a reload (F5) and a bookmark keep the view: "?status=interview", "?followUp=1",
+  // "?view=board|list", "?q=<search>", "?application=<id>" (the details dialog) and "?new=1" (the form for a new application; the
+  // empty dashboard and the empty export page lead here). Closing a dialog removes its parameter. "?open=<id>" (a link from the
+  // dashboard) is turned into "?application=<id>".
+  const { params, update } = useUrlParams()
   const requestedStatus = params.get('status')
   const statusFilter = STATUS_ORDER.find((status) => status === requestedStatus) ?? 'all'
   const onlyFollowUpDue = params.get('followUp') === '1'
-  const changeParam = useCallback(
-    (key: string, value: string | null) =>
-      setParams(
-        (previous) => {
-          const next = new URLSearchParams(previous)
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-          return next
-        },
-        { replace: true },
-      ),
-    [setParams],
-  )
-  const setStatusFilter = (value: string) => changeParam('status', value === 'all' ? null : value)
-  const setOnlyFollowUpDue = (on: boolean) => changeParam('followUp', on ? '1' : null)
+  const setStatusFilter = (value: string) => update({ status: value === 'all' ? null : value })
+  const setOnlyFollowUpDue = (on: boolean) => update({ followUp: on ? '1' : null })
 
-  // A filtered list is looked at as a list; the board would show one column and five empty ones.
-  const [viewMode, setViewMode] = useState<ViewMode>(() => (params.get('status') ? 'list' : 'kanban'))
-  const [search, setSearch] = useState('')
-  const [createKey, setCreateKey] = useState(0)
-  const [createOpen, setCreateOpen] = useState(() => params.get('new') === '1')
-  const hasNewMarker = params.has('new')
-  useEffect(() => {
-    if (hasNewMarker) changeParam('new', null)
-  }, [hasNewMarker, changeParam])
-  const [attachmentsOpen, setAttachmentsOpen] = useState(false)
+  // A filtered list is looked at as a list (the board would show one column and five empty ones) unless the view was chosen.
+  const requestedView = params.get('view')
+  const viewMode: ViewMode = requestedView === 'board' ? 'kanban' : requestedView === 'list' ? 'list' : requestedStatus ? 'list' : 'kanban'
+  const setViewMode = (mode: ViewMode) => update({ view: mode === 'kanban' ? 'board' : 'list' })
+
+  const urlSearch = params.get('q') ?? ''
+  const [search, setSearch] = useState(urlSearch)
   // The search asks the server only when the typing paused, and the old list stays on screen meanwhile (no flicker).
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  // The last value of "?q=" this page wrote itself (or took over): a different one in the address came from outside.
+  const writtenQuery = useRef(urlSearch.trim())
+  // The address follows the paused typing (not every key press).
+  useEffect(() => {
+    if (debouncedSearch !== urlSearch.trim()) {
+      writtenQuery.current = debouncedSearch
+      update({ q: debouncedSearch || null })
+    }
+    // The effect runs when the paused typing changes; the address is read as it is at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch])
+  // The other direction: a link or the back button that sets or removes "?q=" shows in the search box. What this page wrote itself is
+  // skipped, so a value still in the pause is not overwritten by the address it has not reached yet.
+  useEffect(() => {
+    if (urlSearch.trim() === writtenQuery.current) return
+    writtenQuery.current = urlSearch.trim()
+    setSearch(urlSearch)
+  }, [urlSearch])
+
+  const [createKey, setCreateKey] = useState(0)
+  const createOpen = params.get('new') === '1'
+  const [attachmentsOpen, setAttachmentsOpen] = useState(false)
   const list = useQuery({
     queryKey: ['applications', 'list', statusFilter, debouncedSearch],
     queryFn: () => applicationsApi.list({ status: statusFilter === 'all' ? undefined : statusFilter, search: debouncedSearch || undefined }),
@@ -81,17 +84,15 @@ export function ApplicationsPage() {
   })
   const stats = useQuery({ queryKey: ['applications', 'stats'], queryFn: applicationsApi.stats })
   // Opening, previewing, downloading and deleting an application work the same here and on the dashboard.
-  const actions = useApplicationActions()
+  const actions = useApplicationActions({ id: params.get('application'), set: (id) => update({ application: id }) })
 
-  // "?open=<id>" (a link from the dashboard) opens that application; the marker is removed at once, so a reload does not open it again.
+  // "?open=<id>" (a link from the dashboard) opens that application: the application is loaded first, a failure is told, and the
+  // marker turns into "?application=<id>" (which stays while the dialog is open).
   const openMarker = params.get('open')
   useEffect(() => {
     if (!openMarker) return
-    changeParam('open', null)
-    queryClient
-      .fetchQuery({ queryKey: applicationDetailKey(openMarker), queryFn: () => applicationsApi.get(openMarker), staleTime: 0 })
-      .then(() => actions.showDetails(openMarker))
-      .catch((error: unknown) => showError(error, t('applications.errors.load')))
+    update({ open: null })
+    void actions.openDetails(openMarker)
     // Only when the marker appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openMarker])
@@ -103,7 +104,7 @@ export function ApplicationsPage() {
 
   const openCreate = () => {
     setCreateKey((key) => key + 1)
-    setCreateOpen(true)
+    update({ new: '1' })
   }
 
   const followUps = stats.data?.followUpsDue ?? 0
@@ -243,12 +244,9 @@ export function ApplicationsPage() {
       <ApplicationFormDialog
         key={createKey}
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => update({ new: null })}
         coverLetters={actions.coverLetters}
-        onSaved={(created) => {
-          setCreateOpen(false)
-          actions.showDetails(created.id)
-        }}
+        onSaved={(created) => update({ new: null, application: created.id })}
       />
 
       <AttachmentsModal open={attachmentsOpen} onClose={() => setAttachmentsOpen(false)} />

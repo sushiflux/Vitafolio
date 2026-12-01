@@ -17,6 +17,7 @@ import { Loading } from '../../components/ui/Page'
 import { DossierPreviewDialog } from '../tracker/DossierPreviewDialog'
 import type { DossierTarget } from '../tracker/DossierPreviewDialog'
 import { allApplicationsKey } from '../tracker/queries'
+import { useUrlParams } from '../../hooks/useUrlParams'
 import { StatusBadge } from '../tracker/status'
 import { chosenIds, overLimit, partialFailure, selectAllState } from './model'
 
@@ -63,7 +64,18 @@ export function ApplicationsExport() {
   const items = list.data ?? []
 
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
-  const [previewTarget, setPreviewTarget] = useState<DossierTarget | null>(null)
+  // The application whose preview is open is in the address ("?preview=<id>"), so a reload keeps the preview open.
+  const { params, update } = useUrlParams()
+  const previewId = params.get('preview')
+  const previewApplication = previewId ? items.find((item) => item.id === previewId) : undefined
+  const previewTarget: DossierTarget | null = previewApplication
+    ? { id: previewApplication.id, company: previewApplication.company, jobTitle: previewApplication.jobTitle }
+    : null
+  const setPreviewTarget = (target: DossierTarget | null) => update({ preview: target?.id ?? null })
+  // An application that is gone (deleted meanwhile) leaves no preview behind in the address.
+  useEffect(() => {
+    if (previewId && list.isSuccess && !previewApplication) update({ preview: null })
+  }, [previewId, list.isSuccess, previewApplication, update])
   const [partial, setPartial] = useState<ApiError | null>(null)
   // Set in the click itself, so a second click in the same moment cannot start a second download before the first re-render.
   const inFlight = useRef(false)

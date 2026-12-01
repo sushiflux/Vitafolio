@@ -3,10 +3,10 @@ title: Vitafolio
 subtitle: Handbuch
 tagline: Installieren, einrichten, absichern und perfekte Bewerbungen erstellen – so benutzen Sie Vitafolio Schritt für Schritt.
 version: Beta (v2026.11)
-date: 2026-11-09
+date: 2026-11-30
 status: Beta
 classification: Öffentlich
-copyright: © 2026 SushiFlux Development
+copyright: © 2026 SushiFlux
 lang: de
 ---
 
@@ -32,10 +32,11 @@ Dieses Handbuch beschreibt die **aktuelle Version** von Vitafolio. Das können S
   einen KI-Chat. Name, Kontaktdaten und Anschrift ersetzt Vitafolio vorher durch Platzhalter (Kapitel 11).
 - **Zwei Formen:** Vitafolio läuft als Windows-Programm oder als Docker-Container auf Ihrem Heimserver (zum Beispiel Unraid, einem
   NAS oder einem Linux-Rechner).
-- **Konten und Sicherheit (Docker-Version):** Mehrere Personen haben je ein Konto. Dazu kommen Zwei-Faktor-Anmeldung,
-  Aktivitätsprotokoll und ein Notfall-Zugang für den Administrator.
+- **Konten und Sicherheit:** In beiden Formen hat jede Person ein eigenes Konto mit Passwort und sieht nur ihre eigenen Daten.
+  Ein Administrator-Konto verwaltet die App (Konten, Einstellungen, Sicherungen, Updates), hat aber selbst keine Bewerbungsdaten.
+  Dazu kommen Zwei-Faktor-Anmeldung, Aktivitätsprotokoll und ein Notfall-Zugang für den Administrator.
 - **Datensicherung und Updates:** Sicherungen laufen nach Zeitplan und lassen sich herunterladen und wiederherstellen. Vitafolio
-  meldet neue Versionen. Unter Windows installieren Sie sie mit einem Klick.
+  meldet neue Versionen. Unter Windows lädt es ein Update selbst im Hintergrund, und Sie starten die Installation mit einem Klick.
 
 ## 1.1 Wie Sie dieses Handbuch benutzen
 
@@ -43,7 +44,8 @@ Sie müssen es nicht von vorn bis hinten lesen. Suchen Sie sich Ihr Ziel aus:
 
 | Ich möchte … | Lesen Sie |
 |---|---|
-| Vitafolio auf meinem Windows-PC installieren | Kapitel 2 und 3, dann 7 bis 11 sowie 16 bis 18 |
+| Vitafolio auf meinem Windows-PC installieren | Kapitel 2 und 3, dann 5 bis 18 |
+| Das Windows-Programm nach einem Update zum ersten Mal starten (neu: Anmeldung) | Abschnitt 5.3 |
 | Vitafolio auf meinem Heimserver (Docker, Unraid, NAS) betreiben | Kapitel 2 und 4, dann 5 bis 17 |
 | mein Stammprofil und meinen Lebenslauf anlegen | Kapitel 8 |
 | ein Anschreiben schreiben | Kapitel 9 |
@@ -71,12 +73,20 @@ Es gibt Vitafolio in zwei Formen. Beide haben dieselbe Oberfläche. Sie untersch
 | | Windows-Programm | Docker-Version |
 |---|---|---|
 | Wie benutzt man sie? | Wie jedes Programm: eigenes Fenster | Im Webbrowser, unter einer Adresse |
-| Für wen? | eine Person an einem PC | eine oder mehrere Personen, im Heimnetz oder – mit eigenem HTTPS – von unterwegs |
-| Anmeldung? | nein, das Windows-Konto schützt | ja, mit Benutzername und Passwort |
-| Zwei-Faktor, Benutzerverwaltung, Protokoll? | nein | ja |
-| Erreichbar von | nur diesem PC | von allen, die den Server erreichen und ein Konto haben |
+| Für wen? | eine oder mehrere Personen an einem PC, jede mit eigenem Konto | eine oder mehrere Personen, im Heimnetz oder – mit eigenem HTTPS – von unterwegs |
+| Anmeldung? | ja, mit Benutzername und Passwort. Sie endet, wenn Sie das Programm schließen. | ja, mit Benutzername und Passwort |
+| Zwei-Faktor, Benutzerverwaltung, Protokoll? | ja | ja |
+| Selbst registrieren auf der Anmeldeseite | immer möglich | normalerweise aus; der Administrator schaltet es ein |
+| Erreichbar von | nur diesem PC, und nur aus dem Programmfenster | von allen, die den Server erreichen und ein Konto haben |
 | Daten liegen | in einem Ordner auf diesem PC | im Datenordner des Containers |
-| Aktualisieren | mit einem Klick in der App (Kapitel 16) | von Hand: den Container aktualisieren (Kapitel 16) |
+| Aktualisieren | Vitafolio lädt das Update selbst, den Neustart lösen Sie mit einem Klick aus (Kapitel 16) | von Hand: den Container aktualisieren (Kapitel 16) |
+
+In beiden Formen gibt es zwei Arten von Konten:
+
+- **Personenkonto (Rolle „Benutzer“):** Hier arbeiten Sie an Ihren Bewerbungen. Sie sehen nur Ihre eigenen Daten.
+- **Administrator-Konto (Rolle „Administrator“):** Es verwaltet nur die App: Konten, Einstellungen, Sicherungen, Updates
+  und das Aktivitätsprotokoll. Es hat **keine eigenen Bewerbungsdaten** und sieht auch keine Bewerbungen anderer Konten.
+  Wer selbst Bewerbungen schreibt, braucht dafür ein eigenes Personenkonto.
 
 Kurz erklärt:
 
@@ -116,25 +126,28 @@ Kurz erklärt:
 ## 3.3 Der erste Start
 
 Beim Start sehen Sie zuerst eine Ladeansicht mit dem Text „Der lokale Server wird gestartet …“. Danach öffnet sich die
-App. Eine Anmeldung ist nicht nötig. Weiter geht es mit Kapitel 7.
+App. Beim allerersten Start legen Sie das Administrator-Konto und Ihr eigenes Konto an. Das erklärt Abschnitt 5.2. Hatten
+Sie Vitafolio schon vor der Einführung der Anmeldung benutzt, lesen Sie Abschnitt 5.3: Ihre bisherigen Daten bleiben erhalten.
+Danach melden Sie sich bei jedem Start mit Ihrem Konto an (Kapitel 6).
 
 Läuft Vitafolio schon und Sie starten es noch einmal, öffnet sich kein zweites Fenster. Stattdessen kommt das laufende
 Fenster nach vorn.
 
 ## 3.4 Aktualisieren und entfernen
 
-Neue Versionen meldet Vitafolio selbst und installiert sie auf Ihren Klick (Kapitel 16). Sie müssen dafür nicht jedes Mal die
-Setup-Datei von Hand laden.
+Neue Versionen meldet Vitafolio selbst, lädt sie im Hintergrund und installiert sie auf Ihren Klick (Kapitel 16). Sie müssen dafür
+nicht jedes Mal die Setup-Datei von Hand laden.
 
 Deinstallieren können Sie Vitafolio wie jedes Programm in den Windows-Einstellungen unter „Apps“.
 
 **Ihre Daten bleiben beim Deinstallieren erhalten.** Sie liegen getrennt vom Programm in einem eigenen Ordner (siehe
 Kapitel 18). Installieren Sie Vitafolio später neu, finden Sie Ihre Daten wieder vor. Wollen Sie die Daten **ganz
-loswerden**, löschen Sie nach dem Deinstallieren diesen Ordner: `%LOCALAPPDATA%\SushiFlux Development\Vitafolio`.
+loswerden**, löschen Sie nach dem Deinstallieren diesen Ordner: `%LOCALAPPDATA%\SushiFlux\Vitafolio`.
 
 > [!HINWEIS]
-> Frühere Testversionen hatten den Datenordner unter `%LOCALAPPDATA%\SushiFlux Develop\Vitafolio`. Das Programm zieht einen
-> solchen Ordner beim ersten Start selbst in den neuen um. Sie müssen nichts tun.
+> Frühere Testversionen hatten den Datenordner unter `%LOCALAPPDATA%\SushiFlux Develop\Vitafolio` oder
+> `%LOCALAPPDATA%\SushiFlux Development\Vitafolio`. Das Programm zieht einen solchen Ordner beim ersten Start selbst in den neuen
+> um. Sie müssen nichts tun.
 
 > [!TIPP]
 > Laden Sie vor einer Neuinstallation oder Deinstallation trotzdem eine Sicherung herunter und legen Sie sie **außerhalb**
@@ -148,30 +161,32 @@ loswerden**, löschen Sie nach dem Deinstallieren diesen Ordner: `%LOCALAPPDATA%
 - Einen Ordner für die Daten auf einem **lokalen Datenträger** des Rechners. Legen Sie ihn nicht auf eine Netzfreigabe.
   Die Datenbank von Vitafolio ist eine einzelne Datei. Dateisperren funktionieren über das Netzwerk nicht verlässlich.
   Auf Unraid ist ein Ordner auf dem Cache oder in einem Pool geeignet, zum Beispiel `/mnt/cache/appdata/vitafolio`.
-- Ein Konto ist für den Start nicht nötig. Das erste Konto legen Sie im Browser an (Kapitel 5).
+  Bei Docker Compose legt Docker den Datenbereich selbst auf der lokalen Platte an (Abschnitt 4.2).
+- Ein Konto ist für den Start nicht nötig. Das Administrator-Konto legen Sie im Browser an (Kapitel 5).
 
 ## 4.2 Mit Docker Compose (Linux, NAS)
 
 **Docker Compose** liest eine kleine Textdatei, in der steht, wie der Container laufen soll.
 
 1. Legen Sie auf dem Rechner einen Ordner für Vitafolio an, zum Beispiel `vitafolio`.
-2. Legen Sie darin eine Datei `docker-compose.yml` mit diesem Inhalt an:
+2. Legen Sie darin eine Datei `docker-compose.yml` mit diesem Inhalt an. Dieselbe Datei liegt als Vorlage im Projekt auf GitHub:
 
 ```
+name: vitafolio
+
 services:
-  vitafolio:
-    image: ghcr.io/sushiflux-development/vitafolio:latest
-    container_name: vitafolio
-    restart: unless-stopped
+  app:
+    image: ghcr.io/sushiflux/vitafolio:latest
     ports:
-      - "8080:8080"
+      - "${APP_PORT:-8080}:8080"
     environment:
-      PUID: "1000"
-      PGID: "1000"
-      TZ: "Europe/Berlin"
+      PUID: "${PUID:-99}"
+      PGID: "${PGID:-100}"
+      TZ: "${TZ:-Europe/Berlin}"
+      BACKUP_DIR: /backups
     volumes:
-      - ./daten:/data
-    stop_grace_period: 40s
+      - data:/data
+      - ${BACKUP_PATH:-./backups}:/backups
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -185,18 +200,55 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
+    stop_grace_period: 40s
+    restart: unless-stopped
+
+volumes:
+  data:
 ```
 
-3. Passen Sie `PUID` und `PGID` an (siehe Abschnitt 4.5) und `TZ` an Ihre Zeitzone.
-4. Starten Sie den Container in diesem Ordner mit `docker compose up -d`.
-5. Öffnen Sie im Browser `http://` und die Adresse des Rechners, dann `:8080`. Beispiel: `http://192.168.1.20:8080`.
+3. Passen die Vorgabewerte nicht, legen Sie neben die Datei eine zweite namens `.env`. Alle Einträge sind freiwillig:
+
+| Eintrag | Bedeutung | Standard |
+|---|---|---|
+| `APP_PORT` | Der Port auf dem Rechner, unter dem Sie Vitafolio aufrufen. Im Container bleibt er immer 8080. | 8080 |
+| `BACKUP_PATH` | Der Ordner auf dem Rechner, in dem die Sicherungen liegen. Nehmen Sie einen Ordner, der **nur** für Vitafolio-Sicherungen da ist (siehe unten). | `./backups` neben der Datei |
+| `PUID`, `PGID` | Nummer des Benutzers und der Gruppe, denen Daten und Sicherungen gehören (Abschnitt 4.5). Auf einem normalen Linux-Rechner nehmen Sie Ihre eigenen Nummern. | 99 und 100 |
+| `TZ` | Ihre Zeitzone | Europe/Berlin |
+
+Ein Beispiel für eine `.env`-Datei auf einem Linux-Rechner:
+
+```
+PUID=1000
+PGID=1000
+TZ=Europe/Berlin
+BACKUP_PATH=/mnt/backup/vitafolio
+```
+
+4. Starten Sie den Container in diesem Ordner mit `docker compose up -d`. Beim ersten Start lädt Docker das Paket herunter.
+5. Öffnen Sie im Browser `http://` und die Adresse des Rechners, dann `:8080` (oder Ihren `APP_PORT`). Beispiel: `http://192.168.1.20:8080`.
+
+**Wo liegt was?** Die Daten (Datenbank, Schlüssel, Dokumente) liegen im **Volume** `data`. Ein Volume ist ein Datenbereich, den Docker
+selbst verwaltet. Er bleibt erhalten, auch wenn Sie den Container mit `docker compose down` entfernen. Löschen Sie ihn nie mit der
+Option `-v`, außer die Daten sollen verschwinden. Die **Sicherungen** liegen bewusst **nicht** im Volume, sondern in einem eigenen
+Ordner auf dem Rechner (`./backups` neben der Datei). So bleiben sie auch dann erhalten, wenn das Volume verloren geht. Legen Sie
+diesen Ordner mit `BACKUP_PATH` am besten auf ein anderes Laufwerk.
+
+> [!WARNUNG]
+> Der Ordner in `BACKUP_PATH` darf **kein gemeinsam genutzter und kein schon vorhandener Ordner** sein, in dem andere Dateien liegen.
+> Bei jedem Start übergibt der Container diesen Ordner und seine Unterordner `recent`, `daily`, `uploaded` und `incoming` an den Benutzer
+> und die Gruppe aus `PUID` und `PGID` und sperrt sie für alle anderen. Alles andere im Ordner bleibt unberührt, aber Sie kämen selbst
+> nicht mehr überall heran. Legen Sie dafür einen neuen, leeren Ordner an.
+
+Wollen Sie die Daten in einem Ordner haben, den Sie selbst öffnen
+können, ersetzen Sie `data:/data` durch zum Beispiel `./daten:/data` und streichen Sie unten den Block `volumes:` mit `data:`.
 
 Die Zeilen ab `security_opt` sind eine Absicherung. Sie nehmen dem Container alle Sonderrechte bis auf die fünf, die er
-beim Start braucht, um den Datenordner dem richtigen Benutzer zu übergeben, und machen sein Dateisystem schreibgeschützt. Im
-Ordner `daten` und in `/tmp` kann er weiter schreiben. Die Zeile `image:` endet mit der Kennung `latest`. Sie bestimmt, welche
+beim Start braucht, um Daten und Sicherungsordner dem richtigen Benutzer zu übergeben, und machen sein Dateisystem schreibgeschützt. Im
+Datenbereich, im Sicherungsordner und in `/tmp` kann er weiter schreiben. Die Zeile `image:` endet mit der Kennung `latest`. Sie bestimmt, welche
 Versionen Sie bekommen (Abschnitt 16.4).
 
-Es erscheint die Seite zur Einrichtung des ersten Kontos. Weiter mit Kapitel 5.
+Es erscheint die Seite zur Einrichtung des Administrator-Kontos. Weiter mit Abschnitt 5.1.
 
 ## 4.3 Auf Unraid
 
@@ -222,13 +274,13 @@ Zwei Dinge sind bei Unraid wichtig:
   statt unter der IP-Adresse, tragen Sie `tower` bei **Allowed host names** ein. Sonst weist Vitafolio die Anfrage ab (Abschnitt 4.6).
   IP-Adressen und `localhost` gehen immer.
 
-Die Vorlage nimmt das Image `ghcr.io/sushiflux-development/vitafolio:latest`, also nur fertige Versionen. Wer Betas oder Nightlies testen
+Die Vorlage nimmt das Image `ghcr.io/sushiflux/vitafolio:latest`, also nur fertige Versionen. Wer Betas oder Nightlies testen
 will, wählt in Unraid unter **Edit** bei **Repository** die Kennung `beta` oder `nightly` (Abschnitt 16.4).
 
 **Ohne Vorlage** legen Sie den Container von Hand an: Öffnen Sie in Unraid die Seite **Docker** und legen Sie einen neuen Container an.
 
 1. **Name:** `vitafolio`
-2. **Repository:** `ghcr.io/sushiflux-development/vitafolio:latest`
+2. **Repository:** `ghcr.io/sushiflux/vitafolio:latest`
 3. **Port:** Container-Port `8080`, als Host-Port zum Beispiel ebenfalls `8080`
 4. **Pfad:** Container-Pfad `/data`, Host-Pfad `/mnt/cache/appdata/vitafolio`
 5. **Variablen:** `PUID` = `99`, `PGID` = `100`, `TZ` = Ihre Zeitzone
@@ -250,7 +302,7 @@ bekommt. Sie brauchen nur die, die Sie ändern wollen.
 | `TZ` | Ihre Zeitzone. Sie bestimmt die Uhrzeiten des Sicherungs-Zeitplans und die Zeiten im Protokoll. | die Zeitzone des Containers, meist UTC |
 | `ALLOWED_HOSTS` | Namen, unter denen Vitafolio erreichbar sein darf (siehe 4.6) | leer: nur IP-Adressen und `localhost` |
 | `TRUSTED_PROXIES` | Adressen Ihres Reverse-Proxys (siehe 4.6) | leer |
-| `BACKUP_DIR` | Ordner für die Sicherungen | `backups` im Datenordner |
+| `BACKUP_DIR` | Ordner für die Sicherungen | `backups` im Datenordner. Die Compose-Vorlage setzt `/backups`, einen eigenen Ordner auf dem Rechner. |
 
 Der Datenordner heißt im Container immer `/data`. Binden Sie dort Ihren Ordner ein, wie in den Beispielen oben.
 
@@ -264,9 +316,9 @@ Für besondere Fälle gibt es weitere Einstellungen. Die doppelten Unterstriche 
 | `RateLimits__AiServerKeyPerDay` | Anfragen je Konto und Tag mit dem KI-Schlüssel des Servers | 50 |
 
 > [!TIPP]
-> Legen Sie die Sicherungen auf einen **anderen Datenträger** als die Daten. Setzen Sie dazu `BACKUP_DIR` auf einen Pfad,
-> den Sie zusätzlich in den Container einbinden. Eine Sicherung auf demselben Laufwerk schützt nicht, wenn die Festplatte
-> kaputtgeht.
+> Legen Sie die Sicherungen auf einen **anderen Datenträger** als die Daten. Die Compose-Vorlage (Abschnitt 4.2) trennt beides
+> schon: Die Sicherungen liegen im Ordner `BACKUP_PATH`. Ohne Vorlage setzen Sie `BACKUP_DIR` auf einen Pfad, den Sie zusätzlich
+> in den Container einbinden. Eine Sicherung auf demselben Laufwerk schützt nicht, wenn die Festplatte kaputtgeht.
 
 ## 4.5 Datenordner und Berechtigungen
 
@@ -320,18 +372,31 @@ niemanden unbemerkt aus.
 - Docker zeigt Ihnen, ob Vitafolio „gesund“ („healthy“) ist. Dafür fragt es alle 30 Sekunden die Seite für den
   Zustand ab.
 
-# 5 Der erste Start: das erste Konto anlegen
+# 5 Der erste Start: die Konten anlegen
 
-Dieses Kapitel gilt für die Docker-Version. Im Windows-Programm gibt es diesen Schritt nicht.
+Beim allerersten Start richten Sie die Konten ein. Die Seite „Willkommen bei Vitafolio“ führt Sie dabei. Wie sie aussieht, hängt
+von der Form ab, in der Sie Vitafolio benutzen:
+
+- **Docker-Version:** Sie legen das Administrator-Konto an (Abschnitt 5.1).
+- **Windows-Programm, neu installiert:** Sie legen das Administrator-Konto **und** Ihr eigenes Konto an (Abschnitt 5.2).
+- **Windows-Programm, nach einem Update einer älteren Version:** Sie legen dieselben zwei Konten an. Ihre bisherigen Daten
+  gehören danach zu Ihrem eigenen Konto (Abschnitt 5.3).
+
+Ein **Administrator-Konto** verwaltet die App, hat aber keine eigenen Bewerbungsdaten (Kapitel 2). Ein **Personenkonto** ist
+das Konto, mit dem Sie Ihre Bewerbungen bearbeiten.
+
+## 5.1 Docker: das Administrator-Konto anlegen
 
 Beim allerersten Aufruf will Vitafolio wissen, wer der Verwalter ist. Das Konto, das Sie jetzt anlegen, wird automatisch
-**Administrator**. Ein Administrator verwaltet Konten und die Einstellungen der App.
+**Administrator**. Ein Administrator verwaltet Konten und die Einstellungen der App. Die Seite weist darauf hin, dass dieses
+Konto keine eigenen Bewerbungsdaten hat. Für Ihre eigenen Bewerbungen legen Sie danach ein zweites, normales Konto an
+(Abschnitt 14.2). Haben Sie die Registrierung eingeschaltet, registrieren Sie sich stattdessen selbst (Abschnitt 6.3).
 
 1. Öffnen Sie die Adresse von Vitafolio im Browser (siehe Kapitel 4).
 2. Sie sehen die Seite „Willkommen bei Vitafolio“ (siehe Abbildung 1).
 3. Lesen Sie den **Einrichtungscode** aus dem Protokoll des Containers ab. Er steht dort bei jedem Start, solange es noch
-   kein Konto gibt. Auf Unraid öffnen Sie dazu im Docker-Bereich das Menü des Containers „Vitafolio“ und wählen „Logs“.
-   Bei Docker Compose zeigt `docker compose logs vitafolio` das Protokoll. Der Code hat 28 Zeichen in sieben Gruppen
+   keinen Administrator gibt. Auf Unraid öffnen Sie dazu im Docker-Bereich das Menü des Containers „Vitafolio“ und wählen „Logs“.
+   Bei Docker Compose zeigt `docker compose logs app` das Protokoll. Der Code hat 28 Zeichen in sieben Gruppen
    (`XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`). Er steht auch in der Datei `setup-token` im Datenordner.
 4. Geben Sie den Einrichtungscode im Feld **Einrichtungscode** ein. Bindestriche, Leerzeichen und Groß- oder Kleinschreibung
    spielen keine Rolle.
@@ -343,7 +408,7 @@ Beim allerersten Aufruf will Vitafolio wissen, wer der Verwalter ist. Das Konto,
 8. Geben Sie das Passwort unter „Passwort wiederholen“ noch einmal ein.
 9. Klicken Sie auf **Konto anlegen**.
 
-Sie sind danach gleich angemeldet und sehen das Hauptfenster (Kapitel 7).
+Sie sind danach gleich angemeldet und sehen die App-Administration (Kapitel 14).
 
 ![Das erste Konto anlegen](bilder/setup.png)
 
@@ -360,23 +425,98 @@ Vitafolio prüft Ihre Eingaben schon beim Tippen. Ein Problem erscheint sofort u
 > des einzigen Administrators vergessen, können Sie es über den Notfall-Zugang mit einem Einmal-Code aus einer Datei im Datenordner
 > zurücksetzen (siehe Abschnitt 12.6).
 
+## 5.2 Windows: Administrator-Konto und eigenes Konto anlegen
+
+Beim Windows-Programm gibt es keinen Einrichtungscode. Die Einrichtung ist nur im Programmfenster selbst erreichbar. Kein
+anderes Programm und kein anderer Windows-Benutzer auf demselben PC kommt an sie heran.
+
+Die Seite hat zwei Abschnitte: **Admin-Konto** und **Ihr Konto**.
+
+1. Starten Sie Vitafolio. Sie sehen die Seite „Willkommen bei Vitafolio“.
+2. Im Abschnitt **Admin-Konto** steht der Benutzername **Administrator**. Er ist fest vorgegeben und lässt sich nicht ändern.
+   Geben Sie ein **Passwort** mit 12 bis 128 Zeichen ein und wiederholen Sie es. Mit diesem Konto verwalten Sie später die App.
+3. Im Abschnitt **Ihr Konto** geben Sie Ihren **Anzeigenamen** ein (1 bis 64 Zeichen).
+4. Geben Sie einen **Benutzernamen** ein (3 bis 32 Zeichen). Der Name „Administrator“ ist schon vergeben. Wählen Sie ihn nicht.
+5. Geben Sie ein **Passwort** für Ihr eigenes Konto ein und wiederholen Sie es.
+6. Klicken Sie auf **Konto anlegen**.
+
+Sie sind danach mit Ihrem eigenen Konto angemeldet und sehen die Übersicht (Kapitel 7). Vitafolio prüft Ihre Eingaben schon
+beim Tippen, wie in Abschnitt 5.1.
+
+> [!TIPP]
+> Wählen Sie für das Administrator-Konto und Ihr eigenes Konto zwei verschiedene Passwörter und notieren Sie beide an einem
+> sicheren Ort. Vergessen Sie das Administrator-Passwort, hilft der Notfall-Zugang (Abschnitt 12.6). Vergessen Sie das Passwort
+> Ihres eigenen Kontos, setzt der Administrator es neu (Abschnitt 14.3).
+
+Weitere Personen, die an diesem PC arbeiten, legen sich auf der Anmeldeseite selbst ein Konto an (Abschnitt 6.3). Als
+Administrator können Sie auch Konten für sie anlegen (Abschnitt 14.2).
+
+## 5.3 Windows: der erste Start nach dem Update
+
+Frühere Versionen des Windows-Programms hatten **keine Anmeldung**: Ihre Daten gehörten einem lokalen Konto ohne Passwort. Seit
+dieser Version hat auch das Windows-Programm Konten. Deshalb fragt Vitafolio beim ersten Start nach dem Update einmal nach
+den Zugangsdaten.
+
+**Ihre bisherigen Daten gehen dabei nicht verloren.** Stammprofil, Anschreiben, Bewerbungen, Anlagen und Einstellungen gehören
+danach zu Ihrem eigenen Konto, das Sie jetzt benennen.
+
+1. Installieren Sie das Update und starten Sie Vitafolio (Kapitel 16). Statt der Übersicht sehen Sie die Seite „Willkommen bei
+   Vitafolio“ mit den Abschnitten **Admin-Konto** und **Ihr Konto**.
+2. Im Abschnitt **Admin-Konto** steht der feste Benutzername **Administrator**. Geben Sie ein Passwort ein und wiederholen Sie es.
+3. Im Abschnitt **Ihr Konto** steht ein Hinweis: „Die bisherigen Daten dieses Programms gehören ab jetzt zu diesem Konto.“ Der
+   **Anzeigename** ist mit dem Namen des bisherigen Kontos vorbelegt. Das war Ihr Windows-Benutzername. Sie können ihn ändern.
+4. Wählen Sie einen **Benutzernamen** und ein **Passwort** für Ihr Konto und wiederholen Sie das Passwort. Mit diesen Angaben
+   melden Sie sich künftig an.
+5. Klicken Sie auf **Konto anlegen**.
+
+Sie sind danach angemeldet und arbeiten an derselben Stelle weiter wie vor dem Update.
+
+> [!TIPP]
+> Laden Sie vor dem Update eine Sicherung herunter (Kapitel 15). Das ist immer sinnvoll, wenn sich etwas Grundlegendes ändert.
+
+## 5.4 Wenn es keinen Administrator mehr gibt
+
+Vitafolio prüft bei jedem Start und nach jeder Wiederherstellung einer Sicherung, ob ein Administrator-Konto eigene
+Bewerbungsdaten hat. Das gab es in früheren Versionen: Der erste Administrator hat dort oft selbst Bewerbungen geschrieben. Ein
+Administrator-Konto mit Bewerbungsdaten **wird zu einem normalen Konto**. Die Daten bleiben. Der Vorgang steht im
+Aktivitätsprotokoll („Admin-Konto mit eigenen Daten zum normalen Konto gemacht“) und im Protokoll des Servers.
+
+Gibt es danach keinen aktiven Administrator mehr, richten Sie einen neu ein:
+
+- **Docker-Version:** Vitafolio erzeugt wieder einen Einrichtungscode und schreibt ihn ins Protokoll des Containers. Die
+  vorhandenen Konten können sich weiter anmelden. Auf der Anmeldeseite steht der Hinweis „Noch kein Admin-Konto …“ mit dem Verweis
+  **Zur Einrichtung**. Dort legen Sie das Administrator-Konto an, wie in Abschnitt 5.1.
+- **Windows-Programm:** Die Einrichtung erscheint beim nächsten Start von selbst (Abschnitt 5.2). Gibt es schon ein
+  Personenkonto, fehlt der Abschnitt „Ihr Konto“, und Sie legen nur das Admin-Konto an. Gibt es den Benutzernamen „Administrator“
+  schon als Konto **ohne Bewerbungsdaten** (zum Beispiel weil ein anderer Administrator es herabgestuft hat), übernimmt die
+  Einrichtung es (ein solches Konto gilt dabei nicht als Ihr eigenes Personenkonto, der Abschnitt „Ihr Konto“ erscheint also trotzdem): Es wird wieder Administrator-Konto, bekommt das neue Passwort, seine Zwei-Faktor-Anmeldung wird ausgeschaltet und
+  seine Anmeldungen enden. Hat das Konto Bewerbungsdaten, bleibt es unberührt, und die Einrichtung meldet, dass der Name vergeben ist.
+
 # 6 Anmelden und Abmelden
 
-Dieses Kapitel gilt für die Docker-Version.
+Dieses Kapitel gilt für beide Formen, die Docker-Version und das Windows-Programm. Jede Person meldet sich mit ihrem eigenen
+Konto an. Die Anmeldeseite zeigt **keine Liste der vorhandenen Konten**: Welche Konten es gibt, sieht nur der Administrator.
 
 ## 6.1 Anmelden
 
-1. Öffnen Sie die Adresse von Vitafolio im Browser. Wenn Sie nicht angemeldet sind, sehen Sie die Anmeldeseite (siehe
-   Abbildung 2). Links, auf einem Drittel der Breite, ist das Formular. Rechts, auf den übrigen zwei Dritteln, stehen der Name der
-   App mit einem kurzen Leitsatz und die fünf Merkmale der App als schlichte Liste. Ganz unten steht die Versionsnummer.
+1. Öffnen Sie die Adresse von Vitafolio im Browser, beim Windows-Programm starten Sie das Programm. Wenn Sie nicht angemeldet
+   sind, sehen Sie die Anmeldeseite (siehe Abbildung 2). Die Seite ist **eine einzige Spalte** in der Mitte, auf farbigem Hintergrund. Von oben nach unten stehen dort der Name
+   **Vitafolio**, ein kurzer Leitsatz, eine Karte mit dem Formular und ganz unten die Versionsnummer. Die Seiten für die Einrichtung
+   (Kapitel 5), die Registrierung (Abschnitt 6.3) und den Notfall-Zugang (Abschnitt 12.6) sind genauso aufgebaut.
 2. Geben Sie Ihren **Benutzernamen** und Ihr **Passwort** ein.
 3. Klicken Sie auf **Anmelden**.
 
 Ist bei Ihrem Konto die Zwei-Faktor-Anmeldung eingeschaltet, folgt ein zweiter Schritt (Abschnitt 6.2).
 
+Danach sehen Sie je nach Konto etwas anderes: Mit einem **Personenkonto** landen Sie auf der Übersicht. Mit einem
+**Administrator-Konto** landen Sie auf der App-Administration (Kapitel 14).
+
+Gibt es auf einem Server schon Konten, aber keinen Administrator (Abschnitt 5.4), steht über dem Formular der Hinweis
+„Noch kein Admin-Konto …“ mit dem Verweis **Zur Einrichtung**. Anmelden können Sie sich trotzdem.
+
 ![Anmeldung mit Benutzername und Passwort](bilder/anmeldung.png)
 
-Unten links auf der Anmeldeseite wählen Sie die Sprache: **Deutsch** oder **English**.
+Die Sprache wählen Sie in der Karte, rechts neben der Überschrift: **Deutsch** oder **English**.
 
 ## 6.2 Der zweite Schritt: der Code
 
@@ -398,35 +538,48 @@ Sie haben für den Code **5 Minuten und 5 Versuche**. Danach beginnen Sie wieder
 
 ## 6.3 Registrieren
 
-Normalerweise gibt es auf der Anmeldeseite keine Möglichkeit, sich selbst ein Konto anzulegen. Konten legt der
-Administrator an (Abschnitt 14.2). Schaltet der Administrator die Registrierung ein, erscheint unter dem Formular „Noch kein
-Konto?“ mit dem Verweis **Registrieren**. Dort geben Sie Benutzername, Anzeigename und Passwort ein, wie in Kapitel 5.
-Neue Konten sind normale Benutzer, keine Administratoren.
+Ob Sie sich selbst ein Konto anlegen können, hängt von der Form ab:
+
+- **Windows-Programm:** Das geht immer, sobald die Einrichtung (Kapitel 5) abgeschlossen ist. Es gibt dafür keinen Schalter.
+- **Docker-Version:** Normalerweise nicht. Konten legt der Administrator an (Abschnitt 14.2). Schaltet der Administrator die
+  Registrierung ein (Abschnitt 14.5), geht es auch hier.
+
+Wenn Registrieren möglich ist, erscheint unter dem Formular „Noch kein Konto?“ mit dem Verweis **Registrieren**. Dort geben Sie
+Benutzername, Anzeigename und Passwort ein, wie in Abschnitt 5.1. Neue Konten sind normale Personenkonten, keine
+Administratoren.
 
 ## 6.4 Abmelden
 
-Klicken Sie unten in der Seitenleiste auf **Abmelden**. Der Knopf steht im Bereich mit Ihrem Namen.
+Klicken Sie unten in der Seitenleiste auf **Abmelden**. Der Knopf steht im Bereich mit Ihrem Namen. Er gibt es in beiden
+Formen, auch im Windows-Programm.
 
 Vitafolio schickt vorher noch ab, was auf dem Weg zum Speichern ist (Abschnitt 8.2). Gelingt das nicht, zum Beispiel weil
 der Server gerade nicht erreichbar ist, fragt es nach: „Ihre letzten Eingaben konnten nicht gespeichert werden. Beim Abmelden wird
 auch die Kopie in diesem Browser gelöscht, die Eingaben gehen dann verloren.“ Mit **Abmelden und verwerfen** melden Sie sich
 trotzdem ab. Mit **Abbrechen** bleiben Sie angemeldet. Nach einem Abmelden sind alle Kopien Ihres Kontos aus dem Browser
-entfernt. Das ist auf einem Rechner wichtig, den sich mehrere Personen teilen.
+(beim Windows-Programm aus dem Programmfenster) entfernt. Das ist auf einem Rechner wichtig, den sich mehrere Personen teilen.
 
 ## 6.5 Wie lange bleibe ich angemeldet?
 
-Solange Sie Vitafolio benutzen, bleiben Sie angemeldet. Vitafolio erneuert Ihre Anmeldung im Hintergrund, ohne dass Sie
-etwas merken. Wer 30 Tage lang gar nicht vorbeischaut, muss sich neu anmelden. Außerdem werden Sie abgemeldet, wenn ein
+**Windows-Programm:** Ihre Anmeldung gilt, solange das Programm läuft. Schließen Sie es, sind Sie abgemeldet. Beim nächsten
+Start melden Sie sich neu an. Das gilt auch nach einem Neustart durch ein Update.
+
+**Docker-Version:** Solange Sie Vitafolio benutzen, bleiben Sie angemeldet. Vitafolio erneuert Ihre Anmeldung im Hintergrund, ohne dass Sie
+etwas merken. Wer 30 Tage lang gar nicht vorbeischaut, muss sich neu anmelden.
+
+In beiden Formen werden Sie abgemeldet, wenn ein
 Administrator Ihr Konto sperrt oder Ihnen ein neues Passwort setzt, wenn Sie Ihr Passwort ändern (auf allen anderen
 Geräten) oder wenn eine Sicherung wiederhergestellt wird.
 
 # 7 Das Hauptfenster und die Navigation
 
-Nach der Anmeldung (im Windows-Programm gleich nach dem Start) sehen Sie das Hauptfenster (siehe Abbildung 4).
-Es zeigt die **Übersicht**:
+Nach der Anmeldung sehen Sie das Hauptfenster (siehe Abbildung 4). Dieses Kapitel beschreibt es für ein **Personenkonto**.
+Wie es mit einem Administrator-Konto aussieht, steht am Ende des Kapitels.
+
+Das Hauptfenster zeigt die **Übersicht**:
 
 - **Willkommensbanner** mit Ihrem Namen und zwei Knöpfen: **Neue Bewerbung** und **Export** (Kapitel 24).
-- In der Docker-Version ein **Warnhinweis**, solange die Zwei-Faktor-Anmeldung nicht aktiv ist („Die Zwei-Faktor-Anmeldung ist nicht aktiv. …“) mit dem Link **Jetzt einrichten** (Abschnitt 12.2).
+- Ein **Warnhinweis**, solange die Zwei-Faktor-Anmeldung nicht aktiv ist („Die Zwei-Faktor-Anmeldung ist nicht aktiv. …“) mit dem Link **Jetzt einrichten** (Abschnitt 12.2).
 - Haben Sie noch **keine Bewerbung**, steht dort **So fangen Sie an**: drei Schritte zum Anklicken (Stammprofil ausfüllen, Ratgeber durchgehen, Erste Bewerbung anlegen).
 - Ist bei einer Bewerbung ein Nachfassen fällig, erscheint ein schmaler Streifen **Nachfassen fällig** mit je einer Zeile je Bewerbung (bis zu sechs, die älteste Fälligkeit zuerst). **Alle anzeigen** führt zur gefilterten Liste.
   Sind keine Nachfass-Termine fällig, fehlt der Streifen.
@@ -446,21 +599,23 @@ eine dünne Linie am Rand. Die Zahlen in der Abbildung gehören zu diesen Punkte
    - **Export:** die fertigen PDF-Dateien an einem Ort (Kapitel 24).
    - Nach einer Trennlinie: **Ratgeber**, wenige Fragen, dann ein Bewerbungsplan für Ihre Lage (Kapitel 23).
    - **KI-Einstellungen** (Kapitel 11).
-   - **Handbuch**, das dieses Handbuch in einem Fenster öffnet (Abschnitt 17.1).
-   - **Hilfe zu dieser Seite**, das kurze Hinweise direkt an den Bedienelementen der offenen Seite zeigt (Abschnitt 17.4).
-   - Bei Bedarf eine Zeile **Update verfügbar** mit der neuen Versionsnummer (Kapitel 16).
-2. **Ihr Bereich:** Ganz unten bleibt immer sichtbar, was für alles gilt: **App-Administration** (nur für Administratoren der
-   Docker-Version, Kapitel 14) und **Einstellungen** mit den persönlichen Einstellungen (Kapitel 12, 13, 15 und 17). Darunter stehen Ihr Name
-   und Ihre Rolle (im Windows-Programm „Lokales Konto“).
-3. **Der Schalter fürs Farbschema:** Er wechselt zwischen „Hell“ und „Dunkel“ (Kapitel 13). Darunter steht in der Docker-Version der kleine Knopf
+   - **Handbuch**, das dieses Handbuch in einem Fenster öffnet (Abschnitt 17.1). Hilfe zur offenen Seite finden Sie oben rechts auf jeder Seite: das **Buch** öffnet das Handbuch an der passenden Stelle (Abschnitt 17.1), das **Fragezeichen** zeigt kurze Hinweise direkt an den Bedienelementen der Seite (Abschnitt 17.4).
+2. **Ihr Bereich:** Ganz unten bleibt immer sichtbar, was für Sie persönlich gilt: **Einstellungen** (Kapitel 12, 13 und 17). Darunter stehen Ihr Name
+   und Ihre Rolle („Benutzer“).
+3. **Der Schalter fürs Farbschema:** Er wechselt zwischen „Hell“ und „Dunkel“ (Kapitel 13). Darunter steht der kleine Knopf
    **Abmelden**.
 4. **Der Knopf zum Ein- und Ausklappen:** Er steht oben neben dem Namen (siehe unten).
 5. **Das Info-Symbol:** Es steht unten rechts im Bereich mit Ihrem Namen. Zeigen Sie darauf, nennt ein kleiner Text die Versionsnummer. Ein Klick öffnet die Seite
-   „Über“ (Abschnitt 17.2).
+   „Über“ (Abschnitt 17.2). Als Administrator sehen Sie am Symbol zusätzlich ein kleines Zeichen, das den Stand eines Updates zeigt
+   (Abschnitt 16.1).
 
 Die Seitenleiste hat keine Fußzeile. Die Zeile „Mit ♥ gemacht“ und die Versionsnummer stehen auf der Seite „Über“.
 
 Rechts sehen Sie den Arbeitsbereich mit der aktuellen Seite.
+
+**Löschen und Schließen in der Ecke.** Karten, zum Beispiel Ihre Anschreiben und die Karten des Kanban-Boards bei den Bewerbungen, löschen Sie mit dem
+roten Papierkorb-Knopf in der **oberen rechten Ecke** der Karte. Vorher fragt Vitafolio nach. Fenster schließen Sie mit dem roten **X** in derselben
+Ecke.
 
 **Die Seitenleiste schmal stellen.** Brauchen Sie auf einer Seite mehr Platz, klappen Sie die Seitenleiste ein:
 
@@ -480,6 +635,23 @@ unter seinem Symbol. Klappen Sie die Leiste aus, wenn Sie den Bereich wechseln w
 > [!TIPP]
 > Beim ersten Start zeigt Vitafolio eine kurze **Einführung**, später auf jeder Seite einmal kleine **Hinweise**. Wie sie arbeiten und wie
 > Sie sie neu starten, steht in Abschnitt 17.4.
+
+## 7.1 Mit einem Administrator-Konto
+
+Ein Administrator-Konto hat keine Bewerbungsdaten. Deshalb sieht seine Seitenleiste anders aus (siehe Kapitel 14):
+
+- Nach der Anmeldung öffnet sich die **App-Administration**. Sie ist der einzige große Bereich. Ihre fünf Reiter stehen als
+  Unterpunkte darunter (in der schmalen Leiste als Reiter oberhalb der Seite).
+- Darunter folgt **Handbuch**. Hilfe zur offenen Seite gibt es wie überall oben rechts: das Buch und das Fragezeichen.
+- Ganz unten steht **Mein Konto** statt „Einstellungen“. Dort finden Sie Ihre persönlichen Einstellungen: Darstellung, Sicherheit
+  (Passwort, Zwei-Faktor, angemeldete Geräte). Die Seite „Über“ mit dem Update-Hinweis öffnen Sie mit dem Info-Symbol unten in der
+  Seitenleiste.
+- Übersicht, Stammprofil, Anschreiben, Bewerbungen, Export, Ratgeber und KI-Einstellungen **fehlen**. Öffnen Sie eine dieser
+  Seiten über eine Adresse, leitet Vitafolio Sie zur App-Administration um.
+- Die kurze **Einführung** beim ersten Start gibt es nur für Personenkonten, weil sie die Bewerbungsseiten vorstellt. Die
+  **Hinweise** auf den Seiten der Administration gibt es auch hier.
+
+Wollen Sie als Administrator selbst Bewerbungen schreiben, brauchen Sie ein zweites, normales Konto (Abschnitt 14.2).
 
 # 8 Ihr Stammprofil und der Lebenslauf
 
@@ -577,7 +749,7 @@ Ihre Eingabe geht dabei nicht verloren:
 > [!HINWEIS]
 > Die Kopie enthält, was Sie getippt haben, auch Name und Anschrift, im Klartext in Ihrem Browser. Sie bleibt nur, solange etwas
 > nicht gespeichert war, und wird nach dem Speichern und beim Abmelden entfernt. Auf einem Rechner, den sich mehrere Personen
-> teilen, melden Sie sich deshalb nach der Arbeit ab (Docker-Version).
+> teilen, melden Sie sich deshalb nach der Arbeit ab.
 
 Zwei Felder verlangen ein bestimmtes Format:
 
@@ -766,7 +938,7 @@ Serif 4 und IBM Plex Serif. Alle sind frei lizenziert (SIL Open Font License) un
 > [!HINWEIS]
 > Vitafolio **merkt sich** Design, Dokument-Sprache, Akzentfarbe, Schriftart, Foto an oder aus und Foto-Form in Ihrem Konto.
 > Es speichert jede Änderung selbst, nach einem kurzen Moment. Sie finden Ihre Auswahl beim nächsten Besuch wieder, auch
-> nach dem Neuladen und auf einem anderen Gerät (Docker-Version). Solange noch nichts gewählt wurde, gilt Klassisch in
+> nach dem Neuladen und auf einem anderen Gerät. Solange noch nichts gewählt wurde, gilt Klassisch in
 > Navy mit Liberation Sans, mit Foto, abgerundet, und die Dokument-Sprache folgt der Sprache der Oberfläche. Klappt das
 > Speichern einmal nicht, öffnet sich eine Fehlermeldung, die Sie kopieren können. Die nächste Änderung versucht es erneut.
 > Diese Auswahl gilt für die Vorschau und den Export an dieser Stelle. Für eine einzelne Bewerbung legen Sie Design und
@@ -858,7 +1030,7 @@ Was in ein Anschreiben gehört und was nicht, steht in Abschnitt 22.7.
 Ein Knopf **Speichern** ist nicht nötig: Vitafolio speichert Ihr Anschreiben beim Tippen (Abschnitt 9.4).
 
 Ein vorhandenes Anschreiben öffnen Sie mit einem Klick auf die Karte. **Zurück zur Übersicht** bringt Sie zur Liste. Mit dem
-Papierkorb-Symbol auf der Karte löschen Sie es nach einer Rückfrage.
+roten Papierkorb-Knopf in der oberen rechten Ecke der Karte löschen Sie es nach einer Rückfrage.
 
 ## 9.2 Die Felder
 
@@ -989,7 +1161,8 @@ Wort steht ein eigenes Symbol, damit Sie beides nicht verwechseln.
 **Listenansicht:** eine Tabelle mit Stelle und Unternehmen, Standort, Status, Datum, Anschreiben und den Aktionen
 **Dossier**, **Details** und **Löschen**.
 
-Auf einer Karte öffnen Sie mit einem Klick die Details. Fahren Sie über die Karte (oder springen Sie mit der Tabulatortaste
+Auf einer Karte öffnen Sie mit einem Klick die Details. Der rote Papierkorb-Knopf in der oberen rechten Ecke der Karte löscht die
+Bewerbung nach einer Rückfrage. Fahren Sie über die Karte (oder springen Sie mit der Tabulatortaste
 hin), erscheinen zwei kleine Symbole: **Dossier ansehen** und **Dossier herunterladen**.
 
 ![Das Kanban-Board mit Kennzahlen und Suche](bilder/tracker-board.png)
@@ -1298,8 +1471,8 @@ Die Stellenanzeige gibt Vitafolio an die KI ausdrücklich als **fremden Text zur
 
 ## 11.6 KI-Zugang des Servers (für Administratoren)
 
-Im Docker-Betrieb kann ein Administrator **einen** KI-Zugang für alle Konten einrichten. Wer keinen eigenen eingerichtet hat,
-kann dann direkt damit arbeiten. Kopieren und Einfügen geht immer. Ein eigener Dienst eines Kontos hat immer Vorrang.
+Ein Administrator kann **einen** KI-Zugang für alle Konten einrichten, in der Docker-Version und im Windows-Programm. Wer keinen
+eigenen eingerichtet hat, kann dann direkt damit arbeiten. Kopieren und Einfügen geht immer. Ein eigener Dienst eines Kontos hat immer Vorrang.
 
 1. Öffnen Sie **App-Administration** und den Reiter **Einstellungen**.
 2. Suchen Sie den Bereich **KI-Zugang des Servers** (siehe Abbildung 21).
@@ -1336,9 +1509,10 @@ Adresse zu speichern, sagt Vitafolio, dass ein Administrator den Rechner eintrag
 
 # 12 Ihr Konto schützen
 
-Dieses Kapitel gilt für die Docker-Version. Im Windows-Programm gibt es kein Konto, das man schützen müsste.
+Dieses Kapitel gilt für jedes Konto, in der Docker-Version und im Windows-Programm.
 
-Öffnen Sie dazu in der Seitenleiste **Einstellungen** und dann den Reiter **Sicherheit**. Dort stehen drei Bereiche:
+Öffnen Sie dazu in der Seitenleiste **Einstellungen** (beim Administrator-Konto: **Mein Konto**) und dann den Reiter
+**Sicherheit**. Dort stehen drei Bereiche:
 „Passwort ändern“, „Zwei-Faktor-Anmeldung“ und „Angemeldete Geräte“.
 
 ## 12.1 Das Passwort ändern
@@ -1398,7 +1572,8 @@ Verlangt der Administrator die Zwei-Faktor-Anmeldung für alle (Abschnitt 14.5),
 
 Unter „Angemeldete Geräte“ steht jede Anmeldung Ihres Kontos (siehe Abbildung 24): das Gerät (zum Beispiel „Chrome ·
 Windows“), die IP-Adresse, seit wann Sie dort angemeldet sind und wann es zuletzt benutzt wurde. Ihr jetziges Gerät
-trägt die Markierung „Dieses Gerät“.
+trägt die Markierung „Dieses Gerät“. Im Windows-Programm sehen Sie hier nur die Anmeldung dieses Programmfensters. Sie endet,
+wenn Sie das Programm schließen.
 
 Erkennen Sie eine Anmeldung nicht? Beenden Sie sie:
 
@@ -1412,18 +1587,23 @@ Das Gerät ist sofort abgemeldet. Ändern Sie dann Ihr Passwort.
 ## 12.6 Passwort vergessen: der Notfall-Zugang
 
 Hat der **einzige** Administrator sein Passwort oder den Zugriff auf die Authenticator-App verloren, gibt es einen
-Notfall-Zugang. Er funktioniert nur, wenn es genau **einen** aktiven Administrator gibt. Gibt es einen zweiten, setzt dieser das
-Passwort neu (Abschnitt 14.3).
+Notfall-Zugang. Er funktioniert in der Docker-Version und im Windows-Programm, aber nur, wenn es genau **einen** aktiven
+Administrator gibt. Gibt es einen zweiten, setzt dieser das Passwort neu (Abschnitt 14.3).
+
+Der Notfall-Zugang gilt nur für das **Administrator-Konto**. Hat eine Person ihr eigenes Passwort vergessen, setzt der
+Administrator es neu (Abschnitt 14.3).
 
 Der Notfall-Zugang gibt einen Einmal-Code aus. Den Code lesen Sie aus einer Datei im Datenordner. Wer das nicht kann, kann den
-Zugang auch nicht nutzen. Das ist gewollt.
+Zugang auch nicht nutzen. Das ist gewollt. Im Windows-Programm ist der Datenordner der Ordner aus Kapitel 18
+(`%LOCALAPPDATA%\SushiFlux\Vitafolio`).
 
 1. Klicken Sie auf der Anmeldeseite auf **Passwort vergessen? (Administrator-Notfallzugang)**.
 2. Klicken Sie auf **Notfall-Code erzeugen**. Vitafolio antwortet immer gleich, egal wie viele Administratoren es
    gibt: Der Code liegt jetzt bereit, falls dieses Konto den Notfall-Zugang nutzen darf.
-3. Öffnen Sie im Datenordner des Servers die Datei `emergency-token`. Auf Unraid liegt sie zum Beispiel unter
-   `/mnt/cache/appdata/vitafolio/emergency-token`. Der Code hat 28 Zeichen in sieben Gruppen. Im Protokoll des Containers
-   steht nur, dass ein Code angefordert wurde und wo die Datei liegt, nicht der Code selbst.
+3. Öffnen Sie im Datenordner die Datei `emergency-token`. Auf Unraid liegt sie zum Beispiel unter
+   `/mnt/cache/appdata/vitafolio/emergency-token`, im Windows-Programm im Datenordner (Kapitel 18). Der Code hat 28 Zeichen in
+   sieben Gruppen. Im Protokoll (beim Container das Protokoll des Containers, beim Windows-Programm der Ordner `logs`) steht nur,
+   dass ein Code angefordert wurde und wo die Datei liegt, nicht der Code selbst.
 4. Geben Sie den Code im Feld **Notfall-Code aus der Datei emergency-token** ein.
 5. Geben Sie unter **Passwort** und **Passwort wiederholen** ein neues Passwort ein.
 6. Klicken Sie auf **Passwort zurücksetzen und 2FA deaktivieren**.
@@ -1436,7 +1616,8 @@ trägt den Vorgang ins Aktivitätsprotokoll ein. Melden Sie sich danach neu an u
 Bedarf wieder ein (Abschnitt 12.2).
 
 Sie können den Code auch erzeugen lassen, ohne die Anmeldeseite zu benutzen: Legen Sie im Datenordner eine leere Datei
-`emergency-reset` an und starten Sie den Container neu. Beim Start legt Vitafolio den Code in der Datei `emergency-token` ab.
+`emergency-reset` an und starten Sie den Container (beim Windows-Programm: das Programm) neu. Beim Start legt Vitafolio den Code
+in der Datei `emergency-token` ab.
 
 # 13 Aussehen, Sprache und Datumsformat
 
@@ -1444,10 +1625,11 @@ Sie können den Code auch erzeugen lassen, ohne die Anmeldeseite zu benutzen: Le
 
 - **Farbschema:** „Hell“ oder „Dunkel“. Beim allerersten Start entscheidet die Einstellung Ihres Computers einmal, danach gilt Ihre Wahl. Den Schalter finden Sie
   auch unten in der Seitenleiste, im Bereich mit Ihrem Namen.
-- **Sprache:** „Deutsch“ oder „English“.
+- **Sprache:** „Deutsch“ oder „English“. Beim allerersten Start richtet sich Vitafolio nach der Sprache Ihres Systems: Ist sie Deutsch,
+  startet es auf Deutsch, bei jeder anderen Sprache auf Englisch.
 - **Datumsformat:** So tippen Sie Datumsangaben ein und so zeigt Vitafolio sie an (siehe unten).
 
-Alles gilt sofort. In der Docker-Version wird Ihre Wahl auch in Ihrem Konto gespeichert und gilt dann auf jedem Gerät.
+Alles gilt sofort. Ihre Wahl wird auch in Ihrem Konto gespeichert und gilt dann auf jedem Gerät, mit dem Sie sich anmelden.
 
 ![Farbschema, Sprache und Datumsformat wählen](bilder/darstellung.png)
 
@@ -1484,12 +1666,17 @@ dieser Einstellung.
 
 # 14 App-Administration
 
-Dieses Kapitel gilt für **Administratoren** der Docker-Version. Die App-Administration enthält alles, was die ganze App für
-alle betrifft. Ihre persönlichen Einstellungen stehen getrennt davon unter „Einstellungen“. Die App-Administration finden
-Sie in der Seitenleiste. Sie hat fünf Reiter: „Benutzer“, „Einstellungen“, „Updates“ (Kapitel 16), „Aktivitätsprotokoll“ und
-„Datensicherung“ (Kapitel 15).
+Dieses Kapitel gilt für **Administratoren**, in der Docker-Version und im Windows-Programm. Die App-Administration enthält
+alles, was die ganze App für alle betrifft. Ihre persönlichen Einstellungen stehen getrennt davon unter „Mein Konto“. Die
+App-Administration finden Sie in der Seitenleiste. Sie hat fünf Reiter: „Benutzer“, „Einstellungen“, „Updates“ (Kapitel 16),
+„Aktivitätsprotokoll“ und „Datensicherung“ (Kapitel 15). In der Seitenleiste stehen sie als Unterpunkte der App-Administration.
 
-Ein Administrator verwaltet Konten und die App. Er sieht **keine Bewerbungsdaten** anderer Personen.
+Ein Administrator verwaltet Konten und die App. Er hat **keine eigenen Bewerbungsdaten** und sieht auch **keine
+Bewerbungsdaten** anderer Konten: weder Stammprofil noch Anschreiben, Bewerbungen oder Anlagen.
+
+> [!HINWEIS]
+> Eine Grenze gibt es: Eine heruntergeladene **Sicherung** enthält die Daten aller Konten. Das liegt in der Natur einer Sicherung.
+> Darum verlangt Vitafolio zum Herunterladen, Hochladen und Wiederherstellen noch einmal das Passwort (Kapitel 15).
 
 ## 14.1 Benutzer
 
@@ -1498,7 +1685,8 @@ Der Reiter „Benutzer“ zeigt alle Konten (siehe Abbildung 26) mit Name, Rolle
 
 Am Ende jeder Zeile stehen vier Symbole. Sie zeigen beim Daraufzeigen ihren Namen. Die Zahlen in der Abbildung gehören zu diesen Punkten:
 
-1. **Bearbeiten**: Anzeigename, Rolle und „Konto aktiv“ ändern.
+1. **Bearbeiten**: Anzeigename, Rolle und „Konto aktiv“ ändern. Die Rolle „Administrator“ ist bei Konten mit eigenen
+   Bewerbungsdaten gesperrt (Abschnitt 14.7).
 2. **Neues Passwort setzen**: ein neues Passwort für diese Person vergeben.
 3. **Zwei-Faktor zurücksetzen**: die Zwei-Faktor-Anmeldung dieser Person ausschalten (nur wählbar, wenn sie an ist).
 4. **Löschen**: das Konto entfernen.
@@ -1508,8 +1696,9 @@ Am Ende jeder Zeile stehen vier Symbole. Sie zeigen beim Daraufzeigen ihren Name
 ## 14.2 Einen neuen Benutzer anlegen
 
 1. Klicken Sie auf **Benutzer anlegen**.
-2. Geben Sie Benutzername, Anzeigename und Passwort ein, wie in Kapitel 5 (siehe Abbildung 27).
-3. Wählen Sie die **Rolle**: „Benutzer“ arbeitet mit den eigenen Daten. „Administrator“ verwaltet Konten und die App.
+2. Geben Sie Benutzername, Anzeigename und Passwort ein, wie in Abschnitt 5.1 (siehe Abbildung 27).
+3. Wählen Sie die **Rolle**: „Benutzer“ arbeitet mit den eigenen Bewerbungsdaten. „Administrator“ verwaltet Konten und die
+   App, hat keine eigenen Bewerbungsdaten und sieht keine fremden.
 4. Klicken Sie auf **Anlegen**.
 5. Geben Sie der Person das Passwort auf einem sicheren Weg weiter. Sie kann es danach selbst ändern (Abschnitt 12.1).
 
@@ -1537,13 +1726,15 @@ Ein Benutzername ist einmalig. Dabei spielt Groß- und Kleinschreibung keine Rol
 
 ## 14.5 Einstellungen: Zugang und KI
 
-Im Reiter „Einstellungen“ gibt es zuerst den Bereich „Zugang“ mit zwei Schaltern (siehe Abbildung 28). Jede Änderung gilt sofort
-für die ganze App und speichert sich selbst. Ein grüner Schalter mit „Ein“ ist an, ein roter mit „Aus“ ist aus.
+Im Reiter „Einstellungen“ gibt es zuerst den Bereich „Zugang“ (siehe Abbildung 28). In der Docker-Version hat er zwei Schalter, im
+Windows-Programm nur den zweiten. Jede Änderung gilt sofort für die ganze App und speichert sich selbst. Ein grüner Schalter
+mit „Ein“ ist an, ein roter mit „Aus“ ist aus.
 
-- **Registrierung offen:** Ist er an, kann sich jeder, der die Seite erreicht, ein Konto anlegen. Normalerweise bleibt er
-  **aus**. Konten legt dann der Administrator an.
+- **Registrierung offen** (nur Docker-Version): Ist er an, kann sich jeder, der die Seite erreicht, ein Konto anlegen.
+  Normalerweise bleibt er **aus**. Konten legt dann der Administrator an. Im Windows-Programm gibt es diesen Schalter nicht:
+  Dort kann man sich immer registrieren (Abschnitt 6.3).
 - **Zwei-Faktor für alle verlangen:** Ist er an, muss jeder die Zwei-Faktor-Anmeldung einrichten. Wer noch keine hat,
-  wird bei der nächsten Anmeldung durch die Einrichtung geführt und kann vorher nichts anderes tun. Vitafolio fragt zur
+  wird bei der nächsten Anmeldung durch die Einrichtung geführt und kann vorher nichts anderes tun, außer sich abzumelden. Den Knopf **Abmelden** gibt es dort in beiden Formen, auch im Windows-Programm. Vitafolio fragt zur
   Sicherheit nach („Zwei-Faktor für alle verlangen?“), bevor Sie ihn einschalten.
 
 ![Registrierung und Zwei-Faktor für alle](bilder/admin-einstellungen.png)
@@ -1551,9 +1742,10 @@ für die ganze App und speichert sich selbst. Ein grüner Schalter mit „Ein“
 Zwei Änderungen öffnen Vitafolio weiter für Fremde: die **Registrierung einzuschalten** und die **Zwei-Faktor-Pflicht
 auszuschalten**. Dazu kommt, einen KI-Server freizugeben. Bei diesen Änderungen fragt Vitafolio mit dem Fenster „Änderung bestätigen“
 noch einmal nach Ihrem **Passwort** (und, falls bei Ihnen eingeschaltet, nach dem Zwei-Faktor-Code). So kann niemand mit einer
-gestohlenen, noch angemeldeten Sitzung die Tür aufmachen. Verschärfungen fragen nicht nach.
+gestohlenen, noch angemeldeten Sitzung die Tür aufmachen. Verschärfungen fragen nicht nach. Das gilt in beiden Formen.
 
-Weiter unten stehen die Bereiche **KI-Zugang des Servers** (Abschnitt 11.6) und **Freigegebene KI-Server** (Abschnitt 11.7).
+Weiter unten steht der Bereich **KI-Zugang des Servers** (Abschnitt 11.6), in beiden Formen. In der Docker-Version folgt
+**Freigegebene KI-Server** (Abschnitt 11.7).
 
 ## 14.6 Das Aktivitätsprotokoll
 
@@ -1574,6 +1766,24 @@ IP-Adresse und auf Wunsch Details (Knopf „Anzeigen“).
 > jemanden hin, der Passwörter durchprobiert. Vitafolio bremst das automatisch (Abschnitt 19.2). Prüfen Sie, ob Ihr Server
 > aus dem Internet erreichbar sein muss.
 
+## 14.7 Administrator-Konten und Bewerbungsdaten
+
+Ein Administrator-Konto hat keine Bewerbungsdaten. Dafür gelten diese Regeln:
+
+- **Rolle ändern:** Aus einem Personenkonto wird nur dann ein Administrator-Konto, wenn es **noch keine Bewerbungsdaten** hat.
+  Als Bewerbungsdaten zählt: eine Bewerbung, ein Anschreiben, eine Anlage, ein eigener KI-Zugang oder ein Stammprofil, in dem
+  etwas eingetragen ist (Name, Kontaktdaten, Foto oder ein Baustein). Ein leeres Profil, das Vitafolio von selbst anlegt, zählt nicht.
+- **Gesperrte Rolle:** Hat ein Konto Bewerbungsdaten, ist die Rolle „Administrator“ im Fenster „Bearbeiten“ gesperrt. Zeigen
+  Sie darauf, nennt ein Hinweis den Grund: „Dieses Konto hat eigene Bewerbungsdaten und kann deshalb kein Administrator
+  werden.“
+- **Von Administrator zu Benutzer** ist jederzeit möglich, solange es noch einen anderen aktiven Administrator gibt
+  (Abschnitt 14.3).
+- **Alte Administrator-Konten:** Hat ein Administrator-Konto aus einer früheren Version Bewerbungsdaten, wird es beim nächsten
+  Start (und nach dem Wiederherstellen einer Sicherung) zu einem normalen Konto (Abschnitt 5.4).
+- **Seiten mit Bewerbungsdaten** (Stammprofil, Anschreiben, Bewerbungen, Anlagen, KI-Einstellungen) lehnt Vitafolio für ein
+  Administrator-Konto ab. Die Meldung lautet: „Administrator-Konten verwalten nur die App und haben keine eigenen
+  Bewerbungsdaten. Melden Sie sich mit einem normalen Konto an, um Bewerbungen zu bearbeiten.“
+
 # 15 Datensicherung
 
 Eine **Sicherung** ist eine Kopie Ihrer Daten. Mit ihr holen Sie Ihre Daten zurück, wenn etwas schiefgeht, zum Beispiel nach
@@ -1587,10 +1797,8 @@ Eine Sicherung ist **eine einzige Datei** (ein ZIP-Archiv). Sie enthält:
 
 Nicht enthalten ist der Ordner mit den geheimen Schlüsseln (Abschnitt 15.5).
 
-Sie finden die Datensicherung:
-
-- in der **Docker-Version** in der App-Administration (nur Administratoren), Reiter „Datensicherung“,
-- im **Windows-Programm** unter „Einstellungen“, Reiter „Datensicherung“.
+Sie finden die Datensicherung in beiden Formen an derselben Stelle: in der App-Administration (nur Administratoren), Reiter
+„Datensicherung“. Auch beim Windows-Programm melden Sie sich dafür mit dem Administrator-Konto an.
 
 Die Seite hat drei Teile: „Automatisch sichern“, „Die nächsten 7 Tage“ und „Sicherungen“.
 
@@ -1613,7 +1821,7 @@ Hier legen Sie fest, wann Vitafolio von allein sichert (siehe Abbildung 30). Die
      hinzufügen“ kommt eine Zeile dazu, mit dem Papierkorb-Symbol fällt eine weg.
 4. **Verpasste Sicherungen nachholen:** War Vitafolio zur geplanten Zeit nicht an, wird die Sicherung beim nächsten Start
    nachgeholt. Das ist besonders im Windows-Programm nützlich: Es kann nur sichern, solange es geöffnet ist.
-5. **Aufbewahrung:** Hier legen Sie fest, wie viele Sicherungen bleiben:
+5. **Aufbewahrung:** Hier legen Sie fest, wie viele **automatische** Sicherungen bleiben:
    - **Letzte Sicherungen behalten:** die neuesten 2 bis 500 (Standard **2**: die neueste und die davor).
    - **Eine pro Tag behalten (Tage):** die erste Sicherung jedes Tages, so viele Tage lang, 0 bis 3650 (Standard **0**: keine
      täglichen Kopien).
@@ -1627,6 +1835,9 @@ Was Sie wissen sollten:
   vorhandenen unangetastet.
 - **Bestehende Installationen behalten ihre Werte.** Haben Sie früher eine andere Aufbewahrung gespeichert (zum Beispiel 20 und
   60), gilt sie weiter, bis Sie sie ändern.
+- Sicherungen, die Sie **von Hand** machen („Jetzt sichern“ und „Aktuellen Stand herunterladen“), löscht Vitafolio **nie von
+  selbst**. Sie zählen bei der Aufbewahrung nicht mit und verdrängen keine automatische Sicherung. Entfernen können Sie sie nur
+  selbst mit **Löschen** (Abschnitt 15.3).
 - Die beiden Sicherheitskopien **„Vor Wiederherstellung“** und **„Vor Update“** zählen bei der Aufbewahrung nicht mit
   (Abschnitt 15.4 und Kapitel 16).
 - Eine Sicherung wird **nur behalten, wenn sich seit der letzten etwas geändert hat**. Das gilt für die Datenbank **und** für
@@ -1657,7 +1868,7 @@ Dateien. Die Arten sind:
 | Beim Start | automatisch beim Start gemacht |
 | Vor dem Beenden | automatisch beim Beenden gemacht |
 | Nach Zeitplan | automatisch nach Ihrem Zeitplan gemacht |
-| Von Hand | per Knopf „Jetzt sichern“ gemacht |
+| Von Hand | per Knopf „Jetzt sichern“ oder „Aktuellen Stand herunterladen“ gemacht. Wird nie automatisch gelöscht. |
 | Vor Wiederherstellung | die Sicherheitskopie, die Vitafolio vor jeder Wiederherstellung anlegt |
 | Vor Update | die Sicherheitskopie, die das Windows-Programm vor einem Update anlegt |
 | Hochgeladen | von Ihnen hochgeladen |
@@ -1674,8 +1885,8 @@ In jeder Zeile gibt es **Herunterladen**, **Wiederherstellen** und **Löschen**.
 ![Sicherungen: Liste und Knöpfe](bilder/sicherungen.png)
 
 **Herunterladen:** Die Datei heißt zum Beispiel `vitafolio-backup-2026-11-04-0200.zip`. Sie enthält die Daten **aller Konten**,
-auch die geschützten Passwörter. Bewahren Sie sie sicher auf. In der Docker-Version fragt Vitafolio deshalb vorher nach
-Ihrem **aktuellen Passwort** (und dem Zwei-Faktor-Code, falls bei Ihnen eingeschaltet).
+auch die geschützten Passwörter. Bewahren Sie sie sicher auf. Vitafolio fragt deshalb vorher nach Ihrem **aktuellen
+Passwort** (und dem Zwei-Faktor-Code, falls bei Ihnen eingeschaltet), auch im Windows-Programm.
 
 **Hochladen:** Sie können eine `.zip`-Sicherung hochladen, die Sie aus Vitafolio heruntergeladen haben, oder eine ältere `.db`-Datei
 aus einer früheren Version. Vitafolio prüft die Datei gründlich, bevor es sie annimmt:
@@ -1686,12 +1897,12 @@ aus einer früheren Version. Vitafolio prüft die Datei gründlich, bevor es sie
 - Es gibt eine **Obergrenze** für Größe und Zahl der Dateien. Sie legt der Betreiber fest (Voreinstellung: 16 GB und
   200 000 Dateien). Ist die Datei zu groß, nennt Vitafolio die Grenze.
 - Es sind höchstens **10 hochgeladene Sicherungen** gleichzeitig möglich. Löschen Sie bei Bedarf zuerst eine.
-- In der Docker-Version fragt Vitafolio auch hier nach Passwort und Code.
+- Vitafolio fragt auch hier nach Passwort und Code.
 
 Danach steht die Datei als „Hochgeladen“ in der Liste. Wiederhergestellt wird erst, wenn Sie es dort auslösen. Hochgeladene
 Sicherungen werden **nie automatisch gelöscht**.
 
-**Löschen:** Mit **Löschen** entfernen Sie eine einzelne Sicherung nach einer Rückfrage (in der Docker-Version mit Passwort). Das
+**Löschen:** Mit **Löschen** entfernen Sie eine einzelne Sicherung nach einer Rückfrage (mit Passwort). Das
 lässt sich nicht rückgängig machen. Die laufende App ist davon nicht betroffen.
 
 ## 15.4 Eine Sicherung wiederherstellen
@@ -1700,7 +1911,7 @@ Beim Wiederherstellen ersetzen Sie die jetzigen Daten durch den Stand einer Sich
 
 1. Klicken Sie in der Zeile der gewünschten Sicherung auf **Wiederherstellen**.
 2. Lesen Sie, was passiert (siehe Abbildung 33).
-3. Geben Sie in der Docker-Version Ihr aktuelles Passwort ein (und den Code, falls nötig).
+3. Geben Sie Ihr aktuelles Passwort ein (und den Code, falls nötig).
 4. Klicken Sie auf **Wiederherstellen**.
 
 ![Eine Sicherung wiederherstellen](bilder/wiederherstellen.png)
@@ -1712,8 +1923,10 @@ Das passiert dabei:
 - Wiederhergestellt werden die Datenbank **und** die Dateien (Fotos, Unterschriften, Anlagen, Mappen). Bei einer alten Sicherung
   „Nur Datenbank“ bleiben die vorhandenen Dateien, wie sie sind. Der Dialog sagt das dazu.
 - Alles, was nach der Sicherung entstanden ist, ist danach nicht mehr in der laufenden App.
-- In der Docker-Version werden **alle abgemeldet** und müssen sich neu anmelden. Sie landen auf der Anmeldeseite. Im
-  Windows-Programm lädt sich das Fenster neu.
+- Es werden **alle abgemeldet** und müssen sich neu anmelden, auch im Windows-Programm. Sie landen auf der Anmeldeseite.
+- Danach prüft Vitafolio die Konten wie bei jedem Start (Abschnitt 5.4). Stammt die Sicherung aus einer älteren Version und
+  enthält ein Administrator-Konto mit Bewerbungsdaten, wird es zu einem normalen Konto. Gibt es dann keinen Administrator mehr,
+  müssen Sie ihn neu einrichten.
 - Die Einstellungen der Datensicherung selbst kommen ebenfalls aus der Sicherung.
 - Die Sicherheitskopie „Vor Wiederherstellung“ bleibt erhalten, bis die Wiederherstellung **gelungen** ist. Danach wird nur die
   neueste behalten. Sie ist Ihr Rückweg.
@@ -1727,7 +1940,7 @@ dann eine Meldung, die den Namen der Sicherheitskopie nennt. Einzelheiten stehen
 
 Eine Sicherungsdatei enthält Ihre Daten, aber **nicht die geheimen Schlüssel** im Unterordner `keys` des Datenordners. Das ist
 Absicht: So liegen die Schlüssel nie in derselben Datei wie die damit verschlüsselten Werte, und wer eine Sicherung in die Hände
-bekommt, kann diese Werte nicht lesen. Es betrifft zwei Dinge der Docker-Version:
+bekommt, kann diese Werte nicht lesen. Es betrifft zwei Dinge:
 
 - die **Zwei-Faktor-Anmeldung**,
 - gespeicherte **KI-Schlüssel** (API-Keys).
@@ -1751,74 +1964,130 @@ Im **Sicherungsordner**, den Sie in Abbildung 31 sehen. Er hat Unterordner: `rec
 (je eine pro Tag) und `uploaded` (hochgeladene). Die Dateien heißen zum Beispiel `app-20261104-020000-scheduled.zip`
 (Datum, Uhrzeit, Art). Ältere Sicherungen aus früheren Versionen enden auf `.db`.
 
-Vitafolio löscht beim Aufräumen nur Dateien mit diesem Namensmuster. Alles andere im Ordner lässt es in Ruhe. Die
+Vitafolio löscht beim Aufräumen nur automatische Sicherungen mit diesem Namensmuster. Von Hand gemachte Sicherungen und alles andere
+im Ordner lässt es in Ruhe. Die
 Sicherheitskopien „Vor Wiederherstellung“ und „Vor Update“ stehen außerhalb der Aufbewahrung: Sie zählen nicht mit und werden nicht
 beim normalen Aufräumen gelöscht. Von jeder Art bleibt nur die neueste. Wollen Sie eine Sicherung dauerhaft behalten, laden Sie sie
 herunter und legen Sie sie an einem anderen Ort ab.
 
 # 16 Updates und Neuigkeiten
 
-Vitafolio sagt Ihnen, wenn es eine neue Version gibt. Wie Sie sie installieren, hängt davon ab, wie Sie Vitafolio benutzen.
+Vitafolio sagt Ihnen, wenn es eine neue Version gibt. Wie Sie sie installieren, hängt davon ab, wie Sie Vitafolio benutzen. Den
+Update-Hinweis sehen nur **Administratoren**. Personenkonten sehen nur die Versionsnummer.
 
 | | Windows-Programm | Docker-Version |
 |---|---|---|
-| Wer sieht den Hinweis? | die Person am PC | Administratoren |
-| Wo steht die Update-Seite? | Einstellungen, Reiter „Updates“ | App-Administration, Reiter „Updates“ |
-| Installation | mit einem Klick, Vitafolio erledigt den Rest | von Hand, mit den Schritten auf der Update-Seite |
+| Wer sieht den Hinweis? | Administratoren | Administratoren |
+| Wo steht der Hinweis? | am Info-Symbol in der Seitenleiste und als Karte auf der Seite „Über“ (Abschnitt 17.2) | ebenso |
+| Wo stellen Sie das Suchen ein? | App-Administration, Reiter „Updates“ | ebenso |
+| Installation | Vitafolio lädt das Update selbst im Hintergrund. Den Neustart lösen Sie mit einem Klick aus. | von Hand, mit den Schritten im Update-Fenster |
 
 ## 16.1 Nach Updates suchen
 
-Vitafolio fragt bei jedem Start bei GitHub nach (dem Ort, an dem das Projekt seine Versionen veröffentlicht), ob es eine neuere
-Version gibt. Zusätzlich können Sie jederzeit selbst suchen:
+Vitafolio fragt bei GitHub (dem Ort, an dem das Projekt seine Versionen veröffentlicht) nach, ob es eine neuere Version gibt. Wann es
+das von selbst tut, stellen Sie ein (siehe „Automatisch nach Updates suchen“ weiter unten). Zusätzlich können Sie jederzeit selbst
+suchen:
 
-1. Öffnen Sie die Update-Seite (siehe Abbildung 34): im Windows-Programm **Einstellungen**, Reiter **Updates**, in der
-   Docker-Version **App-Administration**, Reiter **Updates**.
-2. Klicken Sie auf **Nach Updates suchen**.
-3. Lesen Sie das Ergebnis unter dem Knopf.
+1. Melden Sie sich als Administrator an.
+2. Klicken Sie unten in der Seitenleiste auf das **Info-Symbol**. Es öffnet die Seite „Über“. Oben steht die **Update-Karte** (siehe
+   Abbildung 36).
+3. Klicken Sie in der Karte auf **Nach Updates suchen**.
+4. Lesen Sie in der Karte das Ergebnis.
 
-Die Seite zeigt die **installierte Version** und, wann zuletzt geprüft wurde. Das Ergebnis lautet:
+Die Karte bleibt immer an ihrem Platz und behält immer ihre Größe. Sie sagt, wo das Update steht:
 
-- **„Sie nutzen die neueste Version dieses Kanals.“** Es gibt nichts zu tun.
-- **„Neues Update verfügbar“** mit der Versionsnummer, dem Veröffentlichungsdatum und den Versionshinweisen. Mit **Versionshinweise
-  auf GitHub ansehen** öffnen Sie die ausführliche Seite im Browser.
-- Eine **Fehlermeldung**, wenn GitHub nicht erreichbar war. Sie steht vollständig da und lässt sich kopieren.
+| Die Karte sagt | Das bedeutet | Was Sie tun können |
+|---|---|---|
+| **Noch nicht nach Updates gesucht** | Seit dem Start wurde noch nicht gesucht. | **Nach Updates suchen** |
+| **Sie nutzen die neueste Version** | Es gibt nichts zu tun. Darunter steht, wann zuletzt geprüft wurde. | – |
+| **Update verfügbar** mit der Versionsnummer | Eine neuere Version ist da. | **Details** öffnet das Update-Fenster (siehe unten). |
+| **Update wird geladen** mit Prozentzahl | Nur Windows: Vitafolio lädt das Update und prüft es. Sie können weiterarbeiten. | **Fortschritt anzeigen** |
+| **Update bereit** | Nur Windows: Das Update ist geladen und geprüft. | **Jetzt neu starten** (Abschnitt 16.2) |
+| **Wird beim Beenden installiert** | Nur Windows: Sie haben das Update für das Schließen des Programms vorgemerkt. | **Vormerkung aufheben** |
+| **Programm wird neu gestartet** | Nur Windows: Die Daten werden gesichert, dann wird installiert. | warten |
+| **Download fehlgeschlagen** | Das Update konnte nicht geladen werden. Ihre Version und Ihre Daten sind unverändert. | **Erneut versuchen** |
+| **Update-Suche fehlgeschlagen** | Die letzte Suche, die Sie selbst gestartet haben, ist fehlgeschlagen. | **Details** zeigt den Grund. |
 
-Gibt es ein Update, erscheint zusätzlich in der Seitenleiste unter den Menüpunkten eine Zeile **Update verfügbar** mit der Versionsnummer. Sie hat eine blaue Linie am linken Rand. Der
-Reiter „Updates“ trägt die Markierung „Neu“. Diese Zeile sehen nur Personen, die Updates verwalten dürfen: im Windows-Programm
-Sie selbst, in der Docker-Version die Administratoren.
+Eine Entwicklungsversion sucht nie nach Updates.
 
-Das Suchen per Knopf ist auf einmal alle 30 Sekunden begrenzt. Klicken Sie öfter, zeigt Vitafolio das letzte Ergebnis noch einmal
-und sagt das dazu. Eine Entwicklungsversion sucht nie nach Updates.
+**Das Info-Symbol zeigt den Stand auch von jeder anderen Seite aus.** Als Administrator sehen Sie daran oben rechts ein kleines
+Zeichen:
 
-![Die Update-Seite mit Kanalwahl](bilder/updates.png)
+- ein **Punkt:** Ein Update ist verfügbar.
+- ein **Ring, der sich füllt:** Das Update wird geladen.
+- ein **Haken im Kreis:** Das Update ist bereit (auch während es installiert wird).
+- ein **leerer Ring:** Das Update wird beim Beenden installiert.
+- ein **Warndreieck:** Der Download oder die Suche ist fehlgeschlagen.
+
+Zeigen Sie mit der Maus auf das Symbol, steht der Zustand in Worten daneben, zum Beispiel „Info · Update verfügbar“. Ohne Zeichen gibt
+es nichts zu tun. Personenkonten sehen nie ein Zeichen.
+
+Das Suchen per Knopf ist auf einmal alle 30 Sekunden begrenzt. Klicken Sie öfter, zeigt Vitafolio das letzte Ergebnis noch einmal.
+Schlägt eine Suche fehl, zum Beispiel weil GitHub nicht erreichbar ist, zeigt Vitafolio die vollständige Meldung in einem Fenster.
+Sie lässt sich kopieren.
+
+**Automatisch nach Updates suchen.** Öffnen Sie **App-Administration**, Reiter **Updates** (siehe Abbildung 34). Oben stehen die
+installierte Version mit ihrem Kanal, der Zeitpunkt der letzten Prüfung und der Knopf **Jetzt nach Updates suchen**. Darunter stellen
+Sie ein, wann Vitafolio von selbst sucht:
+
+| Auswahl | Das Programm sucht … |
+|---|---|
+| **Bei jedem Programmstart** (Voreinstellung) | beim Start und danach alle paar Stunden, solange es läuft |
+| **Täglich** | höchstens einmal am Tag, auch über einen Neustart hinweg |
+| **Wöchentlich** | höchstens einmal in der Woche, auch über einen Neustart hinweg |
+| **Nur von Hand** | nie von selbst. Ein Update wird erst gefunden, wenn Sie nach Updates suchen. |
+
+Das Suchen von Hand funktioniert in jeder Einstellung. Ob ein Update bereitsteht und wie es installiert wird, steht nicht auf dieser
+Seite, sondern auf der Seite „Über“. Ein Link führt dorthin.
+
+![Die Update-Einstellungen in der App-Administration](bilder/updates.png)
+
+**Das Update-Fenster.** Es öffnet sich **nur aus der Karte**, also nur, wenn es ein Update gibt: mit **Details** oder **Fortschritt
+anzeigen**. Es zeigt die installierte und die neue Version nebeneinander, jeweils mit der Marke ihres Kanals, dazu die Größe des
+Downloads und das Veröffentlichungsdatum, den Fortschritt und was in der neuen Version neu ist. **Alle Änderungen anzeigen** öffnet
+den ganzen Verlauf (Abschnitt 16.5). Mit **Versionshinweise auf GitHub ansehen** öffnen Sie die ausführliche Seite im Browser. Mit
+**Später** schließen Sie das Fenster. Ein laufender Download geht dabei weiter.
 
 ## 16.2 Windows: Update mit einem Klick
 
-Das Windows-Programm installiert ein Update **nie von allein**. Es wartet auf Ihren Klick. So gehen Sie vor:
+Das Windows-Programm lädt ein gefundenes Update **von selbst im Hintergrund** herunter und prüft es. Installiert wird es aber **nie
+von allein**: Das lösen Sie aus. Melden Sie sich dafür mit dem Administrator-Konto an. So läuft es ab:
 
-1. Klicken Sie auf die Zeile **Update verfügbar** in der Seitenleiste oder auf der Update-Seite auf **Update installieren**.
-2. Lesen Sie die Frage „Update auf … installieren?“. Sie erklärt, was gleich passiert.
-3. Haben Sie noch Eingaben, die nicht gespeichert sind, warnt Vitafolio ausdrücklich. Eingaben in einem offenen Fenster gehen beim Neustart
-   verloren. Eingaben, bei denen „Nicht gespeichert“ steht (Abschnitt 8.2), bleiben als Kopie auf diesem Rechner und sind nach dem Neustart
-   wieder da. Wollen Sie sichergehen, brechen Sie ab und warten Sie, bis die Anzeige „Gespeichert“ zeigt.
-4. Klicken Sie auf **Installieren**.
+1. Vitafolio findet ein Update. Die Karte zeigt „Update verfügbar“ und gleich darauf „Update wird geladen“. Sie können weiterarbeiten.
+2. Vitafolio vergleicht den Fingerabdruck (die Prüfsumme) des Pakets mit dem veröffentlichten. Stimmt er nicht, wird nichts
+   installiert.
+3. Die Karte zeigt „Update bereit“. Jetzt haben Sie zwei Möglichkeiten:
+   - **Jetzt neu starten:** Vitafolio legt zuerst eine Sicherung Ihrer Daten an. Sie heißt „Vor Update“ (siehe Kapitel 15). Misslingt
+     sie, wird nicht installiert und das Update bleibt bereit. Danach schließt sich Vitafolio, die neue Version wird eingespielt und
+     startet.
+   - **Beim Beenden installieren** (im Update-Fenster): Vitafolio merkt das Update vor. Schließen Sie das Programm irgendwann, legt es
+     zuerst die Sicherung an und installiert dann. Mit **Vormerkung aufheben** nehmen Sie das zurück. Wird die Sicherung beim Schließen
+     nicht rechtzeitig fertig, installiert Vitafolio nichts. Beim nächsten Start steht ein Hinweis: „Das beim Beenden vorgemerkte
+     Update wurde nicht installiert, weil die Sicherung vor dem Update nicht fertig wurde. Ihre Version und Ihre Daten sind
+     unverändert. Das Update wird Ihnen erneut angeboten.“ Danach können Sie es noch einmal wählen.
 
-Danach arbeitet Vitafolio drei Schritte ab und zeigt sie in einem Fenster:
+Erscheint eine **neuere Version**, während ein Update bereitliegt oder vorgemerkt ist, verwirft Vitafolio das bereitliegende Paket
+und lädt die neuere Version. Fällt das Angebot ganz weg, zum Beispiel weil Sie den Kanal gewechselt haben, nimmt Vitafolio auch
+die Vormerkung zurück. Das Update-Fenster nennt immer die Version, die **Jetzt neu starten** wirklich einspielt, und zeigt die
+Änderungen genau dieser Version.
 
-1. **Update herunterladen und prüfen.** Vitafolio vergleicht den Fingerabdruck (die Prüfsumme) des Pakets mit dem
-   veröffentlichten. Stimmt er nicht, wird nichts installiert.
-2. **Sicherung der Daten anlegen.** Sie heißt „Vor Update“ (siehe Kapitel 15). Misslingt sie, wird nicht installiert.
-3. **Programm schließen und neu starten.** Vitafolio beendet sich, die neue Version wird eingespielt und startet.
+Schließen Sie das Programm in dieser Zeit nicht selbst. Ihre Daten bleiben bei der neuen Version erhalten. Nach dem Neustart
+melden Sie sich neu an, denn eine Anmeldung gilt nur bis zum Schließen des Programms (Abschnitt 6.5).
 
-Schließen Sie das Programm in dieser Zeit nicht selbst. Ihre Daten bleiben bei der neuen Version erhalten.
+**Die Frage vor dem Neustart.** Vitafolio fragt nach **nur dann**, wenn Eingaben verloren gehen könnten. Das Fenster heißt „Es gibt
+ungespeicherte Eingaben“. Eingaben in einem offenen Fenster gehen beim Neustart verloren. Eingaben, bei denen „Nicht gespeichert“ steht
+(Abschnitt 8.2), bleiben als Kopie auf diesem Rechner und sind nach dem Neustart wieder da. Es gibt drei Knöpfe: **Abbrechen** (er ist
+vorgewählt), **Beim Beenden installieren** und **Verwerfen und neu starten**. Ist nichts ungespeichert, fragt Vitafolio nicht und
+startet gleich neu.
 
-**Wenn etwas schiefgeht,** zeigt Vitafolio das Fenster „Update fehlgeschlagen“ mit der vollständigen Meldung und einem Knopf zum
-Kopieren. Ihre installierte Version und Ihre Daten sind dann unverändert. Mit **Noch einmal versuchen** starten Sie neu. Eine
-ältere Version wird nie installiert.
+**Wenn etwas schiefgeht,** zeigt die Karte „Download fehlgeschlagen“. Mit **Details** sehen Sie die vollständige Meldung und können
+sie kopieren. Ihre installierte Version und Ihre Daten sind dann unverändert. Mit **Erneut versuchen** starten Sie den Download noch
+einmal, und auch die nächste Suche versucht es von selbst. Eine ältere Version wird nie installiert.
 
 Vitafolio verweigert die Installation zum Beispiel, wenn gerade eine Sicherung läuft oder wiederhergestellt wird. Warten Sie
-dann kurz. Wurde das Programm nicht mit dem Setup-Programm installiert, kann es sich nicht selbst aktualisieren. Dann lädt man
-die neueste Version von der Seite der Veröffentlichungen und führt das Setup aus (Abschnitt 3.2).
+dann kurz. Wurde das Programm nicht mit dem Setup-Programm installiert, kann es sich nicht selbst aktualisieren. Das Update-Fenster
+sagt das dann und verweist auf die Seite der Veröffentlichungen. Dort laden Sie die neueste Version und führen das Setup aus
+(Abschnitt 3.2).
 
 > [!HINWEIS]
 > Das Programm ist noch nicht digital signiert. Darum kann Windows beim ersten Start einer neuen Version wieder die
@@ -1826,7 +2095,9 @@ die neueste Version von der Seite der Veröffentlichungen und führt das Setup a
 
 ## 16.3 Docker, Unraid und NAS: von Hand aktualisieren
 
-Auf einem Server aktualisieren Sie den **Container**, nicht die App selbst. Vitafolio zeigt Ihnen die Schritte auf der Update-Seite:
+Auf einem Server aktualisieren Sie den **Container**, nicht die App selbst. Die Karte sagt „Update verfügbar“ und weist darauf hin,
+dass Sie das Update selbst installieren. **Details** öffnet das Update-Fenster mit den Schritten. Dieselben Schritte stehen in der
+App-Administration, Reiter **Updates**, unter „Aktualisierung des Docker-Containers“:
 
 **Auf Unraid:**
 
@@ -1837,7 +2108,7 @@ Auf einem Server aktualisieren Sie den **Container**, nicht die App selbst. Vita
 **Mit Docker Compose:** Geben Sie in dem Ordner mit der Compose-Datei `docker compose pull` ein und danach `docker compose up -d`.
 
 **Mit Docker allgemein:** Laden Sie das neue Paket mit dem Befehl, den die Update-Seite anzeigt. Er sieht so aus:
-`docker pull ghcr.io/sushiflux-development/vitafolio:latest`. Neben dem Befehl steht ein Knopf zum Kopieren. Erstellen Sie den Container danach
+`docker pull ghcr.io/sushiflux/vitafolio:latest`. Neben dem Befehl steht ein Knopf zum Kopieren. Erstellen Sie den Container danach
 neu.
 
 > [!TIPP]
@@ -1846,7 +2117,8 @@ neu.
 
 ## 16.4 Die Update-Kanäle
 
-Ein **Kanal** legt fest, welche Art von Versionen Ihnen angeboten wird. Sie wählen ihn unten auf der Update-Seite unter **Update-Kanal**.
+Ein **Kanal** legt fest, welche Art von Versionen Ihnen angeboten wird. Im Windows-Programm wählen Sie ihn in der App-Administration,
+Reiter **Updates**, unter **Update-Kanal**. In der Docker-Version zeigt dieselbe Stelle den Kanal nur an (siehe unten).
 
 | Kanal | Sie bekommen | Docker-Image-Kennung |
 |---|---|---|
@@ -1862,22 +2134,29 @@ Läuft schon eine Beta oder ein Nightly, bleiben Sie in diesem Kanal, bis Sie et
 Versionen nicht aus Versehen hinaus. Eine Beta erkennen Sie am **β**, ein Nightly am **α** in der Versionsanzeige (Abschnitt 17.2).
 
 > [!WARNUNG]
-> Bei Docker und Unraid reicht die Wahl auf der Update-Seite **nicht**. Sie bestimmt nur, welche Hinweise Sie sehen. Welche Version
-> Docker herunterlädt, bestimmt die Kennung am Ende des Image-Namens, zum Beispiel `ghcr.io/sushiflux-development/vitafolio:beta`. Tragen Sie
-> sie in Unraid unter **Edit** im Feld **Repository** ein (oder in der Compose-Datei hinter `image:`). Die Update-Seite nennt die
-> Kennung, die zu Ihrem Kanal gehört. Das Windows-Programm lädt das Paket des gewählten Kanals selbst.
+> Bei Docker und Unraid lässt sich der Kanal in der App **nicht** wählen. Die Seite zeigt nur den Kanal an, zu dem Ihr Container gehört,
+> samt Image-Name. Welche Version Docker herunterlädt, bestimmt die Kennung am Ende des Image-Namens, zum Beispiel
+> `ghcr.io/sushiflux/vitafolio:beta`. Wollen Sie den Kanal wechseln, tragen Sie eine andere Kennung ein: in Unraid unter **Edit** im
+> Feld **Repository**, bei Docker Compose in der Compose-Datei hinter `image:`. Das Windows-Programm lädt das Paket des gewählten Kanals
+> selbst.
 
 ## 16.5 „Was ist neu“
 
 Nach einem Update zeigt Vitafolio beim ersten Start ein Fenster **Neu in …** mit dem, was sich geändert hat (siehe Abbildung 35).
-Die Hinweise sind nach Neu, Geändert, Behoben, Sicherheit und Ähnlichem gegliedert.
+Die Hinweise sind nach **Bereichen der App** gegliedert, zum Beispiel nach Stammprofil, Bewerbungen oder Datensicherung. Vor jeder
+Zeile steht eine farbige Marke mit der Art der Änderung: Neu, Geändert, Behoben, Sicherheit, Entfernt oder Veraltet. Kleine
+allgemeine Verbesserungen stehen zuletzt unter „Allgemein“. Administratoren sehen zusätzlich einen Block **Für Administratoren** mit
+Zeilen, die nur die Verwaltung der App betreffen. Personenkonten sehen diese Zeilen nicht.
 
 - Schließen Sie das Fenster mit **Verstanden**. Es kommt für diese Version nicht wieder.
-- In der Docker-Version gilt das für jedes Konto einzeln.
+- Das gilt für jedes Konto einzeln.
 - Das Fenster erscheint **nicht** bei der Erstinstallation, bei einem neuen Konto, bei Entwicklungsversionen und wenn es zu
-  Ihrer Version keine Hinweise gibt.
-- Später lesen Sie die Hinweise jederzeit nach: auf der Update-Seite mit **Neuerungen dieser Version** oder unter
-  „Über“ (Abschnitt 17.2).
+  Ihrer Version keine Hinweise gibt. Gibt es nur allgemeine Kleinigkeiten, öffnet es sich auch nicht von selbst.
+- **Alle Änderungen anzeigen** im Fenster öffnet den ganzen Verlauf Ihres Kanals, die neueste Version zuerst. Er liegt dem Programm
+  bei und funktioniert deshalb auch ohne Internet.
+- Später lesen Sie die Hinweise jederzeit nach: auf der Seite „Über“ (Abschnitt 17.2). Als Administrator klicken Sie dort auf **Was ist
+  neu anzeigen**, mit einem Personenkonto auf **Neuerungen dieser Version**. Auch in der App-Administration, Reiter **Updates**, gibt
+  es den Knopf **Neuerungen dieser Version**.
 
 ![Das Fenster „Neu in …“ nach einem Update](bilder/neuerungen.png)
 
@@ -1888,27 +2167,34 @@ Die Hinweise sind nach Neu, Geändert, Behoben, Sicherheit und Ähnlichem geglie
 Dieses Handbuch liegt Vitafolio bei. Sie lesen es, ohne die App zu verlassen:
 
 1. Klicken Sie in der Seitenleiste auf **Handbuch**.
-2. Das Handbuch öffnet sich als PDF in einem Fenster, in der Sprache der Oberfläche. Mit der Umschaltung unten wechseln Sie
-   zwischen **Deutsch** und **English**.
-3. Mit **In neuem Tab öffnen** und **Herunterladen** nehmen Sie es mit.
+2. Das Handbuch öffnet sich in einem Fenster als Seite in den Farben der App, in der Sprache der Oberfläche. Mit der Umschaltung
+   unten links wechseln Sie zwischen **Deutsch** und **English**.
+3. Mit **Als PDF herunterladen** nehmen Sie es als Datei mit. Der Knopf ist grau, wenn die PDF-Datei in dieser Sprache nicht beiliegt.
+4. Mit **Schließen** kehren Sie zur App zurück.
 
-Fehlt das Handbuch in Ihrer Installation, sagt Vitafolio das und verweist auf die Seite der Veröffentlichungen. Dort finden
-Sie es als Datei.
+Außerdem hat jede Seite oben rechts zwei Knöpfe. Das **Buch** (**Handbuch zu dieser Seite**) öffnet das Handbuch gleich bei dem Abschnitt, der zur geöffneten Seite gehört. Das **Fragezeichen** (**Hinweise zu dieser Seite**) zeigt die Hinweise der Seite noch einmal (Abschnitt 17.4).
+
+Das Handbuch im Fenster ist derselbe Text wie die PDF-Datei. Fehlt das Handbuch in der gewählten Sprache in Ihrer Installation,
+schreibt Vitafolio „Das Handbuch ist in diesem Programm nicht enthalten“ und verweist auf die Seite der Veröffentlichungen. Dort
+finden Sie es als Datei.
 
 ## 17.2 Über Vitafolio: Version, Lizenz und Quellcode
 
-Die Seite **Über** finden Sie in den **Einstellungen**, Reiter **Über**. Auch das Info-Symbol unten in der Seitenleiste führt dorthin. Zeigen Sie darauf, nennt
-ein kleiner Text die Versionsnummer. Die Seite nennt (siehe Abbildung 36):
+**Über** ist eine Seite für sich. Sie öffnen sie mit dem **Info-Symbol** unten in der Seitenleiste. Es steht im Bereich mit Ihrem
+Namen, neben dem Knopf „Abmelden“. Zeigen Sie darauf, nennt ein kleiner Text die Versionsnummer. Die Seite nennt (siehe Abbildung 36):
 
+- **Update-Karte** (nur für Administratoren, ganz oben): Sie zeigt, ob es ein Update gibt, und bietet **Nach Updates suchen** (Kapitel 16).
+  Darunter stehen die Links **Was ist neu anzeigen** und **Einstellungen für Updates**.
 - **Version:** zum Beispiel `v2026.11.12.13.557`. Das sind Jahr, Monat und die laufende Nummer, danach zwei Zähler. Steht dahinter ein **β**,
   ist es eine Beta, bei einem **α** ein Nightly. Eine fertige Version hat kein Zeichen. Ein Entwicklungsstand trägt `</>`.
 - **Lizenz:** Vitafolio ist freie Software unter der **AGPL-3.0**. Sie dürfen den Quellcode lesen, ändern und weitergeben. Gibt
   jemand eine geänderte Fassung als Dienst weiter, muss er auch deren Quellcode anbieten.
 - **Quellcode:** ein Link zur öffentlichen Seite des Projekts auf GitHub.
-- Knöpfe für **Neuerungen dieser Version** (Abschnitt 16.5) und **Handbuch öffnen** (Abschnitt 17.1).
+- Knöpfe für **Neuerungen dieser Version** (Abschnitt 16.5; Administratoren haben dafür den Link **Was ist neu anzeigen** oben) und
+  **Handbuch öffnen** (Abschnitt 17.1).
 - Darunter die Zeile „Mit ♥ gemacht“.
 
-![Die Seite „Über“ mit Version, Lizenz und Quellcode](bilder/ueber.png)
+![Die Update-Karte auf der Seite „Über“](bilder/ueber.png)
 
 ## 17.3 Verwendete Komponenten
 
@@ -1923,7 +2209,8 @@ Vitafolio erklärt sich beim Benutzen selbst, in zwei Stufen. Beide sind freiwil
 **Die Einführung.** Beim ersten Start zeigt Vitafolio ein kleines Fenster „Willkommen bei Vitafolio“ mit sechs Schritten: was Vitafolio ist, das
 Stammprofil, das Anschreiben, Bewerbungen und Mappe, der Ratgeber und die Hilfe. Mit **Weiter** und **Zurück** wechseln Sie die Schritte, **Überspringen** schließt die
 Einführung. Auf manchen Schritten führen Knöpfe weiter, zum Beispiel **Zum Stammprofil** oder **Handbuch öffnen**. Sie öffnet sich erst, wenn kein anderes
-Fenster (zum Beispiel „Neu in …“) offen ist.
+Fenster (zum Beispiel „Neu in …“) offen ist. Ein Administrator-Konto bekommt die Einführung nicht, denn sie stellt die Seiten mit
+Bewerbungsdaten vor. Auf den Seiten der App-Administration zeigt Vitafolio ihm stattdessen Hinweise.
 
 **Die Hinweise.** Bei jedem ersten Besuch einer Seite zeigt Vitafolio kleine Karten direkt an den Bedienelementen, zum Beispiel an den Bereichen des
 Stammprofils, an der Design-Auswahl oder an der Liste der Bewerbungen. Eine Karte sagt „Hinweis 2 von 4“ und erklärt ein Bedienelement. Mit **Weiter**
@@ -1932,8 +2219,8 @@ gehen Sie zum nächsten, mit **Ausblenden** schließen Sie alle. Auf der Karte s
 Bedienelement, das gerade nicht auf der Seite steht (zum Beispiel eine Liste ohne Einträge), wird übersprungen. In den Assistenten gibt es keine Hinweise, weil Sie dort
 mitten in einer Aufgabe sind.
 
-**Hilfe zu dieser Seite.** In der Seitenleiste, unter **Handbuch**, steht der Knopf **Hilfe zu dieser Seite**. Er zeigt die Hinweise der offenen Seite noch einmal.
-Auf einer Seite ohne Hinweise startet er die Einführung.
+**Hinweise zu dieser Seite.** Oben rechts auf jeder Seite steht neben dem Buch das **Fragezeichen** (**Hinweise zu dieser Seite**). Es zeigt die Hinweise der offenen Seite noch einmal.
+Mit einem Personenkonto startet es auf einer Seite ohne Hinweise die Einführung. Ein Administrator-Konto hat keine Einführung, und jede Seite, die es erreicht, hat eigene Hinweise.
 
 **Verschieben.** Verdeckt eine Karte etwas, das Sie sehen wollen, schieben Sie sie weg. Fassen Sie sie mit der Maus am Kopf und ziehen Sie. Ohne Maus
 geht es mit den **Pfeiltasten** am Griff im Kopf der Karte (die Pfeiltasten bewegen in kleinen Schritten, mit gedrückter Umschalttaste in größeren). Das gilt für die Hinweiskarten und für das
@@ -1949,19 +2236,28 @@ oder in einem anderen Browser beginnt die Einführung noch einmal.
 
 Das Windows-Programm unterscheidet sich in diesen Punkten von der Docker-Version:
 
-- **Keine Anmeldung.** Das Windows-Konto schützt Ihre Daten. Wer an Ihrem Windows-Konto sitzt, kann Vitafolio öffnen.
-  In der Seitenleiste steht „Lokales Konto“. Als Anzeigename verwendet Vitafolio Ihren Windows-Benutzernamen.
-- **Kein Abmelden, keine Benutzer, kein Protokoll, keine Zwei-Faktor-Anmeldung.** Es gibt auch keine App-Administration.
-- **Die Einstellungen** haben vier Reiter: „Darstellung“, „Updates“ (Kapitel 16), „Datensicherung“ (Kapitel 15) und „Über“
-  (Kapitel 17).
-- **Die Datensicherung** funktioniert wie in Kapitel 15, aber **ohne Passwort-Abfrage**. Sie läuft nur, solange das Programm
-  geöffnet ist. Verpasstes holt es beim nächsten Start nach, wenn Sie das nicht ausgeschaltet haben.
-- **Updates** installiert das Programm auf Ihren Klick (Abschnitt 16.2).
+- **Konten wie in der Docker-Version.** Jede Person hat ein eigenes Konto mit Passwort, dazu gibt es einen Administrator
+  mit dem festen Benutzernamen „Administrator“ (Kapitel 5). Zwei-Faktor-Anmeldung, Benutzerverwaltung und Aktivitätsprotokoll
+  gibt es auch hier (Kapitel 12 und 14).
+- **Die Anmeldung endet mit dem Programm.** Schließen Sie Vitafolio, sind alle abgemeldet. Beim nächsten Start melden Sie sich
+  neu an (Abschnitt 6.5). Abmelden können Sie sich auch von Hand (Abschnitt 6.4).
+- **Registrieren geht immer.** Auf der Anmeldeseite können sich weitere Personen am selben PC ein Konto anlegen. Einen
+  Schalter dafür gibt es nicht (Abschnitt 6.3).
+- **Die App-Administration** gibt es im Windows-Programm wie in der Docker-Version (Kapitel 14), nur ohne „Registrierung offen“
+  und ohne „Freigegebene KI-Server“. Updates (Kapitel 16) und Datensicherung (Kapitel 15) stehen dort, nicht mehr in den
+  Einstellungen. Die Einstellungen haben zwei Reiter: „Darstellung“ und „Sicherheit“. Die Seite „Über“ öffnen Sie mit dem Info-Symbol
+  unten in der Seitenleiste (Abschnitt 17.2).
+- **Die Datensicherung** funktioniert wie in Kapitel 15. Auch hier fragt Vitafolio vor dem Herunterladen, Hochladen,
+  Löschen und Wiederherstellen nach dem Passwort. Sie läuft nur, solange das Programm geöffnet ist. Verpasstes holt es beim
+  nächsten Start nach, wenn Sie das nicht ausgeschaltet haben.
+- **Updates** lädt das Programm von selbst im Hintergrund. Installiert werden sie auf den Klick eines Administrators (Abschnitt 16.2).
 - **Beenden:** Wenn Sie das Fenster schließen, sehen Sie kurz „Wird beendet – die Datensicherung läuft …“. Warten Sie, bis
   das Fenster verschwindet. Dabei wird noch einmal gesichert. Fährt Windows herunter, während Vitafolio offen ist,
   wartet das Programm nur kurz (höchstens 5 Sekunden) auf diese letzte Sicherung.
-- **Nur Ihr PC:** Das Programm ist von keinem anderen Gerät im Netzwerk erreichbar. Andere Programme auf Ihrem PC können
-  nicht auf Ihre Daten zugreifen.
+- **Nur Ihr PC, nur das Programmfenster:** Das Programm ist von keinem anderen Gerät im Netzwerk erreichbar. Auch andere
+  Programme und andere Windows-Benutzer auf demselben PC kommen weder an die Anmeldung noch an die Einrichtung, denn nur das
+  Fenster von Vitafolio selbst darf mit dem Programm sprechen. Rufen Sie die Adresse des Programms in einem normalen Browser
+  auf, lehnt es ab (Abschnitt 19.4).
 - **KI-Adressen:** Hier darf jede Adresse eingetragen werden, auch `localhost` für Ollama oder LM Studio auf demselben PC
   (Abschnitt 11.2).
 - **Links:** Ein Link auf eine andere Webseite öffnet sich im Standardbrowser, nicht im Programmfenster.
@@ -1969,20 +2265,21 @@ Das Windows-Programm unterscheidet sich in diesen Punkten von der Docker-Version
 
 **Wo liegen Ihre Daten?** In einem Ordner auf Ihrem PC:
 
-`%LOCALAPPDATA%\SushiFlux Development\Vitafolio`
+`%LOCALAPPDATA%\SushiFlux\Vitafolio`
 
 Dieser Ordner liegt **getrennt vom Programm**. Deshalb bleiben Ihre Daten beim Deinstallieren und beim Neuinstallieren
-erhalten. Frühere Testversionen legten ihn unter `%LOCALAPPDATA%\SushiFlux Develop\Vitafolio` an. Findet das Programm beim ersten
-Start dort Daten und noch keinen neuen Ordner, **zieht es den alten Ordner selbst um**. Sie müssen nichts tun. Gibt es beide Ordner,
-benutzt es den neuen und lässt den alten unverändert. Misslingt das Umziehen, arbeitet es vorerst mit dem alten Ordner und meldet das.
+erhalten. Frühere Testversionen legten ihn unter `%LOCALAPPDATA%\SushiFlux Develop\Vitafolio` oder
+`%LOCALAPPDATA%\SushiFlux Development\Vitafolio` an. Findet das Programm beim ersten Start dort Daten und noch keinen neuen Ordner,
+**zieht es den alten Ordner selbst um**. Sie müssen nichts tun. Gibt es beide alten Ordner, zieht es den mit den zuletzt geänderten
+Daten um und lässt den anderen unverändert. Gibt es schon einen neuen Ordner, benutzt es diesen und lässt die alten unverändert. Misslingt das Umziehen, arbeitet es vorerst mit dem alten Ordner und meldet das.
 
 Den Ordner öffnen Sie so:
 
 1. Drücken Sie die Windows-Taste und die Taste R gleichzeitig.
-2. Geben Sie `%LOCALAPPDATA%\SushiFlux Development\Vitafolio` ein und drücken Sie die Eingabetaste.
+2. Geben Sie `%LOCALAPPDATA%\SushiFlux\Vitafolio` ein und drücken Sie die Eingabetaste.
 
 Im Ordner liegen die Datenbank (`app.db`), die geheimen Schlüssel (`keys`), Fotos, Unterschriften, Anlagen und gespeicherte
-Mappen, die Sicherungen (`backups`) und die Programm-Protokolle (`logs`). Löschen oder verändern Sie dort nichts von Hand,
+Mappen, die Sicherungen (`backups`) und die Protokolle (`logs`, siehe Abschnitt 19.4). Löschen oder verändern Sie dort nichts von Hand,
 solange Sie die Daten behalten wollen. Kopieren Sie den Ordner nicht, während das Programm läuft. Laden Sie stattdessen in der
 App eine Sicherung herunter (Kapitel 15). Wollen Sie alle Daten **endgültig löschen**, beenden Sie Vitafolio und löschen Sie
 diesen Ordner.
@@ -1991,10 +2288,22 @@ diesen Ordner.
 
 ## 19.1 Fehlermeldungen kopieren
 
-Vitafolio zeigt Fehlermeldungen **vollständig** und in verständlichen Worten (siehe Abbildung 37). Jede Meldung hat einen
-Knopf **Kopieren**. Er kopiert die ganze Meldung mit den technischen Einzelheiten, dem Fehlercode, der Programmversion
-und der Zeit. Fügen Sie den Text in Ihre Nachricht ein, wenn Sie Hilfe suchen. Mit „Details“ klappen Sie die technischen
-Einzelheiten auf.
+Vitafolio zeigt Fehlermeldungen **vollständig** und in verständlichen Worten (siehe Abbildung 37). Hinter dem Satz steht in Klammern der
+**Fehlercode**, zum Beispiel „(auth.invalid_credentials)“. Er ist in jeder Sprache gleich, und Sie können damit suchen. Jede Meldung
+hat einen Knopf **Kopieren**. Er kopiert die ganze Meldung mit den technischen Einzelheiten, dem Fehlercode, der Programmversion und
+der Zeit. Fügen Sie den Text in Ihre Nachricht ein, wenn Sie Hilfe suchen.
+
+Mit „Details“ klappen Sie die **Technischen Details** auf: den Status, den Fehlercode, die Meldung des Servers und, wenn es nötig ist,
+die **Fehler-ID**.
+
+**Unerwartete Fehler auf dem Server.** Hat der Server einen Fehler, den er nicht erwartet hat, steht in den Technischen Details eine
+Fehler-ID. Dieselbe Fehler-ID steht im Protokoll des Servers: bei der Docker-Version im Protokoll des Containers, im
+Windows-Programm in der Datei `logs\server.log` im Datenordner (Kapitel 18). So finden Sie den Eintrag zu Ihrer Meldung. Als
+Administrator sehen Sie in den Technischen Details zusätzlich die **Ausnahme**, also den Text des Fehlers im Server. Personenkonten
+sehen sie nicht.
+
+**Immer Englisch.** Die ganzseitigen Meldungen („Page not found“, „Not signed in“ und ähnliche) und die Absturzseite sind immer auf
+Englisch, auch bei deutscher Oberfläche. Sie müssen auch dann funktionieren, wenn die App ihre Texte nicht laden konnte.
 
 ![Eine Fehlermeldung mit Kopieren-Knopf](bilder/fehlermeldung.png)
 
@@ -2018,7 +2327,10 @@ Einzelheiten auf.
 | Handy und Wiederherstellungscodes verloren | – | Bitten Sie einen Administrator, Ihre Zwei-Faktor-Anmeldung zurückzusetzen (Abschnitt 14.3). Als einziger Administrator nutzen Sie den Notfall-Zugang, der auch die Zwei-Faktor-Anmeldung zurücksetzt (Abschnitt 12.6). |
 | Passwort vergessen | – | Ein anderer Administrator setzt Ihnen ein neues Passwort (Abschnitt 14.3). Für den **einzigen** Administrator gibt es den Notfall-Zugang mit einem Einmal-Code aus einer Datei im Datenordner (Abschnitt 12.6). |
 | „Der Notfall-Code ist falsch, abgelaufen oder wurde bereits verwendet.“ | Der Code gilt nur 15 Minuten und nur einmal. | Fordern Sie einen neuen an (Abschnitt 12.6). |
-| „Die Registrierung ist geschlossen. Bitten Sie den Administrator um ein Konto.“ | Registrierung ist aus. | Lassen Sie sich ein Konto anlegen. |
+| „Die Registrierung ist geschlossen. Bitten Sie den Administrator um ein Konto.“ | In der Docker-Version ist die Registrierung aus. | Lassen Sie sich ein Konto anlegen oder bitten Sie den Administrator, die Registrierung einzuschalten (Abschnitt 14.5). |
+| Auf der Anmeldeseite steht „Noch kein Admin-Konto …“ | Es gibt Konten, aber keinen aktiven Administrator (Abschnitt 5.4). | Klicken Sie auf **Zur Einrichtung** und legen Sie das Administrator-Konto an. Den Einrichtungscode lesen Sie aus dem Protokoll des Servers ab. |
+| „Administrator-Konten verwalten nur die App und haben keine eigenen Bewerbungsdaten. …“ | Sie sind mit einem Administrator-Konto angemeldet und haben eine Seite mit Bewerbungsdaten aufgerufen. | Melden Sie sich mit Ihrem Personenkonto an (Abschnitt 14.7). |
+| „Dieses Konto hat eigene Bewerbungsdaten und kann deshalb kein Administrator-Konto werden.“ | Ein Administrator wollte einem Konto mit Bewerbungsdaten die Rolle „Administrator“ geben. | Legen Sie ein neues Konto für die Verwaltung an (Abschnitt 14.2). |
 | „Die Zwei-Faktor-Anmeldung muss zuerst eingerichtet werden.“ | Der Administrator verlangt sie für alle. | Richten Sie sie ein (Abschnitt 12.2). Vorher geht nichts anderes. |
 | „Die KI-Antwort enthielt kein gültiges JSON. Bitte fordern Sie die KI auf, ausschließlich JSON auszugeben.“ | Die KI hat nicht im vorgegebenen Format geantwortet oder die Antwort wurde abgeschnitten. | Bitten Sie die KI, nur im vorgegebenen Format zu antworten, und werten Sie die neue Antwort aus. Oder wählen Sie ein anderes Modell (Abschnitt 11.4). |
 | „Der KI-Dienst ist nicht erreichbar.“ oder „Der KI-Dienst hat nicht rechtzeitig geantwortet.“ | Falsche Adresse, das lokale Programm (zum Beispiel Ollama) läuft nicht, oder die Netzverbindung fehlt. | Prüfen Sie in den KI-Einstellungen Adresse und Modell und nutzen Sie **Verbindung testen**. Starten Sie Ollama oder LM Studio (Abschnitt 11.2). |
@@ -2078,10 +2390,16 @@ Sicherung ist ein ZIP-Archiv. Eine alte aus einer früheren Version ist eine ein
 | „Vitafolio konnte nicht gestartet werden“ mit dem Zusatz „Der interne Server des Programms konnte nicht gestartet werden.“ | Klicken Sie auf „Kopieren“ und heben Sie den Text auf. Zu den häufigsten Gründen gehört ein Datenordner, in den Ihr Windows-Konto nicht schreiben darf. Starten Sie das Programm neu. |
 | „Die Anzeige wurde beendet“ | Der Anzeige-Teil (WebView2) wurde unerwartet beendet. Starten Sie Vitafolio neu. Ihre Daten sind nicht betroffen. |
 | Windows warnt vor dem Start (SmartScreen) | Siehe Abschnitt 3.2. |
+| Nach dem Update erscheint statt der Übersicht „Willkommen bei Vitafolio“ | Das ist gewollt: Das Programm hat jetzt Konten. Legen Sie das Administrator-Konto und Ihr eigenes Konto an (Abschnitt 5.3). Ihre Daten bleiben erhalten. |
+| Bei jedem Start fragt Vitafolio nach Benutzername und Passwort | Das ist gewollt: Die Anmeldung gilt nur, solange das Programm läuft (Abschnitt 6.5). |
+| Sie haben das Passwort des Administrators vergessen | Nutzen Sie den Notfall-Zugang (Abschnitt 12.6). Er legt die Datei `emergency-token` in den Datenordner (Kapitel 18). |
+| „Die Anfrage kam nicht aus dem Fenster des Programms und wurde abgelehnt. Bitte nutzen Sie das Programmfenster selbst.“ | Die Adresse des Programms wurde in einem normalen Browser oder von einem anderen Programm aufgerufen. Das lässt Vitafolio nicht zu, damit niemand sonst an Ihre Anmeldung kommt. Arbeiten Sie im Programmfenster. |
 | „Das Update konnte nicht gestartet werden“ | Das Installationsprogramm für das Update ließ sich nicht starten. Ihre Version und Ihre Daten sind unverändert. Starten Sie Vitafolio wieder und versuchen Sie es erneut (Abschnitt 16.2). |
 
-Das Programm schreibt ein Protokoll in seinen Datenordner (Unterordner `logs`). Seine Meldungen erscheinen in der
-Sprache Ihres Windows: Englisch, wenn Windows Englisch ist, sonst Deutsch.
+Das Programm schreibt zwei Protokolle in den Unterordner `logs` seines Datenordners: `desktop.log` (Start, Ende und Fehler des
+Programmfensters) und `server.log` (Warnungen und Fehler des eingebauten Servers, mit der Fehler-ID jedes unerwarteten Fehlers,
+Abschnitt 19.1). Jede Datei wird bei 1 MB zur Seite gelegt, die ältere Kopie heißt dann `.1`. Die Meldungen des Programms selbst
+erscheinen in der Sprache Ihres Windows: Deutsch, wenn Windows Deutsch ist, sonst Englisch. Die Zeilen in `server.log` sind deutsch.
 
 # 20 Datenschutz
 
@@ -2108,28 +2426,32 @@ Vitafolio mit dem Internet spricht, und beide sind unten genannt: die Suche nach
 | Angemeldete Geräte | Name des Browsers, IP-Adresse, Zeiten, im Datenordner. Beendete Sitzungen werden nach 30 Tagen bereinigt. |
 | Aktivitätsprotokoll | im Datenordner: wer, wann, was, von welcher IP-Adresse. |
 | Sicherungen | im Sicherungsordner. Sie enthalten Datenbank **und Dateien** aller Konten, aber nicht den Ordner `keys`. |
-| Notfall-Code und Einrichtungscode | als Datei im Datenordner, nur für den Benutzer lesbar, unter dem Vitafolio läuft. Sie werden nach Gebrauch oder Ablauf gelöscht. |
-| Windows-Programm: Fensterprofil, Fensterlage, Programm-Protokoll | im lokalen Datenordner auf Ihrem PC. |
+| Notfall-Code und Einrichtungscode (der Einrichtungscode nur in der Docker-Version) | als Datei im Datenordner, nur für den Benutzer lesbar, unter dem Vitafolio läuft. Sie werden nach Gebrauch oder Ablauf gelöscht. |
+| Windows-Programm: Fensterprofil, Fensterlage, Programm-Protokolle (`desktop.log`, `server.log`) | im lokalen Datenordner auf Ihrem PC. |
 
-**Cookies:** Die Docker-Version benutzt zwei kleine Textmarken (Cookies), die Ihre Anmeldung halten. Der Browser sendet sie
-bei jeder Anfrage selbst mit. Skripte der Seite können sie nicht lesen (HttpOnly), und sie gehen nur an Vitafolio. Das
-Windows-Programm benutzt stattdessen eine Marke, die bei jedem Start neu erzeugt wird und nur zwischen Fenster und
-Programm besteht.
+**Cookies:** In beiden Formen benutzt Vitafolio zwei kleine Textmarken (Cookies), die Ihre Anmeldung halten. Der Browser
+(beim Windows-Programm das Programmfenster) sendet sie bei jeder Anfrage selbst mit. Skripte der Seite können sie nicht lesen
+(HttpOnly), und sie gehen nur an Vitafolio. Das Windows-Programm benutzt zusätzlich eine dritte Marke, die bei jedem Start
+neu erzeugt wird und nur zwischen Fenster und Programm besteht. Ohne sie nimmt das Programm keine Anfrage an. Eine Anmeldung
+im Windows-Programm endet, wenn Sie das Programm schließen.
 
-**Die Suche nach Updates (Abruf bei GitHub).** Vitafolio fragt beim Start und auf Ihren Klick bei GitHub (`api.github.com`) die
-Liste der veröffentlichten Versionen ab. Dabei sehen GitHub die Internetadresse (IP-Adresse) des Rechners, auf dem Vitafolio läuft,
-und die Tatsache der Anfrage. Persönliche Daten, Bewerbungsinhalte und Konten werden nicht mitgeschickt. Die Antwort wird bis
-zu vier Stunden zwischengespeichert. Eine Entwicklungsversion fragt nie. Installieren Sie unter Windows ein Update, holt das Programm das
-Paket von GitHub. Eine Einstellung, mit der sich die Abfrage abschalten lässt, gibt es nicht.
+**Die Suche nach Updates (Abruf bei GitHub).** Vitafolio fragt bei GitHub (`api.github.com`) die Liste der veröffentlichten
+Versionen ab: von selbst nach Ihrer Einstellung „Automatisch nach Updates suchen“ (bei jedem Programmstart, täglich, wöchentlich oder
+nur von Hand, Abschnitt 16.1) und auf Ihren Klick. Dabei sehen GitHub die Internetadresse (IP-Adresse) des Rechners, auf dem
+Vitafolio läuft, und die Tatsache der Anfrage. Persönliche Daten, Bewerbungsinhalte und Konten werden nicht mitgeschickt. Die
+Antwort wird bis zu vier Stunden zwischengespeichert. Eine Entwicklungsversion fragt nie. Mit „Nur von Hand“ fragt Vitafolio nie von
+selbst. Installieren Sie unter Windows ein Update, holt das Programm das Paket von GitHub.
 
 **Die KI-Hilfe.** Sie ist freiwillig. Richten Sie einen Dienst ein, geht die Anfrage an diesen Dienst: an OpenAI, Anthropic oder Google,
 oder an Ihr lokales Programm. Name, Kontaktdaten und Anschrift aus Ihrem Stammprofil ersetzt Vitafolio vorher durch Platzhalter,
 wenn der Schutz-Schalter an ist. **Der Inhalt Ihres Lebenslaufs und der Stellenanzeige geht an die KI.** Beim Weg „Kopieren &
 Einfügen“ entscheiden Sie selbst, wohin Sie den Text einfügen. Mehr dazu in Abschnitt 11.5.
 
-**Wer sieht was?** Ein Administrator sieht die Konten, das Aktivitätsprotokoll und die Sicherungen. Ein Administrator
-sieht in der Benutzeroberfläche **keine** Bewerbungsinhalte oder Profile anderer Benutzer. Durch den Zugriff auf Sicherungsdateien
-oder den Datenordner könnte er die Daten jedoch einsehen. Geben Sie die Administrator-Rolle deshalb nur an Personen, denen Sie uneingeschränkt vertrauen.
+**Wer sieht was?** Ein Administrator sieht die Konten, das Aktivitätsprotokoll und die Sicherungen. Er hat keine eigenen
+Bewerbungsdaten und sieht in der Benutzeroberfläche **keine** Bewerbungsinhalte oder Profile anderer Benutzer. Durch den
+Zugriff auf Sicherungsdateien oder den Datenordner könnte er die Daten jedoch einsehen. Das Herunterladen einer Sicherung
+verlangt deshalb sein Passwort. Geben Sie die Administrator-Rolle nur an Personen, denen Sie uneingeschränkt vertrauen. Das
+gilt auch für das Windows-Programm: Wer Zugriff auf den Datenordner hat, kann dort die Dateien lesen.
 
 **Löschen:** Ein gelöschtes Konto verschwindet mit all seinen Bewerbungen, Anschreiben, Profilen und Dateien (Fotos,
 Unterschriften, Anlagen, Mappen) aus der laufenden App. **In älteren Sicherungen existiert es weiter, bis die Aufbewahrung diese
@@ -2140,7 +2462,7 @@ auch die Sicherungsdateien und zuletzt den Datenordner.
 
 | Begriff | Bedeutung |
 |---|---|
-| Administrator | Konto, das andere Konten und die Einstellungen der App verwaltet. Das erste Konto wird automatisch Administrator. |
+| Administrator | Konto, das andere Konten und die Einstellungen der App verwaltet. Es hat keine eigenen Bewerbungsdaten. Die Docker-Version richtet den ersten Administrator beim ersten Start ein, das Windows-Programm legt ihn mit dem Benutzernamen „Administrator“ an. |
 | Akzentfarbe | Die Farbe, die im Lebenslauf und im Anschreiben für Überschriften und Linien benutzt wird. |
 | Anlage | Nachweis, den Sie der Mappe anhängen, zum Beispiel ein Arbeitszeugnis. Erlaubt sind PDF-Dateien und Bilder. |
 | API-Key | Persönlicher Zugriffsschlüssel für Cloud-KI-Dienste. Er ähnelt einem Passwort. Vitafolio speichert ihn verschlüsselt und zeigt ihn nie wieder an. |
@@ -2151,7 +2473,7 @@ auch die Sicherungsdateien und zuletzt den Datenordner.
 | DIN 5008 | Deutsche Norm für den Aufbau von Geschäftsbriefen. Das Anschreiben von Vitafolio ist daran angelehnt. |
 | Docker | Technik, Programme in Containern zu betreiben. |
 | Dossier / Mappe | Ihre Bewerbung als eine PDF-Datei: Deckblatt, Anschreiben, Lebenslauf und Anlagen. |
-| Einrichtungscode | Einmaliger Code, den die Ersteinrichtung der Docker-Version verlangt. Er steht im Protokoll des Containers. |
+| Einrichtungscode | Einmaliger Code, den die Einrichtung des Administrators in der Docker-Version verlangt. Er steht im Protokoll des Containers. Das Windows-Programm braucht keinen. |
 | Eingefrorener Stand (Snapshot) | Die Mappe, wie sie beim Verschicken aussah. Vitafolio legt sie ab, wenn Sie eine Bewerbung auf „Beworben“ setzen. |
 | Hash | Prüfwert eines Passworts. Aus ihm lässt sich das Passwort nicht zurückrechnen. |
 | HTTPS | Verschlüsselte Verbindung zwischen Webbrowser und Server. Erkennbar am Schloss in der Adresszeile. |
@@ -2160,6 +2482,7 @@ auch die Sicherungsdateien und zuletzt den Datenordner.
 | Kanban-Board | Tafel mit Spalten, in der jede Karte eine Bewerbung ist und jede Spalte eine Stufe. |
 | Nightly | Der jüngste Stand der Entwicklung, kaum getestet. Erkennbar am α in der Versionsanzeige. |
 | Notfall-Code | Einmal-Code in einer Datei im Datenordner, mit dem der einzige Administrator sein Passwort zurücksetzt. Er gilt 15 Minuten. |
+| Personenkonto | Normales Konto (Rolle „Benutzer“), mit dem jemand an eigenen Bewerbungen arbeitet. Im Gegensatz zum Administrator-Konto hat es Bewerbungsdaten. |
 | Ollama / LM Studio | Programme, die KI-Modelle auf dem eigenen Rechner ausführen, ohne Cloud. |
 | Open Source | Der Quelltext ist öffentlich. Jeder darf das Programm einsehen, prüfen und kostenlos nutzen. |
 | Prompt | Anweisung an eine KI. Vitafolio baut sie für Sie und kann sie kopieren. |
@@ -2169,6 +2492,7 @@ auch die Sicherungsdateien und zuletzt den Datenordner.
 | Stammprofil | Der Ort, an dem Sie Ihre Daten einmal eintragen. Daraus entstehen Lebenslauf und Mappen. |
 | Umgebungsvariable | Benannter Wert, den man einem Container beim Start mitgibt (zum Beispiel `PUID`, `PGID`, `TZ`). |
 | Unraid / NAS | Betriebssystem für Heimserver / Netzwerkspeicher im Heimnetz. Auf beiden laufen Container. |
+| Volume | Datenbereich, den Docker selbst verwaltet. Die Compose-Vorlage legt darin die Daten ab. Er bleibt erhalten, wenn der Container entfernt wird. |
 | WebView2 | Baustein von Microsoft, der das Fenster des Windows-Programms darstellt. |
 | Wiederherstellungscode | Notfall-Code für die Anmeldung, falls das Smartphone nicht verfügbar ist. Jeder Code gilt genau einmal. |
 | Zwei-Faktor-Anmeldung | Sicherheitsverfahren, bei dem zum Passwort ein zweiter Nachweis (Zahlencode aus der Authenticator-App) nötig ist. |

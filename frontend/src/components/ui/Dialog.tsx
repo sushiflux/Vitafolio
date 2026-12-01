@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { clampOffset, useDragMove } from '../../hooks/useDragMove'
+import { CORNER_HOST_FLOATING, CornerAction } from './CornerAction'
 import { DragGrip, DragReset } from './DragControls'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
@@ -193,7 +194,8 @@ function Panel({ onClose, title, icon, tone, role, size = 'md', initialFocus, hi
       aria-modal="true"
       aria-labelledby={titleId}
       onKeyDown={handleKeyDown}
-      className={`flex max-h-[calc(100vh-4rem)] w-full flex-col rounded-lg border border-line bg-surface shadow-pop ${WIDTH[size]}`}
+      // The panel paints its own card (fill, line, radius) so the corner can hold the red X in a notch; without the X it is the same card without a notch.
+      className={`${hideCloseButton ? 'corner-host corner-host-floating' : CORNER_HOST_FLOATING} flex max-h-[calc(100vh-4rem)] w-full flex-col [--corner-radius:var(--radius-lg)] ${WIDTH[size]}`}
       // The CSS property "translate" is separate from the transform of the entrance animation, so the two do not disturb each other.
       style={draggable ? { translate: `${offset.x}px ${offset.y}px` } : undefined}
       initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
@@ -202,7 +204,7 @@ function Panel({ onClose, title, icon, tone, role, size = 'md', initialFocus, hi
       transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
     >
       <div
-        className={`flex items-start gap-3 px-6 pt-5 pb-3 ${draggable ? 'cursor-grab touch-none rounded-t-lg select-none' : ''}`}
+        className={`flex items-start gap-3 px-6 pt-5 pb-3 ${hideCloseButton ? '' : 'corner-clear'} ${draggable ? 'cursor-grab touch-none rounded-t-lg select-none' : ''}`}
         data-testid={draggable ? 'drag-head' : undefined}
         {...(draggable ? drag.headProps : {})}
       >
@@ -222,12 +224,8 @@ function Panel({ onClose, title, icon, tone, role, size = 'md', initialFocus, hi
             <DragGrip onKeyDown={drag.onGripKeyDown} />
           </>
         )}
-        {!hideCloseButton && (
-          <button type="button" data-no-drag="" className="btn btn-ghost btn-sm btn-icon -mr-1" aria-label={t('common.close')} onClick={onClose}>
-            <Icon name="x" size={18} />
-          </button>
-        )}
       </div>
+      {!hideCloseButton && <CornerAction kind="close" label={t('common.close')} onClick={onClose} noDrag />}
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4 text-ink">{children}</div>
       {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-6 py-4">{footer}</div>}
     </motion.div>

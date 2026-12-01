@@ -6,12 +6,13 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { authApi } from '../../api/endpoints'
 import type { User } from '../../api/types'
 import { useAppState } from '../../auth/AppState'
-import { ME_KEY, safeReturnPath } from '../../auth/useAuth'
+import { ME_KEY, landingPath } from '../../auth/useAuth'
 import type { Session } from '../../auth/useAuth'
 import { reserveFor } from '../../components/forms/reserve'
-import { AuthLayout } from '../../components/layout/AuthLayout'
+import { AuthHeading, AuthLayout } from '../../components/layout/AuthLayout'
 import { AlertSlot } from '../../components/ui/AlertSlot'
 import { Button } from '../../components/ui/Button'
+import { Notice } from '../../components/ui/Notice'
 import { LiveTextField } from '../../components/ui/LiveTextField'
 import { isLoginCodeComplete, loginCodeCheck, required } from '../../validation/rules'
 import { useServerErrors } from '../../validation/useServerErrors'
@@ -38,7 +39,7 @@ function useFinishSignIn() {
   return (user: User) => {
     queryClient.setQueryData<Session>(ME_KEY, { user, twoFactorSetupRequired: user.mustSetupTwoFactor })
     const from = (location.state as { from?: string } | null)?.from
-    void navigate(user.mustSetupTwoFactor ? '/two-factor-setup' : safeReturnPath(from), { replace: true })
+    void navigate(user.mustSetupTwoFactor ? '/two-factor-setup' : landingPath(user, from), { replace: true })
   }
 }
 
@@ -71,8 +72,19 @@ function PasswordStep({ onCode }: { onCode: (challengeId: string) => void }) {
 
   return (
     <>
-      <h1 className="text-[1.75rem] leading-tight">{t('login.title')}</h1>
+      <AuthHeading>{t('login.title')}</AuthHeading>
       <p className="mt-2 mb-6 text-ink-muted">{t('login.intro')}</p>
+      {/* Known when the page opens and not changing afterwards, so nothing moves. Only a server: the desktop program is sent to the setup. */}
+      {bootstrap.setupRequired && bootstrap.mode === 'server' && (
+        <div className="mb-5" data-testid="login-no-admin">
+          <Notice tone="warning">
+            {t('login.noAdmin')}{' '}
+            <Link to="/setup" className="font-semibold text-link underline">
+              {t('login.noAdminLink')}
+            </Link>
+          </Notice>
+        </div>
+      )}
       <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-3">
         <LiveTextField
           label={t('fields.username')}
@@ -144,7 +156,7 @@ function CodeStep({ challengeId, onBack }: { challengeId: string; onBack: () => 
 
   return (
     <>
-      <h1 className="text-[1.75rem] leading-tight">{t('login.codeTitle')}</h1>
+      <AuthHeading>{t('login.codeTitle')}</AuthHeading>
       <p className="mt-2 mb-6 text-ink-muted">{t('login.codeIntro')}</p>
       <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-3">
         <LiveTextField

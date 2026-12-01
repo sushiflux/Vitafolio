@@ -56,17 +56,23 @@ interface TextSource {
 }
 const textSources = JSON.parse(readFileSync(join(root, 'scripts', 'license-texts', 'sources.json'), 'utf8')) as { nuget: TextSource[]; npm: TextSource[] }
 
+// A licence text as the notices carry it: without a byte order mark, with LF line ends (the same output on a Windows and a Linux
+// checkout and from packages that ship CRLF), without surrounding blank space
+function readLicense(path: string): string {
+  return readFileSync(path, 'utf8').replace(/^﻿/, '').replace(/\r\n?/g, '\n').trim()
+}
+
 function fallbackText(kind: 'nuget' | 'npm', id: string): string | null {
   const rule = textSources[kind].find((r) => new RegExp(r.match, 'i').test(id))
   if (!rule) return null
-  return rule.files.map((f) => readFileSync(join(root, 'scripts', 'license-texts', f), 'utf8').replace(/^﻿/, '').trim()).join('\n\n----\n\n')
+  return rule.files.map((f) => readLicense(join(root, 'scripts', 'license-texts', f))).join('\n\n----\n\n')
 }
 
 function licenseText(dir: string, preferred?: string): string | null {
   if (!existsSync(dir)) return null
   const files = readdirSync(dir)
   const file = (preferred && files.find((f) => f.toLowerCase() === preferred.toLowerCase())) || files.find((f) => /^(licen[cs]e|copying|notice)(\.|$|-)/i.test(f))
-  return file ? readFileSync(join(dir, file), 'utf8').replace(/^﻿/, '').trim() : null
+  return file ? readLicense(join(dir, file)) : null
 }
 
 // ---------- Frontend (npm): the packages the shipped web UI is built from ----------
@@ -249,7 +255,7 @@ if (existsSync(fontManifest)) {
       license: font.license,
       url: font.source,
       component: SERVER,
-      text: existsSync(licenseFile) ? readFileSync(licenseFile, 'utf8').trim() : null,
+      text: existsSync(licenseFile) ? readLicense(licenseFile) : null,
     })
   }
 }

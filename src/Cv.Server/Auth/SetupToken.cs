@@ -5,11 +5,11 @@ using Cv.Server.Configuration;
 namespace Cv.Server.Auth;
 
 /// <summary>
-/// The one-time setup code of the server mode. Without it, whoever reaches a fresh instance first could make themselves admin. On a
-/// start without any account a random code (28 characters from an alphabet without look-alikes, about 138 bits, shown as
-/// <c>XXXX-XXXX-…</c>) is created in <c>&lt;data&gt;/setup-token</c> (owner-only on Linux) and written to the log on every start while no
-/// account exists - the operator reads it there (Docker / Unraid logs). <c>/api/setup</c> needs it; it is deleted after the first admin
-/// was created. Desktop mode has no setup.
+/// The one-time setup code of the server mode. Without it, whoever reaches an instance without an admin first could make themselves admin.
+/// On a start without an active admin (first start, or every admin became a normal account) a random code (28 characters from an
+/// alphabet without look-alikes, about 138 bits, shown as <c>XXXX-XXXX-…</c>) is created in <c>&lt;data&gt;/setup-token</c> (owner-only
+/// on Linux) and written to the log on every start until the setup is done - the operator reads it there (Docker / Unraid logs).
+/// <c>/api/setup</c> needs it; it is deleted once the admin account was created. The Windows program needs no code.
 /// </summary>
 public sealed class SetupToken(ServerSettings settings, ILogger<SetupToken> logger)
 {
@@ -21,7 +21,7 @@ public sealed class SetupToken(ServerSettings settings, ILogger<SetupToken> logg
 
     private string File => Path.Combine(settings.DataDirectory, "setup-token");
 
-    /// <summary>Creates (or reads) the code and logs it prominently. Called at start while no account exists.</summary>
+    /// <summary>Creates (or reads) the code and logs it prominently. Called at start (and after a restore) while no active admin exists.</summary>
     public void EnsureAndAnnounce()
     {
         string code;
@@ -31,7 +31,7 @@ public sealed class SetupToken(ServerSettings settings, ILogger<SetupToken> logg
         }
         var line = new string('=', 78);
         logger.LogWarning(
-            "{Line}\nEinrichtungscode: {Code}\nNoch kein Konto vorhanden. Die Einrichtung des ersten Administrators in {Product} verlangt diesen Code.\n" +
+            "{Line}\nEinrichtungscode: {Code}\nNoch kein aktives Admin-Konto vorhanden. Die Einrichtung des Admin-Kontos in {Product} verlangt diesen Code.\n" +
             "Zu finden auf Unraid unter Docker → {Product} → Logs (sonst: docker logs). Der Code gilt nur einmal.\n{Line}",
             line, Format(code), Branding.ProductName, Branding.ProductName, line);
     }

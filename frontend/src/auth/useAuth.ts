@@ -49,6 +49,26 @@ export interface AppState {
   session: Session
 }
 
+/**
+ * The setup page is the only way on: the instance has no active admin and nobody could sign in to fix that. In the desktop program
+ * that is always so (there is no code to wait for); in server mode only while there are no accounts at all - with accounts the
+ * sign-in page stays reachable (it points to the setup) so people can keep working while the admin account is missing.
+ */
+export function setupIsForced(bootstrap: Pick<Bootstrap, 'mode' | 'setupRequired' | 'hasAccounts'>): boolean {
+  return bootstrap.setupRequired && (bootstrap.mode === 'desktop' || !bootstrap.hasAccounts)
+}
+
+/** Where a signed-in account starts: an admin only has the administration, a person has the overview. */
+export function homePath(user: Pick<User, 'role'>): string {
+  return user.role === 'admin' ? '/admin' : '/'
+}
+
+/** The page after signing in: the page asked for, else the account's own start page (an admin has no content pages). */
+export function landingPath(user: Pick<User, 'role'>, from: unknown): string {
+  const target = safeReturnPath(from)
+  return target === '/' ? homePath(user) : target
+}
+
 /** Only an http(s)-free, same-app path may be a "return to" target (no open redirect). */
 export function safeReturnPath(value: unknown): string {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\') ? value : '/'

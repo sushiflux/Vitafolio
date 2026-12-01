@@ -35,7 +35,7 @@ describe('requests', () => {
 })
 
 describe('typed errors', () => {
-  it('carries status, code, params, detail, field errors and trace id', async () => {
+  it('carries status, code, params, detail, field errors and error id', async () => {
     fetchMock.mockResolvedValue(
       json(400, {
         status: 400,

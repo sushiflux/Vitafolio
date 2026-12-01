@@ -189,7 +189,9 @@ public sealed class RestoreService(
         instanceSettings.Invalidate();
         backupSettings.Invalidate();
         backups.ForgetLastHash();
-        if (settings.IsDesktop) DesktopOwner.Ensure(scope.ServiceProvider, logger);
+        // Restored data may hold admins with content (an older backup): the same cleanup as at start, then the setup code if no admin is left
+        await AdminContentCleanup.RunAsync(scope.ServiceProvider, logger, ct);
+        ServerApp.AnnounceSetupTokenIfNeeded(scope.ServiceProvider, settings);
         logger.LogWarning("Sicherung {File} wiederhergestellt (vorher gesichert als {Safety}). Alle Sitzungen wurden beendet.", entry.File, safety.File);
     }
 

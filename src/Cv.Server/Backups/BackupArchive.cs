@@ -42,8 +42,9 @@ internal static partial class BackupArchive
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
-    [GeneratedRegex("^[0-9a-f]{64}$")]
-    private static partial Regex Sha256Pattern();
+    // \z, not $: "$" would also accept a final line feed behind the hash
+    [GeneratedRegex(@"^[0-9a-f]{64}\z")]
+    internal static partial Regex Sha256Pattern();
 
     /// <summary>Does the file start like a ZIP archive? (Old backups are plain SQLite files.)</summary>
     public static bool LooksLikeArchive(string file)

@@ -14,8 +14,9 @@
 # Runtime data of the app when run outside Docker (database, keys)
 .data/
 
-# Database backups
+# Database backups (.backups: the development environment; backups: the host folder of docker-compose.yml)
 .backups/
+/backups/
 
 # Runtime state of the start script and the dev build counter
 .logs/

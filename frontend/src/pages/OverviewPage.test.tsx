@@ -128,17 +128,13 @@ describe('the buttons', () => {
 })
 
 describe('the two-factor notice', () => {
-  it('is a calm notice with a link to the settings, only on a server without it', async () => {
-    renderOverview({ mode: 'server', user: { ...ADMIN, twoFactorEnabled: false } })
+  it.each(['server', 'desktop'] as const)('is a calm notice with a link to the settings without it (%s)', async (mode) => {
+    renderOverview({ mode, user: { ...ADMIN, twoFactorEnabled: false } })
     expect(await screen.findByRole('link', { name: 'Jetzt einrichten' })).toHaveAttribute('href', '/settings?tab=security')
   })
 
-  it('is not shown when it is active, and not in the Windows program', async () => {
-    const { unmount } = renderOverview({ mode: 'server', user: { ...ADMIN, twoFactorEnabled: true } })
-    await screen.findByRole('region', { name: 'Entwurf' })
-    expect(screen.queryByRole('link', { name: 'Jetzt einrichten' })).toBeNull()
-    unmount()
-    renderOverview({ mode: 'desktop', user: { ...ADMIN, twoFactorEnabled: false } })
+  it.each(['server', 'desktop'] as const)('is not shown when it is active (%s)', async (mode) => {
+    renderOverview({ mode, user: { ...ADMIN, twoFactorEnabled: true } })
     await screen.findByRole('region', { name: 'Entwurf' })
     expect(screen.queryByRole('link', { name: 'Jetzt einrichten' })).toBeNull()
   })
