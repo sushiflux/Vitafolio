@@ -1,9 +1,19 @@
 <#
   Builds the Windows program and its installer:
 
-    artifacts\windows\<Product>-win-Setup.exe      the installer (Velopack; installs per user, no administrator rights needed)
-    artifacts\windows\<Product>-<version>-full.nupkg, releases.win.json, RELEASES   the update feed files
-    artifacts\windows\<Product>-win-Portable.zip                                    the program as a plain ZIP (no installation)
+    artifacts\windows\<Product>.<version>[.Beta|.Nightly].exe    the installer (Velopack; installs per user, no administrator rights needed)
+    artifacts\windows\<Product>-<version>-<channel>-full.nupkg, releases.<channel>.json, RELEASES-<channel> (RELEASES for a release), assets.<channel>.json
+                                                                 the update feed files
+    artifacts\windows\<Product>-<channel>-Portable.zip           the program as a plain ZIP (no installation)
+
+  Name of the installer: the tag of the release without the leading "v" and without the channel suffix, then the label of a beta or a nightly:
+    release  Vitafolio.2026.11.12.exe                  (tag v2026.11.12)
+    beta     Vitafolio.2026.11.12.13.557.Beta.exe      (tag v2026.11.12.13.557-beta)
+    nightly  Vitafolio.2026.11.12.13.557.Nightly.exe   (tag v2026.11.12.13.557-nightly)
+  Velopack itself writes <packId>-<channel>-Setup.exe (the default channel of a release is "win", it is packed without --channel); this script renames
+  exactly that one file after "vpk pack" and fails when it is missing. Every other file keeps Velopack's name: the program's update check reads
+  releases.<channel>.json and the *-full.nupkg it lists, and Velopack's updater needs those names. Nothing in the program refers to the Setup.exe name.
+  .github\workflows\release.yml checks exactly these names.
 
   Steps: "dotnet publish" of src\Cv.Desktop (win-x64, self-contained; the built web UI from frontend\dist is part of it), the channel marker
   next to the program, then Velopack's "vpk pack" (the vpk tool is pinned in .config\dotnet-tools.json and restored on the first run).
@@ -54,13 +64,17 @@ if (-not $company) { throw 'branding.json enthaelt keine Firma.' }
 # ---- version: version.txt line 1 = vYear.Month.Commit, line 2 = vYear.Month.Commit.Prompts.Lines --------------------------------
 $versionFile = Join-Path $root 'version.txt'
 $semver = '0.0.1'
+# The version of the tag without "v" and without the channel suffix (2026.11.12 for a release, 2026.11.12.13.557 for a beta or a nightly): in the name of the installer
+$fileVersion = $semver
 if (Test-Path -LiteralPath $versionFile) {
     $lines = @(Get-Content -LiteralPath $versionFile | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     if ($lines.Count -gt 0 -and $lines[0] -match '^v?(\d+\.\d+\.\d+)$') {
         $semver = $Matches[1]
+        $fileVersion = $semver
         if ($channel -ne 'release') {
             $counters = ''
             if ($lines.Count -gt 1 -and $lines[1] -match ('^v?' + [regex]::Escape($semver) + '\.(\d+)\.(\d+)$')) { $counters = ".$($Matches[1]).$($Matches[2])" }
+            $fileVersion = "$semver$counters"
             # SemVer sorts pre-release labels alphabetically: "alpha" makes a nightly older than the beta of the same commit, as the app's update rule says.
             # (The Velopack channel stays "nightly": only the package version carries the label.)
             $label = if ($channel -eq 'nightly') { 'alpha' } else { $channel }
@@ -108,12 +122,23 @@ Push-Location $root
 try {
     Invoke-Native 'dotnet' @('tool', 'restore')
     New-Item -ItemType Directory -Force -Path $out | Out-Null
+    # Velopack's own name of the installer (the default channel of a release is "win"); a file of an earlier run must not be mistaken for the new one
+    $velopackChannel = if ($channel -eq 'release') { 'win' } else { $channel }
+    $velopackSetup = Join-Path $out "$product-$velopackChannel-Setup.exe"
+    Remove-Item -LiteralPath $velopackSetup -Force -ErrorAction SilentlyContinue
     $pack = @('tool', 'run', 'vpk', 'pack',
         '--packId', $product, '--packTitle', $product, '--packAuthors', $company,
         '--packVersion', $semver, '--packDir', $publish, '--mainExe', $exeName,
         '--icon', (Join-Path $root 'src\Cv.Desktop\Assets\app.ico'), '--outputDir', $out, '--runtime', 'win-x64')
     if ($channel -ne 'release') { $pack += @('--channel', $channel) }
     Invoke-Native 'dotnet' $pack
+
+    # The installer carries the name of the release (see the top); only this one file is renamed
+    if (-not (Test-Path -LiteralPath $velopackSetup)) { throw "Velopack hat den Installer $([IO.Path]::GetFileName($velopackSetup)) nicht erzeugt." }
+    $suffix = switch ($channel) { 'beta' { '.Beta' } 'nightly' { '.Nightly' } default { '' } }
+    $installerName = "$product.$fileVersion$suffix.exe"
+    Move-Item -LiteralPath $velopackSetup -Destination (Join-Path $out $installerName) -Force
+    Write-Host "== Installer: $installerName"
 }
 finally { Pop-Location }
 

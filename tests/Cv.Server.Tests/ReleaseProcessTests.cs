@@ -1019,6 +1019,106 @@ public sealed class ReleaseWorkflowTests
         Assert.Contains("releases.$($env:CHANNEL).json", workflow);
     }
 
+    // The installer carries the name of the release, not Velopack's <packId>-<channel>-Setup.exe: the tag without "v" and without the channel suffix,
+    // then ".Beta" or ".Nightly". The build script renames the file; the Windows job and the publish job check for the new name.
+    public static TheoryData<string, string, string> InstallerNames => new()
+    {
+        { "v2026.11.12", "release", "Vitafolio.2026.11.12.exe" },
+        { "v2026.11.12.13.557-beta", "beta", "Vitafolio.2026.11.12.13.557.Beta.exe" },
+        { "v2026.12.11.0.11924-nightly", "nightly", "Vitafolio.2026.12.11.0.11924.Nightly.exe" },
+    };
+
+    /// <summary>The consecutive lines of a script from the one containing <paramref name="first"/> to the one containing <paramref name="last"/>.</summary>
+    private static string[] Lines(string text, string first, string last)
+    {
+        var lines = text.Split('\n').Select(l => l.Trim()).ToList();
+        var from = lines.FindIndex(l => l.Contains(first, StringComparison.Ordinal));
+        var to = lines.FindIndex(l => l.Contains(last, StringComparison.Ordinal));
+        Assert.True(from >= 0 && to >= from, $"'{first}' ... '{last}' not found in the script");
+        return lines.GetRange(from, to - from + 1).ToArray();
+    }
+
+    private static string? PowerShell() =>
+        OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe") : null;
+
+    private static string RunPowerShell(string script, params (string Name, string Value)[] environment)
+    {
+        var powershell = PowerShell();
+        Assert.SkipUnless(powershell is not null && File.Exists(powershell), "no Windows PowerShell on this machine");
+        var info = new ProcessStartInfo(powershell!) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        info.ArgumentList.Add("-NoProfile");
+        info.ArgumentList.Add("-NonInteractive");
+        info.ArgumentList.Add("-EncodedCommand");
+        info.ArgumentList.Add(Convert.ToBase64String(Encoding.Unicode.GetBytes(script)));
+        foreach (var (name, value) in environment) info.Environment[name] = value;
+        var run = ReleaseFiles.Start(info);
+        Assert.True(run.ExitCode == 0, run.Error + run.Output);
+        return run.Output.Trim();
+    }
+
+    [Theory]
+    [MemberData(nameof(InstallerNames))]
+    public void The_windows_job_expects_the_installer_under_the_name_of_the_release(string tag, string channel, string expected)
+    {
+        var release = ReleaseFiles.Read(".github", "workflows", "release.yml");
+        var step = Step(Job(release, "windows"), "Check the installer files");
+        Assert.Contains("TAG: ${{ needs.inspect.outputs.tag }}", step);
+        Assert.Contains("PRODUCT: ${{ needs.inspect.outputs.product }}", step);
+        Assert.Contains("if ($names -notcontains $setup)", step);
+        var lines = Lines(step, "$version = ", "$setup = ");
+        Assert.Equal(expected, RunPowerShell(string.Join("; ", lines) + "; Write-Output $setup", ("TAG", tag), ("CHANNEL", channel), ("PRODUCT", "Vitafolio")));
+    }
+
+    [Theory]
+    [MemberData(nameof(InstallerNames))]
+    public void The_publish_job_expects_the_installer_under_the_name_of_the_release(string tag, string channel, string expected)
+    {
+        var shell = ReleaseFiles.Shell();
+        Assert.SkipUnless(shell is not null, "no POSIX shell on this machine");
+        var release = ReleaseFiles.Read(".github", "workflows", "release.yml");
+        var step = Step(Job(release, "publish"), "Check the files and publish");
+        Assert.Contains("echo \"$assets\" | grep -Fxq \"$setup\"", step);
+        var lines = Lines(step, "version=\"${TAG#v}\"", "setup=\"${PRODUCT}");
+        var info = new ProcessStartInfo(shell!) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        info.ArgumentList.Add("-c");
+        info.ArgumentList.Add(string.Join("\n", lines) + "\necho \"$setup\"");
+        info.Environment["TAG"] = tag;
+        info.Environment["CHANNEL"] = channel;
+        info.Environment["PRODUCT"] = "Vitafolio";
+        var run = ReleaseFiles.Start(info);
+        Assert.True(run.ExitCode == 0, run.Error + run.Output);
+        Assert.Equal(expected, run.Output.Trim());
+    }
+
+    [Theory]
+    [MemberData(nameof(InstallerNames))]
+    public void The_build_script_renames_velopacks_setup_file_to_the_same_name(string tag, string channel, string expected)
+    {
+        var script = ReleaseFiles.Read("scripts", "build-windows.ps1");
+        // Velopack's own name: <packId>-<channel>-Setup.exe, the default channel of a release (packed without --channel) is "win"
+        Assert.Contains("$velopackChannel = if ($channel -eq 'release') { 'win' } else { $channel }", script);
+        Assert.Contains("$velopackSetup = Join-Path $out \"$product-$velopackChannel-Setup.exe\"", script);
+        Assert.Contains("if ($channel -ne 'release') { $pack += @('--channel', $channel) }", script);
+        // The build fails when Velopack's file is not there, and exactly this one file is renamed (feed, nupkg, RELEASES-*, portable zip keep their names)
+        Assert.Contains("if (-not (Test-Path -LiteralPath $velopackSetup)) { throw", script);
+        Assert.Single(Regex.Matches(script, @"Move-Item|Rename-Item"));
+        Assert.Contains("Move-Item -LiteralPath $velopackSetup -Destination (Join-Path $out $installerName) -Force", script);
+
+        // The version part comes from version.txt like the tag does: the five-segment id of the tag without "v"
+        var version = tag[1..].Replace("-beta", string.Empty, StringComparison.Ordinal).Replace("-nightly", string.Empty, StringComparison.Ordinal);
+        var lines = Lines(script, "$suffix = switch ($channel)", "$installerName = ");
+        var name = RunPowerShell($"$product = 'Vitafolio'; $fileVersion = '{version}'; $channel = '{channel}'; " + string.Join("; ", lines) + "; Write-Output $installerName");
+        Assert.Equal(expected, name);
+    }
+
+    [Fact]
+    public void No_check_looks_for_velopacks_own_setup_name_any_more()
+    {
+        var release = ReleaseFiles.Read(".github", "workflows", "release.yml");
+        // Comments may explain Velopack's name; no check (a line that is not a comment) may use it
+        Assert.DoesNotContain(release.Split('\n'), line => !line.TrimStart().StartsWith('#') && line.Contains("Setup.exe", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void The_nightly_package_label_matches_the_nightly_tag()
     {

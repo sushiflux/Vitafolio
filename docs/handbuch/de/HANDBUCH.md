@@ -112,8 +112,8 @@ Kurz erklärt:
 
 ## 3.2 Installieren
 
-1. Laden Sie die Setup-Datei `Vitafolio-win-Setup.exe` von der Download-Seite des Projekts herunter (der Bereich
-   „Releases“ des Projekts auf GitHub).
+1. Laden Sie die Setup-Datei von der Download-Seite des Projekts herunter (der Bereich
+   „Releases“ des Projekts auf GitHub). Sie heißt `Vitafolio.<Version>.exe`, zum Beispiel `Vitafolio.2026.12.11.exe`; bei einer Nightly endet der Name auf `.Nightly.exe`, bei einer Beta auf `.Beta.exe`.
 2. Starten Sie die Datei mit einem Doppelklick.
 3. Warten Sie, bis die Installation fertig ist.
 4. Starten Sie Vitafolio über das Startmenü oder die Windows-Suche.

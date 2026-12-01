@@ -191,18 +191,24 @@ jobs:
           else { .\scripts\build-windows.ps1 }
 
       # The program finds its update through the feed file of the release (UpdateChannels.PackageFeedName): releases.win.json for a release,
-      # releases.beta.json for a beta, releases.nightly.json for a nightly
+      # releases.beta.json for a beta, releases.nightly.json for a nightly. The installer carries the name of the release (scripts/build-windows.ps1 renames
+      # Velopack's <packId>-<channel>-Setup.exe): the tag without "v" and without the channel suffix, then ".Beta" or ".Nightly":
+      # Vitafolio.2026.11.12.exe (v2026.11.12), Vitafolio.2026.11.12.13.557.Beta.exe (v2026.11.12.13.557-beta), Vitafolio.2026.11.12.13.557.Nightly.exe (-nightly)
       - name: Check the installer files
         shell: powershell
         env:
+          TAG: ${{ needs.inspect.outputs.tag }}
           CHANNEL: ${{ needs.inspect.outputs.channel }}
           PRODUCT: ${{ needs.inspect.outputs.product }}
         run: |
           $feed = if ($env:CHANNEL -eq 'release') { 'releases.win.json' } else { "releases.$($env:CHANNEL).json" }
+          $version = $env:TAG -replace '^v', '' -replace '-(beta|nightly)$', ''
+          $label = switch ($env:CHANNEL) { 'beta' { '.Beta' } 'nightly' { '.Nightly' } default { '' } }
+          $setup = "$($env:PRODUCT).$version$label.exe"
           $names = @(Get-ChildItem -LiteralPath artifacts\windows | ForEach-Object { $_.Name })
           Write-Host ($names -join "`n")
           if ($names -notcontains $feed) { throw "Die Update-Datei $feed fehlt." }
-          if ($names -notcontains "$($env:PRODUCT)-win-Setup.exe") { throw 'Der Installer fehlt.' }
+          if ($names -notcontains $setup) { throw "Der Installer $setup fehlt." }
           if (-not ($names | Where-Object { $_ -like '*-full.nupkg' })) { throw 'Das Update-Paket (full.nupkg) fehlt.' }
 
       - name: Keep the Windows files for the last job
@@ -418,7 +424,15 @@ jobs:
             feed="releases.${CHANNEL}.json"
             [ "$CHANNEL" = "release" ] && feed="releases.win.json"
             echo "$assets" | grep -Fxq "$feed" || { echo "::error::The update file $feed is missing in the release."; exit 1; }
-            echo "$assets" | grep -Fxq "${PRODUCT}-win-Setup.exe" || { echo "::error::The installer is missing in the release."; exit 1; }
+            # The installer carries the name of the release: the tag without "v" and without the channel suffix, then ".Beta" or ".Nightly"
+            version="${TAG#v}"
+            version="${version%-beta}"
+            version="${version%-nightly}"
+            label=""
+            [ "$CHANNEL" = "beta" ] && label=".Beta"
+            [ "$CHANNEL" = "nightly" ] && label=".Nightly"
+            setup="${PRODUCT}.${version}${label}.exe"
+            echo "$assets" | grep -Fxq "$setup" || { echo "::error::The installer $setup is missing in the release."; exit 1; }
           fi
           if [ "$BUILDS_UNRAID" = "true" ]; then
             echo "$assets" | grep -Fxq "vitafolio.xml" || { echo "::error::The Unraid template is missing in the release."; exit 1; }
