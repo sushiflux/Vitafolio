@@ -1409,6 +1409,8 @@
         "createText": "{{name}} ({{username}}) wird Administrator und kann damit Konten, Einstellungen und Sicherungen verwalten.",
         "promoteTitle": "Zum Administrator machen",
         "promoteText": "{{name}} wird Administrator und kann damit Konten, Einstellungen und Sicherungen verwalten.",
+        "enableAdminTitle": "Administrator wieder aktivieren",
+        "enableAdminText": "Das Konto von {{name}} wird wieder aktiv, und {{name}} kann damit wieder Konten, Einstellungen und Sicherungen verwalten.",
         "passwordTitle": "Neues Passwort bestätigen",
         "passwordText": "Das Passwort von {{name}} wird ersetzt, und alle Geräte der Person werden abgemeldet."
       }

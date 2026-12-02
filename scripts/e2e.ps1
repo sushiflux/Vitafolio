@@ -14,6 +14,8 @@
     4. The suite runs; afterwards the container and the server are ended and the temporary data and the saved sign-in are deleted.
   The browser container is only started for this run (no standing service).
 #>
+# No positional binding: without it the FIRST plain argument (a spec file) was taken as the value of -Browsers and silently dropped
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [switch]$SkipBuild,
     [switch]$HandbookCapture,

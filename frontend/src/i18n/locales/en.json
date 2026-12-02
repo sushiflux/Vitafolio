@@ -1409,6 +1409,8 @@
         "createText": "{{name}} ({{username}}) becomes an administrator and can then manage accounts, settings and backups.",
         "promoteTitle": "Make an administrator",
         "promoteText": "{{name}} becomes an administrator and can then manage accounts, settings and backups.",
+        "enableAdminTitle": "Re-enable an administrator",
+        "enableAdminText": "The account of {{name}} becomes active again, and {{name}} can then manage accounts, settings and backups again.",
         "passwordTitle": "Confirm new password",
         "passwordText": "The password of {{name}} is replaced, and all devices of the person are signed out."
       }

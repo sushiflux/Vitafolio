@@ -19,7 +19,8 @@ test('account actions appear in the log and the action filter finds them', async
   const user = await createUser(page, NAME, { displayName: 'Anke Aktiv' })
   await apiOk(page, 'PATCH', `/api/admin/users/${user.id}`, { role: 'admin', reauth: ADMIN_REAUTH })
   await apiOk(page, 'PATCH', `/api/admin/users/${user.id}`, { disabled: true })
-  await apiOk(page, 'PATCH', `/api/admin/users/${user.id}`, { disabled: false })
+  // The account is an admin by now: enabling it again needs the step-up as well
+  await apiOk(page, 'PATCH', `/api/admin/users/${user.id}`, { disabled: false, reauth: ADMIN_REAUTH })
   await apiOk(page, 'POST', `/api/admin/users/${user.id}/password`, { newPassword: 'another long passphrase for anke', reauth: ADMIN_REAUTH })
   // A failed sign-in of that account is logged as well.
   const guest = await newBrowserContext(browser)

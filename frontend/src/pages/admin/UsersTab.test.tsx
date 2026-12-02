@@ -253,6 +253,41 @@ describe('the actions that hand out a sign-in or administrator rights ask the ac
     expect(adminApi.setPassword).toHaveBeenCalledWith('b', { newPassword: 'ein neues langes Passwort' }, { password: 'Admin-Passwort-1' })
   })
 
+  it('enabling a disabled administrator asks for it and sends the step-up; enabling a disabled normal account does not', async () => {
+    const user = userEvent.setup()
+    const SLEEPING_ADMIN = account({ id: 'd', username: 'dora', displayName: 'Dora Admin', role: 'admin', disabled: true })
+    const SLEEPING_USER = account({ id: 'e', username: 'emil', displayName: 'Emil Schlaf', disabled: true })
+    vi.mocked(adminApi.users).mockResolvedValue([SLEEPING_ADMIN, SLEEPING_USER])
+    vi.mocked(adminApi.updateUser).mockResolvedValue({ ...SLEEPING_ADMIN, disabled: false })
+    renderInApp(<UsersTab />)
+
+    await user.click(await screen.findByTestId('edit-dora'))
+    const dialog = within(await screen.findByRole('dialog'))
+    await user.click(dialog.getByRole('switch'))
+    await user.click(dialog.getByRole('button', { name: 'Speichern' }))
+    const reauth = within(await screen.findByRole('alertdialog'))
+    expect(reauth.getByText(/Das Konto von Dora Admin wird wieder aktiv/)).toBeInTheDocument()
+    // Cancelling sends nothing
+    await user.click(reauth.getByRole('button', { name: 'Abbrechen' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(adminApi.updateUser).not.toHaveBeenCalled()
+    await user.click(dialog.getByRole('button', { name: 'Speichern' }))
+    await confirmStepUp(user, 'Admin-Passwort-1')
+    await waitFor(() =>
+      expect(adminApi.updateUser).toHaveBeenCalledWith('d', { displayName: 'Dora Admin', role: 'admin', disabled: false }, { password: 'Admin-Passwort-1' }),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    // A disabled normal account is enabled without a confirmation
+    vi.mocked(adminApi.updateUser).mockClear()
+    await user.click(await screen.findByTestId('edit-emil'))
+    const second = within(await screen.findByRole('dialog'))
+    await user.click(second.getByRole('switch'))
+    await user.click(second.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(adminApi.updateUser).toHaveBeenCalledWith('e', { displayName: 'Emil Schlaf', role: 'user', disabled: false }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
   it('creating an administrator asks for it, a taken name goes back to its field; a normal account is created without it', async () => {
     const user = userEvent.setup()
     vi.mocked(adminApi.createUser)

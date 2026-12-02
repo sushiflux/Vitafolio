@@ -1755,12 +1755,14 @@ Zwei Schutzregeln verhindern, dass sich jemand aussperrt:
 - Der **letzte aktive Administrator** kann nicht gelöscht, gesperrt oder zum Benutzer herabgestuft werden.
 - Niemand kann das **eigene Konto** sperren, löschen oder sich selbst die Administrator-Rolle nehmen.
 
-Vier Aktionen bestätigen Sie mit **Ihrem eigenen Passwort** (und dem Code aus der Authenticator-App, wenn Ihre
-Zwei-Faktor-Anmeldung an ist): einen Administrator anlegen, ein Konto zum Administrator machen, ein neues Passwort setzen
-und die Zwei-Faktor-Anmeldung zurücksetzen. Dafür öffnet sich dasselbe Bestätigungsfenster wie bei den Sicherungen
-(Kapitel 15). Stimmt das Passwort nicht, sagt Vitafolio das in diesem Fenster und ändert nichts. Ein normales Konto anlegen,
-umbenennen, sperren oder wieder zum Benutzer machen geht ohne diese Bestätigung. So kann niemand, der nur an einem
-angemeldeten Gerät sitzt, sich ein zweites Administrator-Konto mit eigenem Passwort verschaffen.
+Fünf Aktionen bestätigen Sie mit **Ihrem eigenen Passwort** (und dem Code aus der Authenticator-App, wenn Ihre
+Zwei-Faktor-Anmeldung an ist): einen Administrator anlegen, ein Konto zum Administrator machen, einen gesperrten
+Administrator wieder aktivieren, ein neues Passwort setzen und die Zwei-Faktor-Anmeldung zurücksetzen. Dafür öffnet sich
+dasselbe Bestätigungsfenster wie bei den Sicherungen (Kapitel 15). Stimmt das Passwort nicht, sagt Vitafolio das in diesem
+Fenster und ändert nichts. Ein normales Konto anlegen, umbenennen, sperren, wieder aktivieren oder wieder zum Benutzer
+machen geht ohne diese Bestätigung; ebenso das Sperren eines Administrators. So kann niemand, der nur an einem
+angemeldeten Gerät sitzt, sich ein Administrator-Konto mit eigenem Passwort verschaffen, auch nicht über ein altes,
+gesperrtes Konto.
 
 Ihr **eigenes** Passwort und Ihre **eigene** Zwei-Faktor-Anmeldung ändern Sie nicht hier, sondern unter „Mein Konto“
 (Abschnitte 12.1 und 12.4). Dort fragt Vitafolio nach Ihrem aktuellen Passwort. In Ihrer eigenen Zeile sind „Neues Passwort

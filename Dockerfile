@@ -20,9 +20,12 @@ WORKDIR /src
 # Directory.Build.props reads the product name from branding.json
 COPY global.json Directory.Build.props Directory.Packages.props branding.json ./
 COPY src/Cv.Server/Cv.Server.csproj ./src/Cv.Server/
-RUN dotnet restore src/Cv.Server/Cv.Server.csproj
+# Restore and publish for linux-x64 only (the runtime image is Ubuntu on x64): the Typst library comes as one native package per platform, and a
+# portable publish would copy the native library of every platform into the image. --self-contained false keeps using the ASP.NET Core runtime
+# of the base image.
+RUN dotnet restore src/Cv.Server/Cv.Server.csproj -r linux-x64
 COPY src/Cv.Server ./src/Cv.Server
-RUN dotnet publish src/Cv.Server/Cv.Server.csproj -c Release -o /app --no-restore -p:UseAppHost=false
+RUN dotnet publish src/Cv.Server/Cv.Server.csproj -c Release -r linux-x64 --self-contained false -o /app --no-restore -p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 # Version of the built commit: APP_VERSION = line 1 of version.txt (v2026.11.12), APP_VERSION_DETAIL = line 2 (the build id with the two

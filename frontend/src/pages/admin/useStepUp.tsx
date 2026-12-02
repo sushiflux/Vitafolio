@@ -38,7 +38,7 @@ interface Pending {
 }
 
 /**
- * Creating an admin, making an account one, setting a password and resetting 2FA ask the acting admin's own password (and 2FA code)
+ * Creating an admin, making an account one, enabling a disabled one, setting a password and resetting 2FA ask the acting admin's own password (and 2FA code)
  * in the same confirmation the backup actions use (ReauthDialog), opened on top of the form that collected the action.
  *
  * `confirm(request)` resolves with true when the action went through and with false when the admin cancelled; an answer that belongs

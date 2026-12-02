@@ -1713,12 +1713,13 @@ Two protective rules keep anybody from locking themselves out:
 - The **last active administrator** cannot be deleted, disabled or demoted to user.
 - Nobody can disable or delete their **own account** or take away their own administrator role.
 
-Four actions are confirmed with **your own password** (and the code from the authenticator app when your two-factor
-sign-in is on): adding an administrator, making an account an administrator, setting a new password and resetting
-two-factor sign-in. The same confirmation window as for backups opens for this (Chapter 15). If the password is wrong,
-Vitafolio says so in this window and changes nothing. Adding a normal account, renaming, disabling it or making it a user
-again needs no such confirmation. This way nobody who merely sits at a signed-in device can get a second administrator
-account with a password of their own.
+Five actions are confirmed with **your own password** (and the code from the authenticator app when your two-factor
+sign-in is on): adding an administrator, making an account an administrator, re-enabling a disabled administrator,
+setting a new password and resetting two-factor sign-in. The same confirmation window as for backups opens for this
+(Chapter 15). If the password is wrong, Vitafolio says so in this window and changes nothing. Adding a normal account,
+renaming, disabling or re-enabling it, or making it a user again needs no such confirmation; neither does disabling an
+administrator. This way nobody who merely sits at a signed-in device can get an administrator account with a password of
+their own, not even through an old, disabled account.
 
 You do not change your **own** password and your **own** two-factor sign-in here, but under "My account" (Sections 12.1
 and 12.4). There Vitafolio asks for your current password. In your own row, "Set a new password" and "Reset two-factor" are

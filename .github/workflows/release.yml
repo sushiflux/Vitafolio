@@ -98,7 +98,7 @@ jobs:
           cat "$RUNNER_TEMP/release-notes.md"
 
       - name: Keep the release notes for the last job
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-notes
           path: ${{ runner.temp }}/release-notes.md
@@ -125,7 +125,7 @@ jobs:
           global-json-file: global.json
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: npm
@@ -179,7 +179,7 @@ jobs:
           global-json-file: global.json
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: npm
@@ -220,7 +220,7 @@ jobs:
           if (-not ($names | Where-Object { $_ -like '*-full.nupkg' })) { throw 'Das Update-Paket (full.nupkg) fehlt.' }
 
       - name: Keep the Windows files for the last job
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-release
           path: artifacts/windows/*
@@ -285,12 +285,13 @@ jobs:
             BUILD_DATE=${{ steps.date.outputs.build_date }}
 
       # Known vulnerabilities (operating system packages and libraries) and secrets in the image. CRITICAL or HIGH stops the run. The vulnerability
-      # database is downloaded fresh (no cache), so the scan never judges by yesterday's data. Trivy itself is pinned to one version.
+      # database is downloaded fresh (no cache), so the scan never judges by yesterday's data. Trivy itself is pinned to one version ("version";
+      # trivy-action v0.36.0 installs it through aquasecurity/setup-trivy v0.2.6, which downloads exactly that release and checks its checksum file).
       - name: Scan the image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ needs.inspect.outputs.image }}:${{ needs.inspect.outputs.image_tag }}
-          version: v0.76.2
+          version: v0.77.0
           cache: "false"
           scanners: vuln,secret
           vuln-type: os,library
@@ -324,7 +325,7 @@ jobs:
           echo "archive_sha256=$archive_sha256" >> "$GITHUB_OUTPUT"
 
       - name: Keep the scanned image for the push
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docker-image
           path: ${{ runner.temp }}/image/image.tar
@@ -339,7 +340,7 @@ jobs:
           sh scripts/render-unraid-template.sh "$TEMPLATE_TAG" . > "$RUNNER_TEMP/unraid/vitafolio.xml"
 
       - name: Keep the Unraid template for the last job
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unraid-template
           path: ${{ runner.temp }}/unraid/vitafolio.xml
@@ -357,7 +358,7 @@ jobs:
       packages: write
     steps:
       - name: Download the scanned image
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: docker-image
           path: ${{ runner.temp }}/image
@@ -379,7 +380,7 @@ jobs:
           done
 
       - name: Log in to GHCR
-        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -403,31 +404,32 @@ jobs:
       contents: write
     steps:
       # Only the three artifacts this job attaches, each by name: a download without name or pattern fetches every artifact of the run
-      # (the image archive, any build record, which is no zip and fails the download). With "name", actions/download-artifact v4.3.0 extracts
-      # into "path" itself and fails when the artifact is missing (src/download-artifact.ts at the pinned commit), so each step gets its own
-      # folder and only runs when its job built something.
+      # (the image archive, any build record; since v8 a file that is no zip is saved as it is instead of failing). With "name",
+      # actions/download-artifact v8.0.2 extracts into "path" itself and fails when the artifact is missing ("Artifact '<name>' not found"),
+      # and a digest that does not match the uploaded artifact fails the step too ("digest-mismatch" defaults to "error"; src/download-artifact.ts
+      # and action.yml at the pinned commit), so each step gets its own folder and only runs when its job built something.
       - name: Download the release notes
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-notes
           path: ${{ runner.temp }}/files/release-notes
 
       - name: Download the Windows files
         if: ${{ needs.inspect.outputs.builds_windows == 'true' }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-release
           path: ${{ runner.temp }}/files/windows-release
 
       - name: Download the Unraid template
         if: ${{ needs.inspect.outputs.builds_unraid == 'true' }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: unraid-template
           path: ${{ runner.temp }}/files/unraid-template
 
       - name: Create the release as a draft with all files
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ needs.inspect.outputs.tag }}
           name: ${{ needs.inspect.outputs.display }}

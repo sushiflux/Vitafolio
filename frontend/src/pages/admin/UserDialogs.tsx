@@ -112,12 +112,15 @@ export function EditUserDialog({ open, onClose, user, self, onSaved }: DialogBas
     setBusy(true)
     try {
       const changes = { displayName: displayName.trim(), role, disabled }
-      // Making an account an administrator needs the acting admin's step-up; every other change does not
-      if (role === 'admin' && user.role !== 'admin') {
+      // Making an account an administrator or enabling a disabled administrator needs the acting admin's step-up (the server asks for
+      // the same); every other change does not. A disabled administrator who is made a normal account at the same time is not one.
+      const promotes = role === 'admin' && user.role !== 'admin'
+      const reenablesAdmin = role === 'admin' && user.role === 'admin' && user.disabled && !disabled
+      if (promotes || reenablesAdmin) {
         const done = await stepUp.confirm({
-          title: t('admin.users.stepUp.promoteTitle'),
+          title: t(promotes ? 'admin.users.stepUp.promoteTitle' : 'admin.users.stepUp.enableAdminTitle'),
           icon: 'userShield',
-          text: t('admin.users.stepUp.promoteText', { name: user.displayName }),
+          text: t(promotes ? 'admin.users.stepUp.promoteText' : 'admin.users.stepUp.enableAdminText', { name: user.displayName }),
           confirmLabel: t('common.save'),
           run: (reauth) => adminApi.updateUser(user.id, changes, reauth),
         })

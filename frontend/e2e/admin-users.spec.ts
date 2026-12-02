@@ -105,6 +105,61 @@ test('change the role and the display name; the role badge and the list follow, 
   await expect(row(page, 'e2e-bernd')).toContainText('Benutzer')
 })
 
+test('re-enabling a disabled administrator asks for the own password: refused without it, a wrong one changes nothing, the right one re-enables', async ({ page }) => {
+  const second = await createUser(page, 'e2e-admin2', { role: 'admin', displayName: 'Zweiter Admin' })
+  await apiOk(page, 'PATCH', `/api/admin/users/${second.id}`, { disabled: true })
+
+  // The server itself refuses the re-activation without the confirmation (not only the dialog asks), the account stays disabled.
+  const refused = await apiCall(page, 'PATCH', `/api/admin/users/${second.id}`, { disabled: false })
+  expect(refused.status).toBe(403)
+  expect(refused.body).toMatchObject({ code: 'auth.reauth_failed' })
+  expect((await findUser(page, 'e2e-admin2'))?.disabled).toBe(true)
+
+  await openUsers(page)
+  await expect(row(page, 'e2e-admin2')).toContainText('Gesperrt')
+  await page.getByTestId('edit-e2e-admin2').click()
+  const dialog = page.getByRole('dialog')
+  const active = dialog.getByRole('switch')
+  await expect(active).toHaveAttribute('aria-checked', 'false')
+  await active.click()
+  await dialog.getByRole('button', { name: 'Speichern' }).click()
+
+  // The confirmation names the action and the person; a wrong password is answered inside it and nothing changes.
+  const reauth = page.getByRole('alertdialog')
+  await expect(reauth.getByRole('heading', { name: 'Administrator wieder aktivieren' })).toBeVisible()
+  await expect(reauth).toContainText('Das Konto von Zweiter Admin wird wieder aktiv')
+  await field(page, 'reauthPassword').fill('not the password of the admin')
+  await reauth.getByTestId('reauth-confirm').click()
+  await expect(reauth.getByText('Passwort oder Code stimmt nicht. Es wurde nichts verändert.')).toBeVisible()
+  expect((await findUser(page, 'e2e-admin2'))?.disabled).toBe(true)
+
+  await field(page, 'reauthPassword').fill(ADMIN.password)
+  await reauth.getByTestId('reauth-confirm').click()
+  await expect(reauth).toBeHidden()
+  await expect(dialog).toBeHidden()
+  await expect(row(page, 'e2e-admin2')).toContainText('Aktiv')
+  expect(await findUser(page, 'e2e-admin2')).toMatchObject({ role: 'admin', disabled: false })
+
+  await page.reload()
+  await expect(row(page, 'e2e-admin2')).toContainText('Aktiv')
+})
+
+test('a disabled administrator who becomes a normal account at the same time is enabled without a confirmation', async ({ page }) => {
+  const second = await createUser(page, 'e2e-admin2', { role: 'admin', displayName: 'Zweiter Admin' })
+  await apiOk(page, 'PATCH', `/api/admin/users/${second.id}`, { disabled: true })
+  await openUsers(page)
+  await page.getByTestId('edit-e2e-admin2').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('radio', { name: 'Benutzer' }).click()
+  await dialog.getByRole('switch').click()
+  await dialog.getByRole('button', { name: 'Speichern' }).click()
+  // No administrator rights come back, so no step-up: the dialog closes by itself.
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await expect(row(page, 'e2e-admin2')).toContainText('Aktiv')
+  expect(await findUser(page, 'e2e-admin2')).toMatchObject({ role: 'user', disabled: false })
+})
+
 test('disable and enable an account: a disabled account cannot sign in, an enabled one can', async ({ page, browser }) => {
   await createUser(page, 'e2e-carla', { displayName: 'Carla Test' })
   await openUsers(page)

@@ -116,7 +116,9 @@ for (const key of keys) {
   const archive = join(work, `${name}-${v}.crate`)
   writeFileSync(archive, Buffer.from(await res.arrayBuffer()))
   const prefix = `${name}-${v}/`
-  const listing = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter(Boolean)
+  const listing = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8', maxBuffer: 1 << 28 }).split(/\r?\n/).filter(Boolean)
+  // Every crate archive has a Cargo.toml; without it the listing failed and "no licence file" would be recorded wrongly
+  if (!listing.includes(`${prefix}Cargo.toml`)) throw new Error(`crate archive: ${key} -> could not list ${archive} (is "tar" bsdtar or GNU tar with local paths?)`)
   const files = listing
     .filter((p) => p.startsWith(prefix) && !p.slice(prefix.length).includes('/') && wanted.test(p.slice(prefix.length)))
     .map((p) => ({ file: p.slice(prefix.length), text: execFileSync('tar', ['-xzOf', archive, p], { encoding: 'utf8', maxBuffer: 1 << 26 }) }))

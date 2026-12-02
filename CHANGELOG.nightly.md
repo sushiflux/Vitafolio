@@ -7,6 +7,16 @@
 <a name="english"></a>
 ## English
 
+## v2026.12.15.8.1466 (α) · 2026-12-02 · Docker, Windows Desktop
+
+### General
+- 🔄 Technical foundation updated.
+
+### 🛠️ For admins
+
+**App administration**
+- 🔒 **Security:** Re-enabling a disabled admin account now asks for your password (and your two-factor code, if set up), just like making an account an admin.
+
 ## v2026.12.14.5.331 (α) · 2026-12-01 · Docker, Windows Desktop
 
 ### 🛠️ For admins
@@ -25,6 +35,16 @@
 
 <a name="deutsch"></a>
 ## Deutsch
+
+## v2026.12.15.8.1466 (α) · 2026-12-02 · Docker, Windows Desktop
+
+### Allgemein
+- 🔄 Technische Grundlage aktualisiert.
+
+### 🛠️ Für Admins
+
+**App-Administration**
+- 🔒 **Sicherheit:** Ein deaktiviertes Admin-Konto wieder zu aktivieren, verlangt jetzt Ihr Passwort (und, falls eingerichtet, Ihren Zwei-Faktor-Code), so wie schon das Ernennen eines neuen Admins.
 
 ## v2026.12.14.5.331 (α) · 2026-12-01 · Docker, Windows Desktop
 

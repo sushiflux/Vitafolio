@@ -858,7 +858,7 @@ public sealed class ReleaseWorkflowTests
     public void Every_artifact_download_names_what_it_fetches()
     {
         // A download without name or pattern fetches every artifact of the run: the image archive and any build record (*.dockerbuild,
-        // no zip, it fails the download and carries the GitHub event)
+        // no zip, since actions/download-artifact v8 saved as it is, and it carries the GitHub event)
         var downloads = 0;
         foreach (var file in WorkflowFiles())
         {

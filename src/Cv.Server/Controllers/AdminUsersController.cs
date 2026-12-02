@@ -69,15 +69,22 @@ public sealed class AdminUsersController(
 
         // Becoming an admin needs the step-up; outside the gate and the transaction, so a failed attempt stays in the activity log. The
         // refusal for an account with application data comes first, so a 2FA code is not used up for an answer known beforehand.
+        // Enabling a disabled admin account hands out active admin rights again, so it needs the same step-up (otherwise a stolen admin
+        // session could re-enable an old admin account whose password is known, and so get around the step-up of backups and settings).
         var verified = false;
-        if (body.Role == Roles.Admin)
+        if (body.Role == Roles.Admin || body.Disabled == false)
         {
             var current = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id && !u.IsLocalOwner, ct)
                 ?? throw ApiException.NotFound("user.not_found", "This account does not exist.");
-            if (current.Role != Roles.Admin)
+            if (body.Role == Roles.Admin && current.Role != Roles.Admin)
             {
                 if (await accounts.HasContentAsync(id, ct)) throw RoleHasContent();
                 await VerifyStepUpAsync(body.Reauth, "user.promote", ct);
+                verified = true;
+            }
+            else if (ReactivatesAdmin(current, body))
+            {
+                await VerifyStepUpAsync(body.Reauth, "user.enable_admin", ct);
                 verified = true;
             }
         }
@@ -115,6 +122,11 @@ public sealed class AdminUsersController(
         }
         // The account was demoted by somebody else between the check above and the gate: it is a promotion after all
         if (body.Role == Roles.Admin && user.Role != Roles.Admin && !stepUpVerified)
+        {
+            throw new ApiException(StatusCodes.Status403Forbidden, "auth.reauth_failed", "Confirm this change with your password.");
+        }
+        // Likewise the account was disabled by somebody else between the check above and the gate: it is a re-activation after all
+        if (ReactivatesAdmin(user, body) && !stepUpVerified)
         {
             throw new ApiException(StatusCodes.Status403Forbidden, "auth.reauth_failed", "Confirm this change with your password.");
         }
@@ -220,13 +232,20 @@ public sealed class AdminUsersController(
     private bool IsSelf(User user) => user.Id == User.RequiredUserId();
 
     /// <summary>
-    /// Creating an admin, making an account one, setting a password and resetting 2FA all end with an account whose sign-in the acting
+    /// Creating an admin, making an account one, enabling a disabled one, setting a password and resetting 2FA all end with an account whose sign-in the acting
     /// admin knows or chooses. With only a stolen admin session that would be a way around the step-up of backups and settings (sign in
     /// as that account, whose password is known). So these actions ask the acting admin's own password (and 2FA code) first, like the
     /// backup actions. Call it before anything is added to the context: the step-up saves the context (a re-hashed password).
     /// </summary>
     private Task VerifyStepUpAsync(ReauthRequest? reauth, string action, CancellationToken ct) =>
         stepUp.VerifyAsync(HttpContext, reauth?.Password, reauth?.Code, action, ct);
+
+    /// <summary>
+    /// The request turns an account that is a disabled admin now into an enabled admin (the role may be sent along unchanged). A disabled
+    /// admin that is demoted in the same request ends as a normal account and is not affected; promotions are checked separately.
+    /// </summary>
+    private static bool ReactivatesAdmin(User current, UpdateUserRequest body) =>
+        current is { Role: Roles.Admin, Disabled: true } && body.Disabled == false && (body.Role ?? current.Role) == Roles.Admin;
 
     private static ApiException RoleHasContent() => ApiException.Conflict("user.role_has_content",
         "This account has application data of its own and therefore cannot become an admin account.");

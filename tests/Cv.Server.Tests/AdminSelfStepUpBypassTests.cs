@@ -166,6 +166,106 @@ public sealed class AdminSelfStepUpBypassTests(ServerFixture server) : IClassFix
     }
 
     [Fact]
+    public async Task Enabling_a_disabled_admin_needs_the_step_up_in_both_body_shapes_and_a_failed_attempt_is_logged()
+    {
+        var first = await server.AdminAsync();
+        var (actor, _) = await server.UserAsync(first, "actorenable", "admin", Password);
+        var (_, sleeperId) = await server.UserAsync(first, "sleeper1", "admin");
+        var (_, sleeper2Id) = await server.UserAsync(first, "sleeper2", "admin");
+        Assert.Equal(HttpStatusCode.OK, (await first.PatchAsync($"/api/admin/users/{sleeperId}", new { disabled = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await first.PatchAsync($"/api/admin/users/{sleeper2Id}", new { disabled = true })).StatusCode);
+        var failedBefore = await FailedStepUpsAsync(first);
+
+        var shapes = new (string Id, Func<object?, object> Body)[]
+        {
+            (sleeperId!, reauth => new { disabled = false, reauth }),
+            (sleeper2Id!, reauth => new { role = "admin", disabled = false, reauth }),
+        };
+        foreach (var (id, body) in shapes)
+        {
+            foreach (var refused in new[] { null, new { password = "not-the-password-1" } })
+            {
+                var response = await actor.PatchAsync($"/api/admin/users/{id}", body(refused));
+                Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+                Assert.Equal("auth.reauth_failed", await response.CodeAsync());
+                Assert.True(await IsDisabledAsync(first, id), "the account must stay disabled after a refused attempt");
+            }
+        }
+        // The four refusals stay in the activity log (the check runs outside the transaction)
+        Assert.Equal(failedBefore + 4, await FailedStepUpsAsync(first));
+
+        foreach (var (id, body) in shapes)
+        {
+            var done = await actor.PatchAsync($"/api/admin/users/{id}", body(new { password = Password }));
+            Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+            Assert.False(await IsDisabledAsync(first, id));
+        }
+        Assert.Equal("admin", await RoleOfAsync(first, sleeperId!));
+    }
+
+    [Fact]
+    public async Task Enabling_a_disabled_admin_also_asks_the_code_when_the_acting_admin_has_2fa()
+    {
+        var first = await server.AdminAsync();
+        var (actor, _) = await server.UserAsync(first, "actorenable2fa", "admin", Password);
+        var (_, sleeperId) = await server.UserAsync(first, "sleeper3", "admin");
+        Assert.Equal(HttpStatusCode.OK, (await first.PatchAsync($"/api/admin/users/{sleeperId}", new { disabled = true })).StatusCode);
+        var secret = await EnableTotpAsync(actor, Password);
+        using var frozen = server.Clock.Freeze();
+        var step = Totp.Step(server.Clock.GetUtcNow());
+
+        var passwordOnly = await actor.PatchAsync($"/api/admin/users/{sleeperId}", new { disabled = false, reauth = new { password = Password } });
+        Assert.Equal(HttpStatusCode.Forbidden, passwordOnly.StatusCode);
+        Assert.Equal("auth.reauth_failed", await passwordOnly.CodeAsync());
+        Assert.True(await IsDisabledAsync(first, sleeperId!));
+
+        var withCode = await actor.PatchAsync($"/api/admin/users/{sleeperId}",
+            new { disabled = false, reauth = new { password = Password, code = Totp.Compute(secret, step + 1) } });
+        Assert.Equal(HttpStatusCode.OK, withCode.StatusCode);
+        Assert.False(await IsDisabledAsync(first, sleeperId!));
+    }
+
+    [Fact]
+    public async Task Enabling_a_normal_account_disabling_an_admin_and_demoting_a_disabled_admin_need_no_step_up()
+    {
+        var first = await server.AdminAsync();
+        var (actor, _) = await server.UserAsync(first, "actorplain", "admin", Password);
+        var (_, personId) = await server.UserAsync(first, "sleepingperson");
+        var (_, adminId) = await server.UserAsync(first, "sleepingadmin", "admin");
+        var (_, demotedId) = await server.UserAsync(first, "sleepingdemoted", "admin");
+
+        // Disabling an admin stays free
+        Assert.Equal(HttpStatusCode.OK, (await actor.PatchAsync($"/api/admin/users/{adminId}", new { disabled = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await actor.PatchAsync($"/api/admin/users/{demotedId}", new { disabled = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await actor.PatchAsync($"/api/admin/users/{personId}", new { disabled = true })).StatusCode);
+
+        // Enabling a normal account stays free
+        Assert.Equal(HttpStatusCode.OK, (await actor.PatchAsync($"/api/admin/users/{personId}", new { disabled = false })).StatusCode);
+        Assert.False(await IsDisabledAsync(first, personId!));
+
+        // A disabled admin that is demoted in the same request ends as a normal account: no admin rights are handed out
+        Assert.Equal(HttpStatusCode.OK, (await actor.PatchAsync($"/api/admin/users/{demotedId}", new { role = "user", disabled = false })).StatusCode);
+        Assert.False(await IsDisabledAsync(first, demotedId!));
+        Assert.Equal("user", await RoleOfAsync(first, demotedId!));
+
+        // Sending the role unchanged while the account stays disabled is not an enabling either
+        Assert.Equal(HttpStatusCode.OK, (await actor.PatchAsync($"/api/admin/users/{adminId}", new { role = "admin", disabled = true })).StatusCode);
+        Assert.True(await IsDisabledAsync(first, adminId!));
+    }
+
+    private static async Task<bool> IsDisabledAsync(TestClient admin, string id) =>
+        (await UserAsync(admin, id)).GetProperty("disabled").GetBoolean();
+
+    private static async Task<string?> RoleOfAsync(TestClient admin, string id) =>
+        (await UserAsync(admin, id)).GetProperty("role").GetString();
+
+    private static async Task<System.Text.Json.JsonElement> UserAsync(TestClient admin, string id) =>
+        (await (await admin.GetAsync("/api/admin/users")).JsonAsync()).EnumerateArray().Single(u => u.GetProperty("id").GetString() == id);
+
+    private static async Task<int> FailedStepUpsAsync(TestClient admin) =>
+        (await (await admin.GetAsync("/api/admin/activity?action=auth.reauth_failed")).JsonAsync()).GetProperty("total").GetInt32();
+
+    [Fact]
     public async Task The_own_password_is_still_changed_under_my_account_with_the_current_one()
     {
         var first = await server.AdminAsync();
