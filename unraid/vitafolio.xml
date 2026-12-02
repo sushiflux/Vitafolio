@@ -34,7 +34,7 @@
   <Category>Productivity: Office: Other:</Category>
   <WebUI>http://[IP]:[PORT:8080]</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/sushiflux/Vitafolio/master/unraid/vitafolio.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/sushiflux/Vitafolio/master/branding/logo.svg</Icon>
+  <Icon>https://raw.githubusercontent.com/sushiflux/Vitafolio/master/branding/logo-512.png</Icon>
   <!-- Hardening: no extra privileges, only the five capabilities the entrypoint needs while it hands /data to PUID/PGID (the app itself runs without any),
        read-only root file system with a small RAM disk for /tmp. The stop timeout of 40 seconds: the app makes a backup when it is stopped and
        needs up to 30 seconds for that (its own shutdown limit); Docker would kill it after 10 seconds without it. Memory limit as a safety net: a single

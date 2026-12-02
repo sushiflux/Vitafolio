@@ -7,6 +7,13 @@
 <a name="english"></a>
 ## English
 
+## v2026.12.16.5.90 (α) · 2026-12-02 · Docker, Windows Desktop
+
+### 🛠️ For admins
+
+**App administration**
+- 🔧 **Fix:** On Unraid, the Docker tab now shows the Vitafolio icon. Until now the picture stayed empty.
+
 ## v2026.12.15.8.1466 (α) · 2026-12-02 · Docker, Windows Desktop
 
 ### General
@@ -35,6 +42,13 @@
 
 <a name="deutsch"></a>
 ## Deutsch
+
+## v2026.12.16.5.90 (α) · 2026-12-02 · Docker, Windows Desktop
+
+### 🛠️ Für Admins
+
+**App-Administration**
+- 🔧 **Behoben:** Unter Unraid zeigt der Docker-Reiter jetzt das Vitafolio-Symbol. Bisher blieb dort das Bild leer.
 
 ## v2026.12.15.8.1466 (α) · 2026-12-02 · Docker, Windows Desktop
 

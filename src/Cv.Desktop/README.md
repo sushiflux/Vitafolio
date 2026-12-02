@@ -27,7 +27,7 @@ later installation. Delete that folder by hand to remove all data.
 |---|---|
 | `dotnet run --project src/Cv.Desktop -- --dev` | Server on fixed port 5243, window shows the Vite dev server on 5244 (start it with `VITE_DEV_PORT=5244` and `API_PROXY_TARGET=http://127.0.0.1:5243`), dev tools on, data in `.data/desktop` |
 | `Vitafolio.exe --smoke` | No window: starts the server on a free port with temporary data, checks `/api/health`, `/api/version` and the cookie rule, prints the result, exit code 0/1 (for CI; use `Start-Process -Wait -PassThru` to read the exit code of this windowed exe) |
-| `.\scripts\build-icon.ps1` | Rebuilds `Assets/app.ico` from `branding/logo.svg` (Playwright container; the .ico is committed) |
+| `.\scripts\build-icon.ps1` | Rebuilds `Assets/app.ico` and `branding/logo-512.png` (the Unraid template's icon) from `branding/logo.svg` (Playwright container; both files are committed) |
 | `.\scripts\build-windows.ps1` | `dotnet publish` (win-x64, self-contained) and `vpk pack` into `artifacts/windows` |
 
 `frontend/dist` is copied into the program's `wwwroot` at build/publish time. If it does not exist, the build prints warning `CVDESK001`

@@ -1,4 +1,5 @@
 // Copyright (c) 2026 SushiFlux
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -728,6 +729,32 @@ public sealed class UnraidTemplateTests
             Assert.Contains(word, overview);
         }
         Assert.StartsWith("https://github.com/", root.Element("ReadMe")!.Value);
+    }
+
+    [Fact]
+    public void The_icon_is_a_png_of_this_repository_that_exists_and_is_big_enough()
+    {
+        // Unraid's Docker manager stores the downloaded icon under the name of a PNG file whatever it is, so a SVG there shows no icon at all.
+        // The tracked feed file is what Community Applications and the Docker tab read.
+        var icon = XDocument.Parse(ReleaseFiles.Read("unraid", "vitafolio.xml")).Root!.Element("Icon")!.Value;
+        var prefix = $"https://raw.githubusercontent.com/{Branding.Repository}/master/";
+        Assert.StartsWith(prefix, icon, StringComparison.Ordinal);
+        Assert.EndsWith(".png", icon, StringComparison.Ordinal);
+
+        var relative = icon[prefix.Length..];
+        Assert.DoesNotContain("..", relative, StringComparison.Ordinal);
+        var file = Path.Combine(ReleaseFiles.Root, relative.Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(file), $"the icon file {relative} is not in the repository");
+
+        // PNG signature (8 bytes), then the IHDR chunk: length (4), "IHDR" (4), width (4), height (4), all numbers big-endian
+        var bytes = File.ReadAllBytes(file);
+        byte[] signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        Assert.True(bytes.Length >= 24, "the icon file is too short to be a PNG");
+        Assert.True(bytes.AsSpan(0, 8).SequenceEqual(signature), "the icon file does not start with the PNG signature (is it a renamed SVG?)");
+        Assert.Equal("IHDR", Encoding.ASCII.GetString(bytes, 12, 4));
+        var width = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(16, 4));
+        var height = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(20, 4));
+        Assert.True(width >= 256 && height >= 256, $"the icon is {width} x {height} px, at least 256 x 256 is needed");
     }
 
     [Fact]

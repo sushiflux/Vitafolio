@@ -1,31 +1,39 @@
-// Renders the brand logo (branding/logo.svg) into the Windows program's multi-size icon (src/Cv.Desktop/Assets/app.ico).
-// The .ico file is committed, so a normal build needs neither Docker nor a browser; run this again whenever the logo changes:
+// Renders the brand logo (branding/logo.svg) into the Windows program's multi-size icon (src/Cv.Desktop/Assets/app.ico) and,
+// optionally, into a 512x512 PNG with a transparent background (branding/logo-512.png, the icon of the Unraid template: Unraid's
+// Docker manager stores whatever the template's <Icon> URL serves as a PNG file, so a SVG there shows no icon).
+// Both files are committed, so a normal build needs neither Docker nor a browser; run this again whenever the logo changes:
 //   .\scripts\build-icon.ps1
 // Runs inside the on-demand Playwright container (Chromium renders the SVG exactly as a browser does):
-//   node build-icon.ts <logo.svg> <target.ico>
+//   node build-icon.ts <logo.svg> <target.ico> [<target.png>]
 // The ICO holds PNG-compressed images (16-256 px), which Windows supports since Vista.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
-const [source, target] = process.argv.slice(2);
+const [source, target, targetPng] = process.argv.slice(2);
 if (!source || !target) {
-  console.error('Aufruf: node build-icon.ts <logo.svg> <ziel.ico>');
+  console.error('Aufruf: node build-icon.ts <logo.svg> <ziel.ico> [<ziel.png>]');
   process.exit(2);
 }
 
 const svg = readFileSync(source, 'utf8');
 const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
+const pngSize = 512;
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
-const images: Buffer[] = [];
-for (const size of sizes) {
+
+/** Renders the logo at size x size pixels as a PNG with a transparent background (the logo's own plate is the only fill). */
+async function render(size: number): Promise<Buffer> {
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(
     `<html><body style="margin:0;background:transparent">${svg.replace('<svg ', `<svg width="${size}" height="${size}" `)}</body></html>`,
   );
-  images.push(await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } }));
+  return page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
 }
+
+const images: Buffer[] = [];
+for (const size of sizes) images.push(await render(size));
+const largePng = targetPng ? await render(pngSize) : null;
 await browser.close();
 
 // ICONDIR (6 bytes) + one ICONDIRENTRY (16 bytes) per image, then the PNG payloads
@@ -49,3 +57,8 @@ images.forEach((png, i) => {
 });
 writeFileSync(target, Buffer.concat([header, ...images]));
 console.log(`Icon geschrieben: ${target} (${sizes.join(', ')} px)`);
+
+if (targetPng && largePng) {
+  writeFileSync(targetPng, largePng);
+  console.log(`PNG geschrieben: ${targetPng} (${pngSize} x ${pngSize} px)`);
+}
