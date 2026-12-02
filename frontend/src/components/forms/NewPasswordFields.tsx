@@ -15,6 +15,10 @@ interface NewPasswordFieldsProps {
   /** Field names, so several forms can tell their fields apart (e2e tests find fields by name). */
   names?: { password: string; repeat: string }
   labels?: { password: string; repeat: string }
+  /** Replaces the standard "at least N characters" hint under the first field. */
+  hint?: string
+  /** Translation keys of the server answers that can land at the first field (their room is reserved); the default is the length answer. */
+  serverKeys?: readonly string[]
 }
 
 /**
@@ -31,6 +35,8 @@ export function NewPasswordFields({
   serverError,
   names = { password: 'password', repeat: 'repeat' },
   labels,
+  hint,
+  serverKeys = ['errors.codes.validation.min_length', 'errors.codes.validation.password_common'],
 }: NewPasswordFieldsProps) {
   const { t } = useTranslation()
   return (
@@ -46,8 +52,8 @@ export function NewPasswordFields({
         check={passwordCheck(policy)}
         attempted={attempted}
         serverError={serverError}
-        serverKeys={['errors.codes.validation.min_length']}
-        hint={policy ? t('fields.passwordHint', { min: policy.minLength }) : undefined}
+        serverKeys={serverKeys}
+        hint={hint ?? (policy ? t('fields.passwordHint', { min: policy.minLength }) : undefined)}
       />
       <LiveTextField
         label={labels?.repeat ?? t('fields.repeat')}

@@ -218,6 +218,15 @@
     "intro": "Der Administrator verlangt für alle Konten einen zweiten Faktor.",
     "hint": "Sobald die Einrichtung abgeschlossen ist, geht es weiter. Vorher ist nichts anderes möglich."
   },
+  "changePassword": {
+    "title": "Eigenes Passwort festlegen",
+    "intro": "Ihr Konto wurde vom Administrator mit einem Erstpasswort angelegt oder zurückgesetzt. Legen Sie jetzt Ihr eigenes Passwort fest (mindestens {{min}} Zeichen).",
+    "current": "Erstpasswort",
+    "new": "Neues Passwort",
+    "repeat": "Neues Passwort wiederholen",
+    "submit": "Passwort festlegen",
+    "failed": "Das Passwort konnte nicht festgelegt werden:"
+  },
   "nav": {
     "label": "Hauptnavigation",
     "overview": "Übersicht",
@@ -1391,7 +1400,10 @@
       "setPassword": "Neues Passwort setzen",
       "setPasswordSelf": "Ihr eigenes Passwort ändern Sie unter „Mein Konto“, dort mit dem aktuellen Passwort.",
       "passwordTitle": "Neues Passwort für {{name}}",
-      "passwordText": "Das alte Passwort bleibt Ihnen unbekannt. Geben Sie der Person das neue Passwort auf sicherem Weg weiter.",
+      "passwordText": "Das alte Passwort bleibt Ihnen unbekannt. Geben Sie der Person das neue Passwort auf sicherem Weg weiter. Es gilt nur als Erstpasswort: Die Person legt beim nächsten Anmelden ein eigenes fest.",
+      "initialPasswordHint": "Erstpasswort, mindestens {{min}} Zeichen. Die Person legt bei der ersten Anmeldung ein eigenes fest.",
+      "initialPasswordBadge": "Erstpasswort",
+      "initialPasswordExpiredBadge": "Erstpasswort abgelaufen",
       "passwordAction": "Passwort setzen",
       "resetAction": "Zwei-Faktor zurücksetzen",
       "resetSelf": "Ihre eigene Zwei-Faktor-Anmeldung verwalten Sie unter „Mein Konto“.",
@@ -1723,7 +1735,8 @@
         "time_format": "Die Uhrzeit hat kein gültiges Format (HH:mm).",
         "url": "Bitte eine vollständige Adresse mit http:// oder https:// eingeben.",
         "color": "Bitte eine Farbe im Format #RGB, #RRGGBB oder #RRGGBBAA eingeben, zum Beispiel #14213D.",
-        "host": "„{{value}}“ ist kein gültiger Rechnername und keine IP-Adresse."
+        "host": "„{{value}}“ ist kein gültiger Rechnername und keine IP-Adresse.",
+        "password_common": "Dieses Passwort ist zu bekannt und leicht zu erraten. Bitte wählen Sie ein anderes."
       },
       "auth": {
         "invalid_credentials": "Benutzername oder Passwort ist falsch.",
@@ -1733,10 +1746,12 @@
         "invalid": "Dieses Konto gibt es nicht mehr.",
         "forbidden": "Dafür fehlt die Berechtigung.",
         "disabled": "Dieses Konto ist gesperrt. Wenden Sie sich an den Administrator.",
+        "initial_password_expired": "Ihr Erstpasswort ist abgelaufen. Bitten Sie den Administrator um ein neues.",
         "twofactor_required": "Es wird ein Code der Zwei-Faktor-Anmeldung verlangt.",
         "twofactor_invalid": "Der Code ist falsch oder wurde schon verwendet.",
         "twofactor_failed": "Der Code stimmt nicht.",
         "twofactor_setup_required": "Die Zwei-Faktor-Anmeldung muss zuerst eingerichtet werden.",
+        "password_change_required": "Sie müssen zuerst Ihr eigenes Passwort festlegen.",
         "challenge_invalid": "Die Anmeldung ist abgelaufen. Bitte beginnen Sie noch einmal mit Benutzername und Passwort.",
         "refresh_invalid": "Die Anmeldung wurde beendet. Bitte melden Sie sich neu an.",
         "refresh_reused": "Aus Sicherheitsgründen wurde diese Sitzung beendet. Bitte melden Sie sich neu an.",
@@ -1745,6 +1760,9 @@
       },
       "password": {
         "current_invalid": "Das aktuelle Passwort ist falsch."
+      },
+      "account": {
+        "password_unchanged": "Das neue Passwort muss sich vom aktuellen unterscheiden."
       },
       "emergency_reset": {
         "code_invalid": "Der Notfall-Code ist falsch, abgelaufen oder wurde bereits verwendet."

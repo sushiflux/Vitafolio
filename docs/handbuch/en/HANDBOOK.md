@@ -315,6 +315,7 @@ There are more settings for special cases. The double underscores are part of th
 | `Backups__MaxFiles` | highest number of files in one backup | 200000 |
 | `Attachments__QuotaMegabytes` | storage for attachments per account in megabytes | 250 |
 | `RateLimits__AiServerKeyPerDay` | requests per account and day with the AI key of the server | 50 |
+| `Logging__LogLevel__Microsoft.AspNetCore`, `Logging__LogLevel__System.Net.Http.HttpClient` | how detailed the container's log is. By default only warnings and errors, so the setup code does not scroll away. With `Information`, every single request appears in the log. | `Warning` |
 
 > [!TIP]
 > Put the backups on a **different drive** than the data. The Compose template (Section 4.2) already separates the two: the
@@ -399,7 +400,7 @@ If you have switched registration on, you can register yourself instead (Section
 4. Enter the setup code in the field **Setup code**. Hyphens, spaces and upper or lower case do not matter.
 5. Enter a **username**. It has 3 to 32 characters: letters, digits, dot, underscore or hyphen. Example: `mira`.
 6. Enter your **display name**, the way it should appear in the app. It has 1 to 64 characters.
-7. Enter a **password** with at least 12 and at most 128 characters. There are no further rules. A long sentence is
+7. Enter a **password** with at least 8 and at most 128 characters. There are no further rules. A long sentence is
    better than a short word with special characters.
 8. Enter the password once more under "Repeat password".
 9. Click **Create account**.
@@ -409,7 +410,7 @@ You are signed in right away and see the app administration (Chapter 14).
 ![Creating the first account](bilder/setup.png)
 
 Vitafolio checks your input while you type. A problem appears right below the field, for example "Too short: 5 of at
-least 12 characters." The button does not send anything as long as something is marked red.
+least 8 characters." The button does not send anything as long as something is marked red.
 
 > [!NOTE]
 > The setup code protects you from a stranger who happens to reach the page before you creating the first account and
@@ -430,7 +431,7 @@ The page has two areas: **Admin account** and **Your account**.
 
 1. Start Vitafolio. You see the page "Welcome to Vitafolio" (see Figure 2).
 2. In the area **Admin account** the username is **Administrator**. It is fixed and cannot be changed. Enter a **password**
-   with 12 to 128 characters and repeat it. You will manage the app with this account later.
+   with 8 to 128 characters and repeat it. You will manage the app with this account later.
 3. In the area **Your account**, enter your **display name** (1 to 64 characters).
 4. Enter a **username** (3 to 32 characters). The name "Administrator" is already taken. Do not choose it.
 5. Enter a **password** for your own account and repeat it.
@@ -507,6 +508,8 @@ The sign-in page shows **no list of the existing accounts**: only the administra
 2. Enter your **username** and your **password**.
 3. Click **Sign in**.
 
+If the administrator created your account or set a new password for it, that is an **initial password**. A further step, "Set your own password", then follows (see below in this section). An initial password is valid for **7 days**. After that, Vitafolio refuses the sign-in with it and shows: "Your initial password has expired. Ask the administrator for a new one." Anyone who is signed in at that moment is signed out. Ask the administrator to set a new password for you.
+
 If two-factor sign-in is switched on for your account, a second step follows (Section 6.2).
 
 What you see next depends on your account: with a **person account** you land on the overview. With an **administrator
@@ -516,6 +519,17 @@ If a server already has accounts but no administrator (Section 5.4), a note "No 
 the setup** appears above the form. You can still sign in.
 
 ![Signing in with username and password](bilder/anmeldung.png)
+
+**After an initial password: set your own password.** If the administrator created your account or set a new password for it, the administrator knows your password. That is why you choose your own at the next sign-in. Until then, nothing else in Vitafolio can be used.
+
+1. Sign in with your username and the initial password.
+2. The page "Set your own password" appears.
+3. Enter the **initial password** once more.
+4. Under **New password**, enter your own password. It has at least 8 and at most 128 characters and must differ from the initial password.
+5. Enter it again under **Repeat new password**.
+6. Click **Set password**.
+
+With **Sign out** you leave the page without changing anything. If the administrator requires two-factor sign-in for everyone, setting up two-factor sign-in follows the new password (Section 12.2). After that, the status "Initial password" disappears from the administrator's account list.
 
 You choose the language in the card, to the right of the heading: **Deutsch** or **English**.
 
@@ -1513,7 +1527,7 @@ has three areas: "Change password",
 ## 12.1 Changing the password
 
 1. Under **Current password**, enter your present password.
-2. Under **New password**, enter the new password (12 to 128 characters).
+2. Under **New password**, enter the new password (8 to 128 characters).
 3. Enter it once more under **Repeat new password**.
 4. Click **Change password**.
 
@@ -1675,13 +1689,13 @@ of other accounts either: no master profile, no cover letters, applications or a
 ## 14.1 Users
 
 The tab "Users" shows all accounts (see Figure 36) with name, role ("Administrator" or "User"), status ("Active" or
-"Disabled"), two-factor ("On" or "Off") and the last sign-in.
+"Disabled", plus "Initial password" as long as the person has not chosen their own password, or "Initial password expired" if they did not do so within 7 days), two-factor ("On" or "Off") and the last sign-in.
 
 At the end of each row are four symbols. They show their name when you point at them. The numbers in the figure belong to these points:
 
 1. **Edit**: change display name, role and "Account active". The role "Administrator" is locked for accounts with application
    data (Section 14.7).
-2. **Set a new password**: assign a new password for this person.
+2. **Set a new password**: assign a new initial password for this person (Section 14.2).
 3. **Reset two-factor**: switch off this person's two-factor sign-in (selectable only when it is on).
 4. **Delete**: remove the account.
 
@@ -1694,7 +1708,11 @@ At the end of each row are four symbols. They show their name when you point at 
 3. Choose the **role**: "User" works with their own application data. "Administrator" manages accounts and the app, has no
    application data of its own and sees none of others.
 4. Click **Add**. For the role "Administrator", Vitafolio then asks for your own password (Section 14.3).
-5. Pass the password on to the person in a safe way. They can change it themselves afterwards (Section 12.1).
+5. Pass the password on to the person in a safe way.
+
+The password you assign here is an **initial password**. It needs only at least 6 characters (at most 128). In the list, the account shows the status **Initial password** until the person has chosen their own password. The same applies when you later choose "Set a new password". At the next sign-in the person has to choose their own password (Section 6.1).
+
+An initial password is valid for **7 days**. After that, the person can no longer sign in with it, and the list shows "Initial password expired". In that case choose "Set a new password" to assign a new initial password; the seven days then start again. If a wrong password is entered repeatedly for an account with an initial password (20 attempts in 15 minutes), the account is blocked from every address for a while. A new initial password lifts that block too.
 
 ![Adding a new user](bilder/benutzer-anlegen.png)
 
@@ -1702,7 +1720,7 @@ At the end of each row are four symbols. They show their name when you point at 
 
 - **Disabling:** Open "Edit" and switch "Account active" off. A disabled account can no longer sign in and is signed out
   everywhere at once.
-- **Setting a new password:** You never see the old password. Here too, all devices of the person are signed out.
+- **Setting a new password:** You never see the old password. The new one is an initial password again (at least 6 characters, status "Initial password", valid for 7 days). Here too, all devices of the person are signed out. The new initial password also lifts an expired state and a block caused by too many failed attempts.
 - **Resetting two-factor:** This helps when somebody has lost the phone and the recovery codes. The person can set up
   two-factor sign-in again afterwards.
 - **Deleting:** The account is deleted with all its data, including its photos, signatures, attachments and saved dossiers.
@@ -2310,7 +2328,7 @@ English, even when the interface is German. They have to work even if the app co
 | "Use the input from …?" | A copy of unsaved input is on your computer, but the data on the server has changed in the meantime. | Choose **Use my input** or **Keep server data**. With Esc, Vitafolio asks again later (Section 8.2). |
 | "Username or password is wrong." | Wrong input. Vitafolio deliberately does not reveal which of the two. | Check both. Watch the keyboard layout and the Caps Lock key. |
 | "Too many attempts. Please try again in … seconds." | Too many sign-ins or codes in a short time from the same address. This is a protective brake. Default: 10 sign-ins per minute. | Wait for the stated time. Behind a reverse proxy: check `TRUSTED_PROXIES` (Section 4.6), otherwise all visitors count together. |
-| "Too many attempts for this account – please wait 15 minutes." | There were too many wrong passwords or codes for this account. Only failed attempts count, separately by account and network of the sender. So a stranger cannot lock your account. | Wait 15 minutes. Check whether somebody is trying your password (activity log, Section 14.6). |
+| "Too many attempts for this account – please wait 15 minutes." | There were too many wrong passwords or codes for this account. Only failed attempts count, separately by account and network of the sender. So a stranger cannot lock your account. Exception: as long as an account still has an initial password, failed attempts are counted per account from all addresses together. A new initial password from the administrator lifts the block. | Wait 15 minutes. Check whether somebody is trying your password (activity log, Section 14.6). |
 | "This account is disabled. Contact the administrator." | An administrator has disabled the account. | Ask an administrator to enable it again (Section 14.3). |
 | "The code is wrong or was already used." | Wrong code, or an old code. | Check the time on your phone: it has to be right. Enter the current code. Or use a recovery code. |
 | "This code was already used. Wait for the next code of the app or use a recovery code." | The code was right, but you have just used it. Each code works only once. | Wait up to 30 seconds for the next code of the app or use a recovery code. |

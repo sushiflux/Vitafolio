@@ -62,11 +62,39 @@ public static class ServerApp
         return app;
     }
 
+    /// <summary>
+    /// Outside development the framework's per-request Information entries (and the health check every 30 s) would bury the one-time setup
+    /// code in the container log, so these categories default to Warning. An operator's own setting for the same category (env var
+    /// <c>Logging__LogLevel__Microsoft.AspNetCore</c>, argument, any config source) wins: a code filter would otherwise override it.
+    /// The same holds for a setting on any dot-separated prefix of the category (<c>Microsoft</c> for <c>Microsoft.AspNetCore</c>;
+    /// <c>System.Net.Http</c>, <c>System.Net</c>, <c>System</c> for the HttpClient category), because our longer-category filter would be
+    /// the more specific rule and beat it. <c>Default</c> does not count: it is less specific than our rule on purpose.
+    /// The own authentication handler counts as framework here: its base class writes "was challenged" / "was not authenticated" at
+    /// Information for every request without a valid session, and such requests have no rate limit.
+    /// </summary>
+    private static void QuietFrameworkLogs(WebApplicationBuilder builder)
+    {
+        foreach (var category in new[] { "Microsoft.AspNetCore", "System.Net.Http.HttpClient", typeof(Auth.CvAuthenticationHandler).FullName! })
+        {
+            if (!HasOperatorLogLevel(builder.Configuration, category)) builder.Logging.AddFilter(category, LogLevel.Warning);
+        }
+    }
+
+    private static bool HasOperatorLogLevel(IConfiguration configuration, string category)
+    {
+        for (var name = category; ; name = name[..name.LastIndexOf('.')])
+        {
+            if (!string.IsNullOrEmpty(configuration[$"Logging:LogLevel:{name}"])) return true;
+            if (!name.Contains('.')) return false;
+        }
+    }
+
     private static void AddServices(WebApplicationBuilder builder, ServerSettings settings, ServerAppOptions options)
     {
         var services = builder.Services;
         builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
         builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Migrations", LogLevel.Warning);
+        if (!builder.Environment.IsDevelopment()) QuietFrameworkLogs(builder);
         // The Windows program has no console: warnings and errors of the server (with the "Fehler-ID" of every unexpected error) go to a file
         if (settings.IsDesktop) builder.Logging.AddProvider(new ServerLogFileProvider(Path.Combine(settings.DataDirectory, "logs", "server.log")));
 
@@ -83,6 +111,7 @@ public static class ServerApp
         services.AddSingleton<Documents.TypstRenderer>();
         services.AddSingleton<Documents.DocxRenderer>();
         services.AddSingleton<AccountAttemptLimiter>();
+        services.AddSingleton<RejectedRequestLog>();
         services.AddSingleton<Storage.DataFiles>();
         services.AddSingleton<BackupService>();
         services.AddSingleton<BackupSettingsStore>();
@@ -151,6 +180,8 @@ public static class ServerApp
         services.AddControllers(mvc =>
             {
                 mvc.Filters.Add<ApiExceptionFilter>();
+                // Order matters: with both demands the initial password is replaced first, then 2FA is set up
+                mvc.Filters.Add<PasswordChangeFilter>();
                 mvc.Filters.Add<TwoFactorSetupFilter>();
                 mvc.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
             })

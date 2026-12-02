@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { authApi } from '../../api/endpoints'
 import type { User } from '../../api/types'
 import { useAppState } from '../../auth/AppState'
-import { ME_KEY, landingPath } from '../../auth/useAuth'
+import { ME_KEY, afterSignInPath, sessionOf } from '../../auth/useAuth'
 import type { Session } from '../../auth/useAuth'
 import { reserveFor } from '../../components/forms/reserve'
 import { AuthHeading, AuthLayout } from '../../components/layout/AuthLayout'
@@ -23,7 +23,7 @@ type Step = { kind: 'password' } | { kind: 'code'; challengeId: string }
  * Answers of the sign-in steps that stay in the flow with reserved room. Repeated failed attempts are the expected case here,
  * and a failure laid over the page would hide the links a locked-out person needs (emergency reset), so too many attempts is no rare failure.
  */
-export const PASSWORD_ANSWERS = ['auth.invalid_credentials', 'auth.disabled', 'rate_limited', 'rate_limited_account'] as const
+export const PASSWORD_ANSWERS = ['auth.invalid_credentials', 'auth.disabled', 'auth.initial_password_expired', 'rate_limited', 'rate_limited_account'] as const
 export const CODE_ANSWERS = ['auth.twofactor_invalid', 'rate_limited', 'rate_limited_account'] as const
 
 /** Sign-in: username and password, then - when the account has two-factor authentication - the code. */
@@ -37,9 +37,9 @@ function useFinishSignIn() {
   const navigate = useNavigate()
   const location = useLocation()
   return (user: User) => {
-    queryClient.setQueryData<Session>(ME_KEY, { user, twoFactorSetupRequired: user.mustSetupTwoFactor })
+    queryClient.setQueryData<Session>(ME_KEY, sessionOf(user))
     const from = (location.state as { from?: string } | null)?.from
-    void navigate(user.mustSetupTwoFactor ? '/two-factor-setup' : landingPath(user, from), { replace: true })
+    void navigate(afterSignInPath(user, from), { replace: true })
   }
 }
 

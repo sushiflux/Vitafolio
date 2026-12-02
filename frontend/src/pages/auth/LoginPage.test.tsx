@@ -29,7 +29,8 @@ const bootstrap: Bootstrap = {
   rules: {
     username: { minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9._-]+$' },
     displayName: { minLength: 1, maxLength: 64 },
-    password: { minLength: 12, maxLength: 128 },
+    password: { minLength: 8, maxLength: 128 },
+    initialPassword: { minLength: 6, maxLength: 128 },
   },
   languages: ['de', 'en'],
 }
@@ -96,6 +97,17 @@ describe('LoginPage: too many attempts', () => {
     expect(reserved.some((text) => text.includes('Zu viele Versuche'))).toBe(true)
     // The links of a locked-out person stay reachable.
     expect(screen.getByRole('link', { name: /Notfall/i })).toBeInTheDocument()
+  })
+
+  it('shows the expired initial password as a sign-in answer in the reserved room', async () => {
+    vi.spyOn(authApi, 'login').mockRejectedValue(new ApiError(403, { code: 'auth.initial_password_expired' }))
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(screen.getByLabelText('Benutzername'), 'paula')
+    await user.type(screen.getByLabelText('Passwort'), 'erstpass')
+    await user.click(screen.getByRole('button', { name: 'Anmelden' }))
+    expect(await screen.findByText('Ihr Erstpasswort ist abgelaufen. Bitten Sie den Administrator um ein neues.')).toBeInTheDocument()
+    expect(screen.queryByTestId('alert-overlay')).toBeNull()
   })
 
   it('still lays an unexpected failure over the content', async () => {

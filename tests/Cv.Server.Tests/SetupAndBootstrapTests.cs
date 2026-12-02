@@ -15,7 +15,11 @@ public sealed class SetupAndBootstrapTests(ServerFixture server) : IClassFixture
         Assert.True(before.GetProperty("setupRequired").GetBoolean());
         Assert.False(before.GetProperty("registrationOpen").GetBoolean());
         Assert.False(string.IsNullOrEmpty(before.GetProperty("productName").GetString()));
-        Assert.Equal(12, before.GetProperty("rules").GetProperty("password").GetProperty("minLength").GetInt32());
+        Assert.Equal(8, before.GetProperty("rules").GetProperty("password").GetProperty("minLength").GetInt32());
+        Assert.Equal(128, before.GetProperty("rules").GetProperty("password").GetProperty("maxLength").GetInt32());
+        // The password an admin sets for another account: shorter, replaced at that account's first sign-in
+        Assert.Equal(6, before.GetProperty("rules").GetProperty("initialPassword").GetProperty("minLength").GetInt32());
+        Assert.Equal(128, before.GetProperty("rules").GetProperty("initialPassword").GetProperty("maxLength").GetInt32());
         Assert.Equal("^[A-Za-z0-9._-]+$", before.GetProperty("rules").GetProperty("username").GetProperty("pattern").GetString());
         Assert.Equal(["de", "en"], before.GetProperty("languages").EnumerateArray().Select(l => l.GetString()));
 

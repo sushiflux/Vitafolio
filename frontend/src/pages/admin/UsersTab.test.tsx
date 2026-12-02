@@ -21,7 +21,7 @@ beforeAll(async () => {
 })
 
 function account(overrides: Partial<AdminUser>): AdminUser {
-  return { id: 'x', username: 'x', displayName: 'X', role: 'user', disabled: false, twoFactorEnabled: false, hasContent: false, ...overrides }
+  return { id: 'x', username: 'x', displayName: 'X', role: 'user', disabled: false, twoFactorEnabled: false, mustChangePassword: false, initialPasswordExpired: false, hasContent: false, ...overrides }
 }
 
 const WITH_DATA = account({ id: 'a', username: 'anna', displayName: 'Anna Daten', hasContent: true })
@@ -247,10 +247,13 @@ describe('the actions that hand out a sign-in or administrator rights ask the ac
     expect(adminApi.setPassword).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
 
+    const callsBefore = vi.mocked(adminApi.users).mock.calls.length
     await user.click(dialog.getByRole('button', { name: 'Passwort setzen' }))
     await confirmStepUp(user, 'Admin-Passwort-1')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(adminApi.setPassword).toHaveBeenCalledWith('b', { newPassword: 'ein neues langes Passwort' }, { password: 'Admin-Passwort-1' })
+    // The list is refetched after a successful save so the initial-password badge shows without a reload.
+    await waitFor(() => expect(vi.mocked(adminApi.users).mock.calls.length).toBeGreaterThan(callsBefore))
   })
 
   it('enabling a disabled administrator asks for it and sends the step-up; enabling a disabled normal account does not', async () => {
@@ -320,5 +323,78 @@ describe('the actions that hand out a sign-in or administrator rights ask the ac
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(adminApi.createUser).toHaveBeenLastCalledWith({ username: 'neu', displayName: 'Neu Person', password: 'ein langes Passwort 1', role: 'user' })
+  })
+})
+
+describe('the initial password an administrator gives', () => {
+  const PENDING = account({ id: 'p', username: 'paula', displayName: 'Paula Neu', mustChangePassword: true })
+
+  beforeEach(() => {
+    vi.mocked(adminApi.users).mockResolvedValue([WITH_DATA, PENDING])
+  })
+
+  it('is marked quietly in the list, only for an account that still has it', async () => {
+    renderInApp(<UsersTab />)
+    expect(await screen.findByTestId('initial-password-paula')).toHaveTextContent('Erstpasswort')
+    expect(screen.queryByTestId('initial-password-anna')).toBeNull()
+  })
+
+  it('marks an expired initial password in the list', async () => {
+    vi.mocked(adminApi.users).mockResolvedValue([WITH_DATA, account({ id: 'p', username: 'paula', displayName: 'Paula Neu', mustChangePassword: true, initialPasswordExpired: true })])
+    renderInApp(<UsersTab />)
+    const badge = await screen.findByTestId('initial-password-paula')
+    expect(badge).toHaveTextContent('Erstpasswort abgelaufen')
+    expect(badge).toHaveAttribute('data-state', 'expired')
+  })
+
+  it('shows a too common password at the password field of the create dialog', async () => {
+    const user = userEvent.setup()
+    vi.mocked(adminApi.createUser).mockRejectedValue(new ApiError(400, { code: 'validation', errors: { password: [{ code: 'validation.password_common' }] } }))
+    renderInApp(<UsersTab />)
+    await user.click(await screen.findByTestId('create-user'))
+    const dialog = within(await screen.findByRole('dialog'))
+    await user.type(input('username'), 'neu')
+    await user.type(input('displayName'), 'Neu Person')
+    await user.type(input('password'), '123456')
+    await user.type(input('repeat'), '123456')
+    await user.click(dialog.getByRole('button', { name: 'Anlegen' }))
+    expect(await dialog.findByText('Dieses Passwort ist zu bekannt und leicht zu erraten. Bitte wählen Sie ein anderes.')).toBeInTheDocument()
+    expect(input('password')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('needs 6 characters in the create dialog (not the 8 of a self-chosen one), and says the person sets their own', async () => {
+    const user = userEvent.setup()
+    vi.mocked(adminApi.createUser).mockResolvedValue(account({ id: 'n', username: 'neu', displayName: 'Neu Person' }))
+    renderInApp(<UsersTab />)
+    await user.click(await screen.findByTestId('create-user'))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText('Erstpasswort, mindestens 6 Zeichen. Die Person legt bei der ersten Anmeldung ein eigenes fest.')).toBeInTheDocument()
+    await user.type(input('password'), '12345')
+    expect(dialog.getByText('Zu kurz: 5 von mindestens 6 Zeichen.')).toBeInTheDocument()
+    await user.type(input('password'), '6')
+    expect(dialog.queryByText(/Zu kurz/)).toBeNull()
+
+    await user.type(input('username'), 'neu')
+    await user.type(input('displayName'), 'Neu Person')
+    await user.type(input('repeat'), '123456')
+    await user.click(dialog.getByRole('button', { name: 'Anlegen' }))
+    await waitFor(() => expect(adminApi.createUser).toHaveBeenCalledWith({ username: 'neu', displayName: 'Neu Person', password: '123456', role: 'user' }))
+  })
+
+  it('needs 6 characters in the set-password dialog, which explains that the person replaces it', async () => {
+    const user = userEvent.setup()
+    vi.mocked(adminApi.setPassword).mockResolvedValue(undefined)
+    renderInApp(<UsersTab />)
+    await user.click(await screen.findByTestId('password-paula'))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText(/Die Person legt beim nächsten Anmelden ein eigenes fest/)).toBeInTheDocument()
+    await user.type(input('newPassword'), '12345')
+    expect(dialog.getByText('Zu kurz: 5 von mindestens 6 Zeichen.')).toBeInTheDocument()
+    await user.type(input('newPassword'), '6')
+    expect(dialog.queryByText(/Zu kurz/)).toBeNull()
+    await user.type(input('repeatPassword'), '123456')
+    await user.click(dialog.getByRole('button', { name: 'Passwort setzen' }))
+    await confirmStepUp(user, 'Admin-Passwort-1')
+    await waitFor(() => expect(adminApi.setPassword).toHaveBeenCalledWith('p', { newPassword: '123456' }, { password: 'Admin-Passwort-1' }))
   })
 })

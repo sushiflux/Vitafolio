@@ -38,6 +38,9 @@ public static class RateLimitPolicies
                 ? (int)Math.Ceiling(retryAfter.TotalSeconds)
                 : (int)limits.Window.TotalSeconds;
             context.HttpContext.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
+            // The operator's log line (the framework's own one is filtered out in production), throttled per network and policy
+            var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+            context.HttpContext.RequestServices.GetRequiredService<RejectedRequestLog>().Report(context.HttpContext, policy);
             await ApiProblem.WriteAsync(context.HttpContext, StatusCodes.Status429TooManyRequests, "rate_limited",
                 $"Too many attempts. Please wait {seconds} seconds and try again.",
                 new Dictionary<string, object?> { ["retryAfterSeconds"] = seconds, ["scope"] = "ip" });

@@ -175,12 +175,13 @@ public sealed class AdminContentRuleTests(ServerFixture server) : IClassFixture<
 
     private async Task<(TestClient Client, string Id)> CreateAsync(TestClient admin, string username, string displayName)
     {
-        var created = await admin.PostAsync("/api/admin/users", new { username, displayName, password = "user-password-123", role = "user" });
+        var initial = ServerFixture.InitialPasswordFor("user-password-123");
+        var created = await admin.PostAsync("/api/admin/users", new { username, displayName, password = initial, role = "user" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         Assert.False((await created.JsonAsync()).GetProperty("hasContent").GetBoolean());
         var id = (await created.JsonAsync()).GetProperty("id").GetString()!;
         var client = server.Client();
-        (await client.PostAsync("/api/auth/login", new { username, password = "user-password-123" })).EnsureSuccessStatusCode();
+        await ServerFixture.SignInAndReplaceInitialPasswordAsync(client, username, initial, "user-password-123");
         return (client, id);
     }
 }

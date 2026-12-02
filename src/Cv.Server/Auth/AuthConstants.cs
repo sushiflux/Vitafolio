@@ -26,6 +26,9 @@ public static class AuthConstants
     /// <summary>Set by the authentication handler when the instance requires 2FA and this user has not set it up yet.</summary>
     public const string ClaimMustSetupTwoFactor = "cv:must_setup_2fa";
 
+    /// <summary>Set by the authentication handler while this user still has an initial password set by an admin (<c>User.MustChangePassword</c>).</summary>
+    public const string ClaimMustChangePassword = "cv:must_change_password";
+
     /// <summary>HttpContext item: why authentication failed (the code of the 401 answer).</summary>
     internal const string FailureCodeItem = "cv:auth_failure";
 

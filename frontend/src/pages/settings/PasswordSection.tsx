@@ -76,6 +76,7 @@ export function PasswordSection() {
         policy={policy}
         attempted={attempted}
         serverError={server.fields.newPassword}
+        serverKeys={['errors.codes.validation.min_length', 'errors.codes.validation.password_common', 'errors.codes.account.password_unchanged']}
         names={{ password: 'newPassword', repeat: 'repeatPassword' }}
         labels={{ password: t('settings.password.new'), repeat: t('settings.password.repeat') }}
       />

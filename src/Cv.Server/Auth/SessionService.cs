@@ -63,6 +63,13 @@ public sealed class SessionService(AppDbContext db, TokenService tokens, Activit
             ClearCookies(context);
             throw new ApiException(StatusCodes.Status401Unauthorized, "auth.disabled", "This account is disabled.");
         }
+        if (Accounts.InitialPasswordExpired(user, now))
+        {
+            await RevokeAsync(session, "initial_password_expired", ct);
+            ClearCookies(context);
+            throw new ApiException(StatusCodes.Status401Unauthorized, "auth.initial_password_expired",
+                "The initial password has expired. Ask your administrator to set a new one.");
+        }
 
         if (token.RotatedAt is { } rotatedAt)
         {

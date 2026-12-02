@@ -980,4 +980,9 @@ public sealed class LogTextTests
 {
     [Fact]
     public void Control_characters_become_spaces() => Assert.Equal("a b c", LogText.Clean("a\nb\tc"));
+
+    // U+2028 and U+2029 are no control characters (categories Zl, Zp), yet UTF-8 log viewers may break the line there
+    [Fact]
+    public void Unicode_line_and_paragraph_separators_become_spaces() =>
+        Assert.Equal("a b c d", LogText.Clean(string.Concat("a", (char)0x2028, "b", (char)0x2029, "c", (char)0x85, "d")));
 }

@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { authApi } from '../../api/endpoints'
-import { ME_KEY } from '../../auth/useAuth'
+import { ME_KEY, afterSignInPath, sessionOf } from '../../auth/useAuth'
 import type { Session } from '../../auth/useAuth'
 import { AccountForm } from '../../components/forms/AccountForm'
 import { AuthHeading, AuthLayout } from '../../components/layout/AuthLayout'
@@ -22,8 +22,8 @@ export function RegisterPage() {
         answerCodes={['registration.closed']}
         onSubmit={async (account) => {
           const { user } = await authApi.register(account)
-          queryClient.setQueryData<Session>(ME_KEY, { user, twoFactorSetupRequired: user.mustSetupTwoFactor })
-          void navigate('/', { replace: true })
+          queryClient.setQueryData<Session>(ME_KEY, sessionOf(user))
+          void navigate(afterSignInPath(user), { replace: true })
         }}
       />
       <p className="mt-2 text-sm text-ink-muted">

@@ -31,6 +31,18 @@ public sealed class User
     /// <summary>The owner account earlier versions of the Windows program created automatically; the desktop setup converts it into a person account.</summary>
     public bool IsLocalOwner { get; set; }
 
+    /// <summary>
+    /// The password was set by an admin (an initial password): the account must choose its own at the next sign-in before it can do
+    /// anything else (<c>PasswordChangeFilter</c>). Cleared by every password the person sets themselves.
+    /// </summary>
+    public bool MustChangePassword { get; set; }
+
+    /// <summary>
+    /// When the admin set the initial password (UTC); set together with <see cref="MustChangePassword"/> and cleared with it. An initial
+    /// password is valid for <c>Accounts.InitialPasswordLifetime</c> only, then the account is unusable until an admin sets a new one.
+    /// </summary>
+    public DateTime? InitialPasswordSetAt { get; set; }
+
     public bool TotpEnabled { get; set; }
 
     /// <summary>The confirmed TOTP secret, encrypted with ASP.NET Core Data Protection (key ring in the data directory).</summary>

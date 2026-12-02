@@ -47,7 +47,34 @@ public sealed class ServerModeOnlyAttribute : Attribute, IResourceFilter
         };
 }
 
-/// <summary>Marks the endpoints a user who must set up 2FA may still call (2FA setup itself, me, preferences).</summary>
+/// <summary>Marks the endpoints a user who must replace an initial password may still call (me, preferences, own password change).</summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class AllowDuringPasswordChangeAttribute : Attribute;
+
+/// <summary>
+/// While the signed-in user still has an initial password an admin set (<c>User.MustChangePassword</c>), every authenticated API answers
+/// 403 <c>auth.password_change_required</c> - except endpoints marked <see cref="AllowDuringPasswordChangeAttribute"/> and anonymous ones
+/// (logout, refresh). Registered before <see cref="TwoFactorSetupFilter"/>: with both demands the password comes first, so the 2FA setup
+/// endpoints are deliberately not marked here, while the own password change carries both attributes.
+/// </summary>
+public sealed class PasswordChangeFilter : IAuthorizationFilter
+{
+    public void OnAuthorization(AuthorizationFilterContext context)
+    {
+        var user = context.HttpContext.User;
+        if (user.Identity?.IsAuthenticated != true || !user.HasClaim(AuthConstants.ClaimMustChangePassword, "true")) return;
+        var metadata = context.ActionDescriptor.EndpointMetadata;
+        if (metadata.OfType<IAllowAnonymous>().Any() || metadata.OfType<AllowDuringPasswordChangeAttribute>().Any()) return;
+        context.Result = new ObjectResult(ApiProblem.Create(context.HttpContext, StatusCodes.Status403Forbidden, "auth.password_change_required",
+            "Choose your own password before you can continue."))
+        {
+            StatusCode = StatusCodes.Status403Forbidden,
+            ContentTypes = { "application/problem+json" },
+        };
+    }
+}
+
+/// <summary>Marks the endpoints a user who must set up 2FA may still call (2FA setup itself, me, preferences, own password change).</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class AllowDuringTwoFactorSetupAttribute : Attribute;
 

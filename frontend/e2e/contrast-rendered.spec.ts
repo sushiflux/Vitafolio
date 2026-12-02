@@ -118,7 +118,7 @@ for (const theme of THEMES) {
       await page.getByTestId('create-user').click()
       await field(page, 'username').pressSequentially('ab')
       await field(page, 'password').pressSequentially('short')
-      await expect(page.getByText('Zu kurz: 5 von mindestens 12 Zeichen.')).toBeVisible()
+      await expect(page.getByText('Zu kurz: 5 von mindestens 6 Zeichen.')).toBeVisible()
       await expectReadable(page, theme, 'create-user dialog with live hints')
       await page.keyboard.press('Escape')
       await page.getByTestId(`delete-${MARKER}`).click()

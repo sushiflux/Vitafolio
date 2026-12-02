@@ -57,8 +57,11 @@ interface DialogBase {
 /** A new account: username, display name, password and role. A new administrator needs the acting admin's step-up. */
 export function CreateUserDialog({ open, onClose, onCreated }: DialogBase & { onCreated: () => void }) {
   const { t } = useTranslation()
+  const { bootstrap } = useAppState()
   const [role, setRole] = useState<Role>('user')
   const stepUp = useStepUp()
+  // The password given here is an initial one: shorter than a self-chosen one, replaced by the person at the first sign-in.
+  const initial = bootstrap.rules.initialPassword
   return (
     <>
       <Dialog open={open} onClose={onClose} title={t('admin.users.createTitle')} icon="userPlus" size="md" closeOnBackdrop={false}>
@@ -66,6 +69,8 @@ export function CreateUserDialog({ open, onClose, onCreated }: DialogBase & { on
           submitLabel={t('admin.users.createAction')}
           answerCodes={[]}
           onCancel={onClose}
+          passwordPolicy={initial}
+          passwordHint={t('admin.users.initialPasswordHint', { min: initial.minLength })}
           onSubmit={async (account) => {
             if (role === 'admin') {
               const done = await stepUp.confirm({
@@ -190,10 +195,11 @@ export function EditUserDialog({ open, onClose, user, self, onSaved }: DialogBas
 }
 
 /** A new password for somebody else's account (the admin never sees the old one); needs the acting admin's step-up. */
-export function SetPasswordDialog({ open, onClose, user }: DialogBase & { user: AdminUser }) {
+export function SetPasswordDialog({ open, onClose, onSaved, user }: DialogBase & { user: AdminUser; onSaved?: () => void }) {
   const { t } = useTranslation()
   const { bootstrap } = useAppState()
-  const policy = bootstrap.rules.password
+  // An initial password: the person replaces it at the next sign-in (shorter minimum than a self-chosen password).
+  const policy = bootstrap.rules.initialPassword
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
   const [attempted, setAttempted] = useState(false)
@@ -215,7 +221,10 @@ export function SetPasswordDialog({ open, onClose, user }: DialogBase & { user: 
         confirmLabel: t('admin.users.passwordAction'),
         run: (reauth) => adminApi.setPassword(user.id, { newPassword: password }, reauth),
       })
-      if (done) onClose()
+      if (done) {
+        onSaved?.()
+        onClose()
+      }
     } catch (error) {
       server.setError(error)
     } finally {

@@ -1,4 +1,5 @@
 using Cv.Server.Data;
+using Cv.Server.Services;
 
 namespace Cv.Server.Controllers;
 
@@ -47,25 +48,33 @@ public sealed record SettingsRequest(bool? RegistrationOpen, bool? RequireTwoFac
 
 // Responses
 
-/// <summary>The signed-in user as the UI sees it (<c>/api/auth/me</c> and every sign-in answer).</summary>
+/// <summary>
+/// The signed-in user as the UI sees it (<c>/api/auth/me</c> and every sign-in answer). <see cref="MustChangePassword"/>: the password
+/// is an initial one set by an admin; until the person chooses their own, everything but me, preferences, the own password change and
+/// sign-out answers 403 <c>auth.password_change_required</c>.
+/// </summary>
 public sealed record UserDto(string Id, string Username, string DisplayName, string Role, bool TwoFactorEnabled, bool MustSetupTwoFactor,
-    string? Language, string Theme, string DateFormat)
+    string? Language, string Theme, string DateFormat, bool MustChangePassword)
 {
     public static UserDto From(User user, bool requireTwoFactor) => new(user.Id.ToString(), user.Username, user.DisplayName, user.Role,
-        user.TotpEnabled, requireTwoFactor && !user.TotpEnabled && !user.IsLocalOwner, user.Language, user.Theme, user.DateFormat);
+        user.TotpEnabled, requireTwoFactor && !user.TotpEnabled && !user.IsLocalOwner, user.Language, user.Theme, user.DateFormat,
+        user.MustChangePassword);
 }
 
 public sealed record UserResponse(UserDto User);
 
 /// <summary>
 /// An account in the admin list. <see cref="HasContent"/>: the account owns application data and therefore cannot become an admin
-/// (see <c>Accounts.ContentOwnersAsync</c>).
+/// (see <c>Accounts.ContentOwnersAsync</c>). <see cref="MustChangePassword"/>: the account still has the initial password an admin set.
+/// <see cref="InitialPasswordExpired"/>: that initial password is older than <c>Accounts.InitialPasswordLifetime</c>, so the account
+/// cannot sign in until an admin sets a new one.
 /// </summary>
 public sealed record AdminUserDto(string Id, string Username, string DisplayName, string Role, bool Disabled, bool TwoFactorEnabled,
-    DateTime CreatedAt, DateTime? LastLoginAt, bool HasContent)
+    DateTime CreatedAt, DateTime? LastLoginAt, bool HasContent, bool MustChangePassword, bool InitialPasswordExpired)
 {
-    public static AdminUserDto From(User user, bool hasContent) => new(user.Id.ToString(), user.Username, user.DisplayName, user.Role, user.Disabled,
-        user.TotpEnabled, user.CreatedAt, user.LastLoginAt, hasContent);
+    public static AdminUserDto From(User user, bool hasContent, DateTime utcNow) => new(user.Id.ToString(), user.Username, user.DisplayName,
+        user.Role, user.Disabled, user.TotpEnabled, user.CreatedAt, user.LastLoginAt, hasContent, user.MustChangePassword,
+        Accounts.InitialPasswordExpired(user, utcNow));
 }
 
 public sealed record SessionDto(string Id, DateTime CreatedAt, DateTime LastUsedAt, string? Ip, string? UserAgent, bool Current);

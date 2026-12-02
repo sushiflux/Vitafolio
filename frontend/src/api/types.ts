@@ -15,6 +15,8 @@ export interface User {
   role: Role
   twoFactorEnabled: boolean
   mustSetupTwoFactor: boolean
+  /** The password was set by an administrator (initial password): the person has to choose their own before doing anything else. */
+  mustChangePassword: boolean
   language: LanguageCode | null
   theme: ThemePreference | 'system' | null
   /** How dates are typed and shown ('auto' = by the interface language); a server without the setting leaves it out. */
@@ -30,7 +32,10 @@ export interface TextRule {
 export interface Rules {
   username: TextRule & { pattern: string }
   displayName: TextRule
+  /** The password a person chooses for themselves. */
   password: TextRule
+  /** The password an administrator sets for another account (shorter: the person replaces it at the first sign-in). */
+  initialPassword: TextRule
 }
 
 export interface Bootstrap {
@@ -101,6 +106,10 @@ export interface AdminUser {
   role: Role
   disabled: boolean
   twoFactorEnabled: boolean
+  /** Still on the initial password an administrator set; the person has not chosen their own yet. */
+  mustChangePassword: boolean
+  /** The initial password was not used within its validity period: the person cannot sign in until an administrator sets a new one. */
+  initialPasswordExpired: boolean
   /** The account holds application data (profile entries, applications, letters, attachments, own AI access): it cannot become an admin. */
   hasContent: boolean
   createdAt?: string

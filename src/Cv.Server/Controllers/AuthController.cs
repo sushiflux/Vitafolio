@@ -20,8 +20,21 @@ public sealed class AuthController(
     LoginChallengeStore challenges,
     ActivityLogger activity,
     SettingsService instanceSettings,
-    Security.AccountAttemptLimiter accountLimiter) : ControllerBase
+    Security.AccountAttemptLimiter accountLimiter,
+    TimeProvider time) : ControllerBase
 {
+    /// <summary>
+    /// The initial password an admin set is older than <see cref="Accounts.InitialPasswordLifetime"/>: no session, 403
+    /// <c>auth.initial_password_expired</c>, recorded like any refused sign-in. Call only after the password was confirmed.
+    /// </summary>
+    private async Task EnsureInitialPasswordValidAsync(User user, CancellationToken ct)
+    {
+        if (!Accounts.InitialPasswordExpired(user, time.GetUtcNow().UtcDateTime)) return;
+        await activity.RecordNowAsync(HttpContext, "auth.login_failed", user.Username, new { reason = "initial_password_expired" }, user.Id, user.Username, ct);
+        throw ApiException.Forbidden("auth.initial_password_expired",
+            "The initial password has expired. Ask your administrator to set a new one.");
+    }
+
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Login)]
@@ -34,11 +47,14 @@ public sealed class AuthController(
         errors.ThrowIfAny();
 
         var normalized = Accounts.Normalize(body.Username!);
-        accountLimiter.EnsureAllowed(HttpContext, normalized);
         var user = await db.Users.FirstOrDefaultAsync(u => u.NormalizedUsername == normalized && !u.IsLocalOwner, ct);
+        // An account with an admin-set initial password has one budget for all networks (see AccountAttemptLimiter); an unknown name
+        // is counted like any other account, per network
+        var initialPassword = user?.MustChangePassword == true;
+        accountLimiter.EnsureAllowed(HttpContext, normalized, initialPassword);
         if (!accounts.CheckPassword(user, body.Password!))
         {
-            accountLimiter.RecordFailure(HttpContext, normalized);
+            accountLimiter.RecordFailure(HttpContext, normalized, initialPassword);
             await activity.RecordNowAsync(HttpContext, "auth.login_failed", body.Username, new { reason = "invalid_credentials" },
                 user?.Id, user?.Username, ct);
             throw new ApiException(StatusCodes.Status401Unauthorized, "auth.invalid_credentials", "Username or password is wrong.");
@@ -48,6 +64,8 @@ public sealed class AuthController(
             await activity.RecordNowAsync(HttpContext, "auth.login_failed", user.Username, new { reason = "disabled" }, user.Id, user.Username, ct);
             throw ApiException.Forbidden("auth.disabled", "This account is disabled.");
         }
+        // Only after the password was confirmed: whoever does not know it learns nothing about the state of the account
+        await EnsureInitialPasswordValidAsync(user, ct);
         if (user.TotpEnabled)
         {
             await db.SaveChangesAsync(ct); // a re-hashed password
@@ -78,11 +96,18 @@ public sealed class AuthController(
             challenges.Complete(body.ChallengeId!);
             throw ApiException.Forbidden("auth.disabled", "This account is disabled.");
         }
-        accountLimiter.EnsureAllowed(HttpContext, user.NormalizedUsername);
+        // The password step was passed with a still valid initial password, but it may have run out since (the challenge holder knows
+        // the password, so the answer reveals nothing new)
+        if (Accounts.InitialPasswordExpired(user, time.GetUtcNow().UtcDateTime))
+        {
+            challenges.Complete(body.ChallengeId!);
+            await EnsureInitialPasswordValidAsync(user, ct);
+        }
+        accountLimiter.EnsureAllowed(HttpContext, user);
         var factor = await twoFactor.VerifyAsync(user, body.Code, ct);
         if (factor != SecondFactor.Totp && factor != SecondFactor.RecoveryCode)
         {
-            if (factor == SecondFactor.Invalid) accountLimiter.RecordFailure(HttpContext, user.NormalizedUsername);
+            if (factor == SecondFactor.Invalid) accountLimiter.RecordFailure(HttpContext, user);
             await activity.RecordNowAsync(HttpContext, "auth.twofactor_failed", user.Username, null, user.Id, user.Username, ct);
             if (factor == SecondFactor.AlreadyUsed) throw TwoFactorService.CodeAlreadyUsed(StatusCodes.Status401Unauthorized);
             throw ApiException.Field("code", "auth.twofactor_invalid", "The code is wrong or was already used.", StatusCodes.Status401Unauthorized);
@@ -198,6 +223,7 @@ public sealed class AuthController(
 
     [HttpGet("me")]
     [Authorize]
+    [AllowDuringPasswordChange]
     [AllowDuringTwoFactorSetup]
     public async Task<ActionResult<UserResponse>> Me(CancellationToken ct)
     {

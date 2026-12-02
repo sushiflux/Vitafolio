@@ -132,11 +132,35 @@ public class ServerFixture : IAsyncLifetime
     public async Task<TestClient> PersonAsync()
     {
         var admin = await AdminAsync();
-        var created = await admin.PostAsync("/api/admin/users", new { username = "person", displayName = "Person", password = PersonPassword, role = "user" });
-        if (created.StatusCode != HttpStatusCode.Conflict) Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var created = await admin.PostAsync("/api/admin/users", new { username = "person", displayName = "Person", password = InitialPasswordFor(PersonPassword), role = "user" });
         var client = Client();
-        (await client.PostAsync("/api/auth/login", new { username = "person", password = PersonPassword })).EnsureSuccessStatusCode();
+        if (created.StatusCode == HttpStatusCode.Conflict)
+        {
+            (await client.PostAsync("/api/auth/login", new { username = "person", password = PersonPassword })).EnsureSuccessStatusCode();
+            return client;
+        }
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        await SignInAndReplaceInitialPasswordAsync(client, "person", InitialPasswordFor(PersonPassword), PersonPassword);
         return client;
+    }
+
+    /// <summary>
+    /// The initial password the helpers let the admin hand out for an account whose own password will be <paramref name="ownPassword"/>
+    /// (an admin-set password must be replaced at the first sign-in, and the new one must differ from it).
+    /// </summary>
+    public static string InitialPasswordFor(string ownPassword) => "initial-" + ownPassword;
+
+    /// <summary>
+    /// Signs <paramref name="client"/> in with the initial password an admin set and replaces it with the account's own password, as the
+    /// UI forces at the first sign-in; the client stays signed in (the own change keeps the current session).
+    /// </summary>
+    public static async Task SignInAndReplaceInitialPasswordAsync(TestClient client, string username, string initialPassword, string ownPassword)
+    {
+        var login = await client.PostAsync("/api/auth/login", new { username, password = initialPassword });
+        login.EnsureSuccessStatusCode();
+        Assert.True((await login.JsonAsync()).GetProperty("user").GetProperty("mustChangePassword").GetBoolean());
+        var changed = await client.PostAsync("/api/account/password", new { currentPassword = initialPassword, newPassword = ownPassword });
+        Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
     }
 
     /// <summary>
@@ -146,17 +170,19 @@ public class ServerFixture : IAsyncLifetime
     public static object AdminReauth => new { password = AdminPassword };
 
     /// <summary>
-    /// Creates an account through the admin API and returns a client signed in as it. <paramref name="adminPassword"/> is the password of
-    /// <paramref name="admin"/> for the step-up a new admin account needs.
+    /// Creates an account through the admin API and returns a client signed in as it, with <paramref name="password"/> as the account's
+    /// own password (the admin hands out an initial one, which the helper replaces at the first sign-in). <paramref name="adminPassword"/>
+    /// is the password of <paramref name="admin"/> for the step-up a new admin account needs.
     /// </summary>
     public async Task<(TestClient Client, string Id)> UserAsync(TestClient admin, string username, string role = "user", string password = "user-password-123",
         string adminPassword = AdminPassword)
     {
-        var created = await admin.PostAsync("/api/admin/users", new { username, displayName = username, password, role, reauth = new { password = adminPassword } });
+        var initial = InitialPasswordFor(password);
+        var created = await admin.PostAsync("/api/admin/users", new { username, displayName = username, password = initial, role, reauth = new { password = adminPassword } });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var id = (await created.JsonAsync()).GetProperty("id").GetString()!;
         var client = Client();
-        (await client.PostAsync("/api/auth/login", new { username, password })).EnsureSuccessStatusCode();
+        await SignInAndReplaceInitialPasswordAsync(client, username, initial, password);
         return (client, id);
     }
 }

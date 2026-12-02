@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 import { authApi } from '../../api/endpoints'
 import type { Bootstrap, User } from '../../api/types'
 import { useAppState } from '../../auth/AppState'
-import { BOOTSTRAP_KEY, ME_KEY, homePath } from '../../auth/useAuth'
+import { BOOTSTRAP_KEY, ME_KEY, afterSignInPath, sessionOf } from '../../auth/useAuth'
 import type { Session } from '../../auth/useAuth'
 import { AccountForm } from '../../components/forms/AccountForm'
 import { DesktopSetupForm } from '../../components/forms/DesktopSetupForm'
@@ -24,7 +24,7 @@ export function SetupPage() {
   const desktop = bootstrap.mode === 'desktop'
 
   function finish(user: User) {
-    queryClient.setQueryData<Session>(ME_KEY, { user, twoFactorSetupRequired: user.mustSetupTwoFactor })
+    queryClient.setQueryData<Session>(ME_KEY, sessionOf(user))
     queryClient.setQueryData<Bootstrap>(BOOTSTRAP_KEY, (current) =>
       current
         ? {
@@ -38,7 +38,7 @@ export function SetupPage() {
           }
         : current,
     )
-    void navigate(user.mustSetupTwoFactor ? '/two-factor-setup' : homePath(user), { replace: true })
+    void navigate(afterSignInPath(user), { replace: true })
   }
 
   const intro = desktop ? (bootstrap.setupCreatesPersonAccount ? t('setup.desktop.intro') : t('setup.desktop.introAdminOnly')) : bootstrap.hasAccounts ? t('setup.introNoAdmin') : t('setup.intro')

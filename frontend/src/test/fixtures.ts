@@ -48,6 +48,7 @@ export const ADMIN: User = {
   role: 'admin',
   twoFactorEnabled: false,
   mustSetupTwoFactor: false,
+  mustChangePassword: false,
   language: null,
   theme: null,
 }
@@ -64,7 +65,7 @@ export function bootstrapOf(mode: 'server' | 'desktop'): Bootstrap {
     legacyOwnerName: null,
     // The desktop program lets people sign up once it is set up; a server only while the admin allows it.
     registrationOpen: mode === 'desktop',
-    rules: { username: { minLength: 3, maxLength: 32, pattern: '^[a-z]+$' }, displayName: { minLength: 1, maxLength: 80 }, password: { minLength: 12, maxLength: 128 } },
+    rules: { username: { minLength: 3, maxLength: 32, pattern: '^[a-z]+$' }, displayName: { minLength: 1, maxLength: 80 }, password: { minLength: 8, maxLength: 128 }, initialPassword: { minLength: 6, maxLength: 128 } },
     languages: ['de', 'en'],
     documentDesigns: [{ id: 'classic' }, { id: 'modern' }, { id: 'plain' }],
   }

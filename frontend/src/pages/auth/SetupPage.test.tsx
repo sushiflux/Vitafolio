@@ -99,12 +99,12 @@ describe('setup in the desktop program', () => {
     const person = screen.getByRole('region', { name: 'Ihr Konto' })
 
     await user.type(within(admin).getByLabelText('Passwort'), 'kurz')
-    expect(within(admin).getByText(/Zu kurz: 4 von mindestens 12 Zeichen/)).toBeInTheDocument()
+    expect(within(admin).getByText(/Zu kurz: 4 von mindestens 8 Zeichen/)).toBeInTheDocument()
     // The other section stays calm.
     expect(within(person).queryByText(/Zu kurz/)).toBeNull()
 
-    await user.type(within(person).getByLabelText('Passwort'), 'auch kurz')
-    expect(within(person).getByText(/Zu kurz: 9 von mindestens 12 Zeichen/)).toBeInTheDocument()
+    await user.type(within(person).getByLabelText('Passwort'), 'zu kurz')
+    expect(within(person).getByText(/Zu kurz: 7 von mindestens 8 Zeichen/)).toBeInTheDocument()
 
     await user.type(within(person).getByLabelText('Benutzername'), 'Administrator')
     expect(within(person).getByText('Dieser Benutzername ist schon vergeben.')).toBeInTheDocument()

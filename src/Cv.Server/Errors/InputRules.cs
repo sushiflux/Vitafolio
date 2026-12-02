@@ -16,8 +16,15 @@ public static partial class InputRules
 
     public const int DisplayNameMin = 1;
     public const int DisplayNameMax = 64;
-    public const int PasswordMin = 12;
+    /// <summary>A password a person chooses for their own account (setup, registration, own change, emergency reset).</summary>
+    public const int PasswordMin = 8;
     public const int PasswordMax = 128;
+
+    /// <summary>
+    /// A password an admin sets for somebody else's account (create, set password). Shorter, because it is only handed over: the account
+    /// must replace it with an own password (<see cref="PasswordMin"/>) at its next sign-in (<c>User.MustChangePassword</c>).
+    /// </summary>
+    public const int InitialPasswordMin = 6;
 
     /// <summary>Upper bound for login inputs: no rules are revealed there, this only stops absurd payloads.</summary>
     public const int LoginFieldMax = 1024;
@@ -31,6 +38,7 @@ public static partial class InputRules
         username = new { minLength = UsernameMin, maxLength = UsernameMax, pattern = UsernamePattern },
         displayName = new { minLength = DisplayNameMin, maxLength = DisplayNameMax },
         password = new { minLength = PasswordMin, maxLength = PasswordMax },
+        initialPassword = new { minLength = InitialPasswordMin, maxLength = PasswordMax },
     };
 
     public static void Username(FieldErrors errors, string field, string? value)
@@ -50,10 +58,15 @@ public static partial class InputRules
         else if (trimmed.Any(char.IsControl)) errors.Add(field, "validation.invalid_characters");
     }
 
-    public static void Password(FieldErrors errors, string field, string? value)
+    public static void Password(FieldErrors errors, string field, string? value) => PasswordLength(errors, field, value, PasswordMin);
+
+    /// <summary>The rule for a password an admin sets for another account (see <see cref="InitialPasswordMin"/>); same error codes.</summary>
+    public static void InitialPassword(FieldErrors errors, string field, string? value) => PasswordLength(errors, field, value, InitialPasswordMin);
+
+    private static void PasswordLength(FieldErrors errors, string field, string? value, int min)
     {
         if (string.IsNullOrEmpty(value)) { errors.Add(field, "validation.required"); return; }
-        if (value.Length < PasswordMin) errors.Add(field, "validation.min_length", new() { ["min"] = PasswordMin, ["actual"] = value.Length });
+        if (value.Length < min) errors.Add(field, "validation.min_length", new() { ["min"] = min, ["actual"] = value.Length });
         else if (value.Length > PasswordMax) errors.Add(field, "validation.max_length", new() { ["max"] = PasswordMax, ["actual"] = value.Length });
     }
 

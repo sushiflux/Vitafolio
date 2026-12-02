@@ -7,6 +7,20 @@
 <a name="english"></a>
 ## English
 
+## v2026.12.17.11.7527 (α) · 2026-12-02 · Docker
+
+### Sign-in and accounts
+- ✨ **New:** If the admin created your account or reset your password, you first choose your own password at the next sign-in before you can continue.
+- 🔄 **Change:** Your own password now needs at least 8 characters instead of 12, including the password of the admin account.
+
+### 🛠️ For admins
+
+**App administration**
+- 🔄 **Change:** When you create an account or reset a password, an initial password of 6 characters is now enough. Until the person has chosen their own password, the account list shows "Initial password".
+- 🔧 **Fix:** The container log (on Unraid: Docker → Vitafolio → Logs) no longer writes several lines for every request, so the setup code stays visible after the first start. If you need these lines, turn them back on with an environment variable (see the manual).
+- 🔒 **Security:** An initial password is valid for 7 days. After that it can no longer be used to sign in, the account list shows "Initial password expired", and you set a new one.
+- 🔒 **Security:** Failed attempts on an account with an initial password are now counted together from all addresses: after 20 failed attempts in 15 minutes the account is locked for a while. Setting a new initial password lifts the lock at once.
+
 ## v2026.12.16.5.90 (α) · 2026-12-02 · Docker, Windows Desktop
 
 ### 🛠️ For admins
@@ -42,6 +56,20 @@
 
 <a name="deutsch"></a>
 ## Deutsch
+
+## v2026.12.17.11.7527 (α) · 2026-12-02 · Docker
+
+### Anmeldung und Konten
+- ✨ **Neu:** Hat der Admin Ihr Konto angelegt oder Ihr Passwort zurückgesetzt, legen Sie bei der nächsten Anmeldung zuerst ein eigenes Passwort fest, bevor es weitergeht.
+- 🔄 **Geändert:** Ein eigenes Passwort braucht jetzt mindestens 8 statt 12 Zeichen, auch das des Admin-Kontos.
+
+### 🛠️ Für Admins
+
+**App-Administration**
+- 🔄 **Geändert:** Beim Anlegen eines Kontos und beim Zurücksetzen eines Passworts reicht jetzt ein Erstpasswort mit 6 Zeichen. Bis die Person ein eigenes Passwort festgelegt hat, steht in der Kontenliste „Erstpasswort“.
+- 🔧 **Behoben:** Das Container-Protokoll (unter Unraid: Docker → Vitafolio → Logs) schreibt nicht mehr für jede Anfrage mehrere Zeilen. So bleibt der Einrichtungscode nach dem ersten Start sichtbar. Wer diese Zeilen braucht, schaltet sie mit einer Umgebungsvariablen wieder ein (siehe Handbuch).
+- 🔒 **Sicherheit:** Ein Erstpasswort gilt 7 Tage. Danach ist die Anmeldung damit nicht mehr möglich, die Kontenliste zeigt „Erstpasswort abgelaufen“, und Sie vergeben ein neues.
+- 🔒 **Sicherheit:** Fehlversuche bei einem Konto mit Erstpasswort zählen jetzt von allen Adressen zusammen: Nach 20 Fehlversuchen in 15 Minuten ist das Konto vorübergehend gesperrt. Ein neues Erstpasswort hebt die Sperre sofort auf.
 
 ## v2026.12.16.5.90 (α) · 2026-12-02 · Docker, Windows Desktop
 

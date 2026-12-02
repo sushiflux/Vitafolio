@@ -40,9 +40,12 @@ public sealed class EmergencyResetTests(ServerFixture server) : IClassFixture<Se
         Assert.Equal("emergency_reset.code_invalid", await wrong.CodeAsync());
 
         // Weak password fails validation
-        var weak = await anon.PostAsync("/api/auth/emergency-reset/confirm", new { code = token, newPassword = "short" });
+        var weak = await anon.PostAsync("/api/auth/emergency-reset/confirm", new { code = token, newPassword = "sieben7" });
         Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
-        Assert.Equal("validation.min_length", (await weak.JsonAsync()).GetProperty("errors").GetProperty("newPassword")[0].GetProperty("code").GetString());
+        var weakError = (await weak.JsonAsync()).GetProperty("errors").GetProperty("newPassword")[0];
+        Assert.Equal("validation.min_length", weakError.GetProperty("code").GetString());
+        // The admin chooses this password themselves: the own rule (8), not the initial one
+        Assert.Equal(8, weakError.GetProperty("params").GetProperty("min").GetInt32());
 
         // Correct confirmation
         var confirm = await anon.PostAsync("/api/auth/emergency-reset/confirm", new { code = token, newPassword = "new-admin-password-123" });

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../api/client'
 import type { NewAccount } from '../../api/endpoints'
+import type { TextRule } from '../../api/types'
 import { useServerErrors } from '../../validation/useServerErrors'
 import { displayNameCheck, isValid, normalizeSetupToken, passwordCheck, repeatCheck, setupTokenCheck, userNameCheck } from '../../validation/rules'
 import { useAppState } from '../../auth/AppState'
@@ -22,6 +23,10 @@ interface AccountFormProps {
   askSetupToken?: boolean
   /** Offers a Cancel button next to the submit button (dialogs; a rare failure then grows upward, see AlertSlot). */
   onCancel?: () => void
+  /** The rule the password is checked against; the person's own choice (`rules.password`) unless the form sets an initial password. */
+  passwordPolicy?: TextRule
+  /** Replaces the standard "at least N characters" hint under the password field. */
+  passwordHint?: string
   children?: React.ReactNode
 }
 
@@ -45,7 +50,7 @@ export function tokenAnswerAtItsField(error: unknown): unknown {
  * Username, display name and password with repeat - the form of the first-account setup and of registration. Rules come
  * from the server (bootstrap), problems show while typing, the server's answers land at their field or in the alert slot.
  */
-export function AccountForm({ submitLabel, onSubmit, answerCodes, askSetupToken = false, onCancel, children }: AccountFormProps) {
+export function AccountForm({ submitLabel, onSubmit, answerCodes, askSetupToken = false, onCancel, passwordPolicy, passwordHint, children }: AccountFormProps) {
   const { t } = useTranslation()
   const { bootstrap } = useAppState()
   const rules = bootstrap.rules
@@ -60,7 +65,8 @@ export function AccountForm({ submitLabel, onSubmit, answerCodes, askSetupToken 
 
   const userNameRule = userNameCheck(rules.username)
   const displayNameRule = displayNameCheck(rules.displayName)
-  const passwordRule = passwordCheck(rules.password)
+  const policy = passwordPolicy ?? rules.password
+  const passwordRule = passwordCheck(policy)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -148,9 +154,10 @@ export function AccountForm({ submitLabel, onSubmit, answerCodes, askSetupToken 
           server.edited('password')
         }}
         onRepeat={setRepeat}
-        policy={rules.password}
+        policy={policy}
         attempted={attempted}
         serverError={server.fields.password}
+        {...(passwordHint === undefined ? {} : { hint: passwordHint })}
       />
       {children}
       {/* In a dialog the answer sits above the buttons and a rare failure grows upward, so it never covers the button that tries again. */}

@@ -27,6 +27,7 @@ public sealed class AdminUsersController(
     ActivityLogger activity,
     Storage.DataFiles files,
     StepUp stepUp,
+    Security.AccountAttemptLimiter accountLimiter,
     TimeProvider time) : ControllerBase
 {
     [HttpGet]
@@ -34,17 +35,19 @@ public sealed class AdminUsersController(
     {
         var users = await db.Users.AsNoTracking().Where(u => !u.IsLocalOwner).OrderBy(u => u.NormalizedUsername).ToListAsync(ct);
         var withContent = await Accounts.ContentOwnersAsync(db, null, ct);
-        return users.Select(u => AdminUserDto.From(u, withContent.Contains(u.Id))).ToList();
+        var now = Now;
+        return users.Select(u => AdminUserDto.From(u, withContent.Contains(u.Id), now)).ToList();
     }
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateUserRequest body, CancellationToken ct)
     {
-        // All fields in one answer (CreateAsync checks the account fields again, which is harmless)
+        // All fields in one answer (CreateWithInitialPasswordAsync checks the account fields again, which is harmless). The password is
+        // an initial one: shorter rule, and the account must choose its own at its first sign-in
         var errors = new FieldErrors();
         InputRules.Username(errors, "username", body.Username);
         InputRules.DisplayName(errors, "displayName", body.DisplayName);
-        InputRules.Password(errors, "password", body.Password);
+        InputRules.InitialPassword(errors, "password", body.Password);
         InputRules.OneOf(errors, "role", body.Role, Roles.Admin, Roles.User);
         errors.ThrowIfAny();
         if (body.Role == Roles.Admin)
@@ -53,10 +56,12 @@ public sealed class AdminUsersController(
             await accounts.EnsureUsernameFreeAsync(body.Username!, ct);
             await VerifyStepUpAsync(body.Reauth, "user.create_admin", ct);
         }
-        var user = await accounts.CreateAsync(body.Username, body.DisplayName, body.Password, body.Role!, ct);
-        activity.Record(HttpContext, "user.created", user.Username, new { role = user.Role });
+        var user = await accounts.CreateWithInitialPasswordAsync(body.Username, body.DisplayName, body.Password, body.Role!, ct);
+        activity.Record(HttpContext, "user.created", user.Username, new { role = user.Role, initial = true });
         await db.SaveChangesAsync(ct);
-        return StatusCode(StatusCodes.Status201Created, AdminUserDto.From(user, hasContent: false));
+        // Failures guessed at this name before the account existed must not block the password just handed out
+        accountLimiter.Reset(user.NormalizedUsername);
+        return StatusCode(StatusCodes.Status201Created, AdminUserDto.From(user, hasContent: false, Now));
     }
 
     [HttpPatch("{id:guid}")]
@@ -160,7 +165,7 @@ public sealed class AdminUsersController(
         user.UpdatedAt = time.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(ct);
         if (disabledNow) await sessions.RevokeAllAsync(user.Id, "user_disabled", null, ct);
-        return AdminUserDto.From(user, hasContent);
+        return AdminUserDto.From(user, hasContent, Now);
     }
 
     [HttpPost("{id:guid}/reset-2fa")]
@@ -175,14 +180,15 @@ public sealed class AdminUsersController(
         await twoFactor.DisableAsync(user, ct);
         activity.Record(HttpContext, "twofactor.reset", user.Username);
         await db.SaveChangesAsync(ct);
-        return AdminUserDto.From(user, await accounts.HasContentAsync(user.Id, ct));
+        return AdminUserDto.From(user, await accounts.HasContentAsync(user.Id, ct), Now);
     }
 
     [HttpPost("{id:guid}/password")]
     public async Task<IActionResult> SetPassword(Guid id, [FromBody] SetPasswordRequest body, CancellationToken ct)
     {
+        // An initial password: shorter rule, and the account must choose its own at its next sign-in
         var errors = new FieldErrors();
-        InputRules.Password(errors, "newPassword", body.NewPassword);
+        InputRules.InitialPassword(errors, "newPassword", body.NewPassword);
         errors.ThrowIfAny();
 
         var user = await FindAsync(id, ct);
@@ -192,10 +198,12 @@ public sealed class AdminUsersController(
                 "You cannot set your own password here; change it under \"My account\" with your current password.");
         }
         await VerifyStepUpAsync(body.Reauth, "user.set_password", ct);
-        accounts.SetPassword(user, body.NewPassword!);
-        activity.Record(HttpContext, "user.password_set", user.Username);
+        accounts.SetPassword(user, body.NewPassword!, initial: true);
+        activity.Record(HttpContext, "user.password_set", user.Username, new { initial = true });
         await db.SaveChangesAsync(ct);
         await sessions.RevokeAllAsync(user.Id, "password_set", null, ct);
+        // A new initial password lifts a lockout, also one an attacker keeps up by guessing (see AccountAttemptLimiter)
+        accountLimiter.Reset(user.NormalizedUsername);
         return NoContent();
     }
 
@@ -230,6 +238,8 @@ public sealed class AdminUsersController(
     /// The own account goes through "My account", which asks for the current password.
     /// </summary>
     private bool IsSelf(User user) => user.Id == User.RequiredUserId();
+
+    private DateTime Now => time.GetUtcNow().UtcDateTime;
 
     /// <summary>
     /// Creating an admin, making an account one, enabling a disabled one, setting a password and resetting 2FA all end with an account whose sign-in the acting

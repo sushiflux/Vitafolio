@@ -218,6 +218,15 @@
     "intro": "The administrator requires a second factor for every account.",
     "hint": "As soon as the setup is done you can continue. Nothing else is possible before."
   },
+  "changePassword": {
+    "title": "Set your own password",
+    "intro": "Your account was created or reset by the administrator with an initial password. Choose your own password now (at least {{min}} characters).",
+    "current": "Initial password",
+    "new": "New password",
+    "repeat": "Repeat new password",
+    "submit": "Set password",
+    "failed": "The password could not be set:"
+  },
   "nav": {
     "label": "Main navigation",
     "overview": "Overview",
@@ -1391,7 +1400,10 @@
       "setPassword": "Set a new password",
       "setPasswordSelf": "Change your own password under “My account”, with your current password.",
       "passwordTitle": "New password for {{name}}",
-      "passwordText": "You never learn the old password. Pass the new one on to the person in a safe way.",
+      "passwordText": "You never learn the old password. Pass the new one on to the person in a safe way. It only counts as an initial password: the person chooses their own at the next sign-in.",
+      "initialPasswordHint": "Initial password, at least {{min}} characters. The person chooses their own at the first sign-in.",
+      "initialPasswordBadge": "Initial password",
+      "initialPasswordExpiredBadge": "Initial password expired",
       "passwordAction": "Set password",
       "resetAction": "Reset two-factor",
       "resetSelf": "Manage your own two-factor sign-in under “My account”.",
@@ -1723,7 +1735,8 @@
         "time_format": "The time is not in a valid format (HH:mm).",
         "url": "Please enter a complete address starting with http:// or https://.",
         "color": "Please enter a colour as #RGB, #RRGGBB or #RRGGBBAA, for example #14213D.",
-        "host": "\"{{value}}\" is not a valid host name or IP address."
+        "host": "\"{{value}}\" is not a valid host name or IP address.",
+        "password_common": "This password is too well known and easy to guess. Please choose another one."
       },
       "auth": {
         "invalid_credentials": "Username or password is wrong.",
@@ -1733,10 +1746,12 @@
         "invalid": "This account no longer exists.",
         "forbidden": "You do not have permission for this.",
         "disabled": "This account is disabled. Contact the administrator.",
+        "initial_password_expired": "Your initial password has expired. Ask the administrator for a new one.",
         "twofactor_required": "A code for two-factor sign-in is required.",
         "twofactor_invalid": "The code is wrong or was already used.",
         "twofactor_failed": "The code does not match.",
         "twofactor_setup_required": "Two-factor sign-in has to be set up first.",
+        "password_change_required": "You have to set your own password first.",
         "challenge_invalid": "The sign-in has expired. Please start again with username and password.",
         "refresh_invalid": "The sign-in has ended. Please sign in again.",
         "refresh_reused": "This session was ended for security reasons. Please sign in again.",
@@ -1745,6 +1760,9 @@
       },
       "password": {
         "current_invalid": "The current password is wrong."
+      },
+      "account": {
+        "password_unchanged": "The new password has to be different from the current one."
       },
       "emergency_reset": {
         "code_invalid": "The emergency reset code is missing, expired or wrong."

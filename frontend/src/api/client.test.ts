@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, apiResponse, ApiError, isAbort, onSessionLost, onTwoFactorSetupRequired, readRetryAfter } from './client'
+import { api, apiResponse, ApiError, isAbort, onPasswordChangeRequired, onSessionLost, onTwoFactorSetupRequired, readRetryAfter } from './client'
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
@@ -146,7 +146,7 @@ describe('refresh on auth.expired', () => {
 })
 
 describe('session ended for good', () => {
-  it.each(['auth.invalid', 'auth.disabled', 'auth.required'])('%s ends the session at once: the app is told, no refresh is tried', async (code) => {
+  it.each(['auth.invalid', 'auth.disabled', 'auth.initial_password_expired', 'auth.required'])('%s ends the session at once: the app is told, no refresh is tried', async (code) => {
     const lost = vi.fn()
     const unsubscribe = onSessionLost(lost)
     fetchMock.mockResolvedValue(json(401, { code }))
@@ -226,5 +226,37 @@ describe('cancelled requests', () => {
     const error = await apiResponse('GET', '/api/x').catch((failure: unknown) => failure)
     expect(isAbort(error)).toBe(false)
     expect((error as ApiError).status).toBe(0)
+  })
+})
+
+describe('initial password to be replaced during a running session', () => {
+  it('tells the app to look at the session again, and still throws the error', async () => {
+    const demanded = vi.fn()
+    const unsubscribe = onPasswordChangeRequired(demanded)
+    fetchMock.mockResolvedValue(json(403, { code: 'auth.password_change_required' }))
+    const error = (await api('GET', '/api/profile').catch((failure: unknown) => failure)) as ApiError
+    unsubscribe()
+    expect(error.code).toBe('auth.password_change_required')
+    expect(demanded).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not fire for /api/auth/me (the app reads that answer itself; firing would loop)', async () => {
+    const demanded = vi.fn()
+    const unsubscribe = onPasswordChangeRequired(demanded)
+    fetchMock.mockResolvedValue(json(403, { code: 'auth.password_change_required' }))
+    await api('GET', '/api/auth/me').catch(() => undefined)
+    unsubscribe()
+    expect(demanded).not.toHaveBeenCalled()
+  })
+
+  it('does not fire for the two-factor demand or other 403 answers', async () => {
+    const demanded = vi.fn()
+    const unsubscribe = onPasswordChangeRequired(demanded)
+    fetchMock.mockResolvedValue(json(403, { code: 'auth.twofactor_setup_required' }))
+    await api('GET', '/api/profile').catch(() => undefined)
+    fetchMock.mockResolvedValue(json(403, { code: 'auth.forbidden' }))
+    await api('GET', '/api/profile').catch(() => undefined)
+    unsubscribe()
+    expect(demanded).not.toHaveBeenCalled()
   })
 })

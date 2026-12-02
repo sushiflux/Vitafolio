@@ -34,7 +34,8 @@ const settled = { settled: true }
 const rules: Rules = {
   username: { minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9._-]+$' },
   displayName: { minLength: 1, maxLength: 64 },
-  password: { minLength: 12, maxLength: 128 },
+  password: { minLength: 8, maxLength: 128 },
+  initialPassword: { minLength: 6, maxLength: 128 },
 }
 
 describe('password', () => {
@@ -42,7 +43,7 @@ describe('password', () => {
 
   it('is required, and too short while typing with the live count', () => {
     expect(check('', live)?.key).toBe('rules.password.required')
-    expect(check('short', live)).toEqual({ key: 'rules.password.tooShort', values: { length: 5, min: 12 } })
+    expect(check('short', live)).toEqual({ key: 'rules.password.tooShort', values: { length: 5, min: 8 } })
     expect(check('long enough pass', live)).toBeUndefined()
   })
 

@@ -6,7 +6,7 @@ import { BootLoader } from '../components/ui/Page'
 import { applyLanguage, isLanguage } from '../i18n'
 import { isThemePreference, useTheme } from '../theme/ThemeProvider'
 import { AppStateProvider, useAppState } from './AppState'
-import { homePath, landingPath, setupIsForced, useBootstrapQuery, useSessionQuery } from './useAuth'
+import { afterSignInPath, homePath, requiredStepPath, setupIsForced, useBootstrapQuery, useSessionQuery } from './useAuth'
 
 /** Applies the saved theme and language of the account once somebody is signed in (the account wins over this browser). */
 function PreferencesSync() {
@@ -67,7 +67,7 @@ export function GuestOnly() {
   if (setupIsForced(bootstrap)) return <Navigate to="/setup" replace />
   if (session.user) {
     const from = (location.state as { from?: string } | null)?.from
-    return <Navigate to={session.user.mustSetupTwoFactor ? '/two-factor-setup' : landingPath(session.user, from)} replace />
+    return <Navigate to={afterSignInPath(session.user, from)} replace />
   }
   if (session.twoFactorSetupRequired) return <Navigate to="/two-factor-setup" replace />
   return <Outlet />
@@ -93,14 +93,25 @@ export function RequireUser() {
     if (session.twoFactorSetupRequired) return <Navigate to="/two-factor-setup" replace />
     return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
   }
-  if (session.user.mustSetupTwoFactor) return <Navigate to="/two-factor-setup" replace />
+  // A pending password change or two-factor setup holds the account on its page for every other route.
+  const step = requiredStepPath(session.user)
+  if (step) return <Navigate to={step} replace />
   return <Outlet />
 }
 
-/** The forced two-factor setup: only reachable while the server demands it. */
+/** The forced two-factor setup: only reachable while the server demands it, and only once the initial password is replaced. */
 export function RequireTwoFactorSetup() {
   const { session } = useAppState()
+  if (session.user?.mustChangePassword) return <Navigate to="/change-password" replace />
   if (!session.twoFactorSetupRequired) return <Navigate to={session.user ? homePath(session.user) : '/login'} replace />
+  return <Outlet />
+}
+
+/** The forced password change: only reachable while the account is on the initial password an administrator set. */
+export function RequirePasswordChange() {
+  const { session } = useAppState()
+  if (!session.user) return <Navigate to="/login" replace />
+  if (!session.user.mustChangePassword) return <Navigate to={afterSignInPath(session.user)} replace />
   return <Outlet />
 }
 

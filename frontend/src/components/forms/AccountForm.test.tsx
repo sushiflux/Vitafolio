@@ -25,7 +25,8 @@ const bootstrap: Bootstrap = {
   rules: {
     username: { minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9._-]+$' },
     displayName: { minLength: 1, maxLength: 64 },
-    password: { minLength: 12, maxLength: 128 },
+    password: { minLength: 8, maxLength: 128 },
+    initialPassword: { minLength: 6, maxLength: 128 },
   },
   languages: ['de', 'en'],
 }

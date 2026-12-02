@@ -15,13 +15,28 @@ public sealed class Accounts(AppDbContext db, IPasswordHasher<User> hasher, Time
 
     public static string Normalize(string username) => username.Trim().ToLowerInvariant();
 
-    /// <summary>Validates the input, checks the username is free and adds the account (not saved yet).</summary>
-    public async Task<User> CreateAsync(string? username, string? displayName, string? password, string role, CancellationToken ct)
+    /// <summary>
+    /// Validates the input, checks the username is free and adds the account (not saved yet). For setup and registration: the person
+    /// chose the password themselves.
+    /// </summary>
+    public Task<User> CreateAsync(string? username, string? displayName, string? password, string role, CancellationToken ct) =>
+        CreateCoreAsync(username, displayName, password, role, initialPassword: false, ct);
+
+    /// <summary>
+    /// Like <see cref="CreateAsync"/>, for an admin creating the account for somebody else: the shorter initial-password rule applies and
+    /// the account must choose its own password at its first sign-in (<see cref="User.MustChangePassword"/>).
+    /// </summary>
+    public Task<User> CreateWithInitialPasswordAsync(string? username, string? displayName, string? password, string role, CancellationToken ct) =>
+        CreateCoreAsync(username, displayName, password, role, initialPassword: true, ct);
+
+    private async Task<User> CreateCoreAsync(string? username, string? displayName, string? password, string role, bool initialPassword,
+        CancellationToken ct)
     {
         var errors = new FieldErrors();
         InputRules.Username(errors, "username", username);
         InputRules.DisplayName(errors, "displayName", displayName);
-        InputRules.Password(errors, "password", password);
+        if (initialPassword) InputRules.InitialPassword(errors, "password", password);
+        else InputRules.Password(errors, "password", password);
         errors.ThrowIfAny();
 
         var normalized = Normalize(username!);
@@ -34,6 +49,8 @@ public sealed class Accounts(AppDbContext db, IPasswordHasher<User> hasher, Time
             NormalizedUsername = normalized,
             DisplayName = displayName!.Trim(),
             Role = role,
+            MustChangePassword = initialPassword,
+            InitialPasswordSetAt = initialPassword ? now : null,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -68,11 +85,33 @@ public sealed class Accounts(AppDbContext db, IPasswordHasher<User> hasher, Time
         return result is PasswordVerificationResult.Success or PasswordVerificationResult.SuccessRehashNeeded;
     }
 
-    public void SetPassword(User user, string password)
+    /// <summary>
+    /// Replaces the password. <paramref name="initial"/>: an admin set it for somebody else, so the account must choose its own at the next
+    /// sign-in; every other caller (own change, setup, emergency reset) is the person themselves and clears that demand.
+    /// </summary>
+    public void SetPassword(User user, string password, bool initial = false)
     {
+        var now = time.GetUtcNow().UtcDateTime;
         user.PasswordHash = hasher.HashPassword(user, password);
-        user.UpdatedAt = time.GetUtcNow().UtcDateTime;
+        user.MustChangePassword = initial;
+        // A new initial password starts a new lifetime; an own password ends it
+        user.InitialPasswordSetAt = initial ? now : null;
+        user.UpdatedAt = now;
     }
+
+    /// <summary>
+    /// How long an initial password set by an admin stays usable. It is only meant to be handed over and replaced at once; one that is
+    /// never used must not stay a valid (and short) password for good.
+    /// </summary>
+    public static readonly TimeSpan InitialPasswordLifetime = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// True when the account still has an admin-set initial password that is older than <see cref="InitialPasswordLifetime"/>: then it
+    /// cannot sign in and its sessions stop working until an admin sets a new one. A flagged account without a timestamp counts as
+    /// expired (fail closed); the migration that added the timestamp filled it for every flagged account.
+    /// </summary>
+    public static bool InitialPasswordExpired(User user, DateTime utcNow) =>
+        user.MustChangePassword && (user.InitialPasswordSetAt is not { } setAt || utcNow - setAt >= InitialPasswordLifetime);
 
     /// <summary>Enabled admins other than <paramref name="except"/> - the "never remove the last admin" rule.</summary>
     public Task<int> OtherActiveAdminsAsync(Guid except, CancellationToken ct) =>

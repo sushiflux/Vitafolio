@@ -93,6 +93,26 @@ async function signInApi(person: Person, userAgent?: string): Promise<APIRequest
   return api
 }
 
+/** The initial password the administrator gives a new demo account; the person replaces it at once (the forced change of a first sign-in). */
+const INITIAL_PASSWORD = 'erst-pw1'
+
+/** Creates a person through the admin API and does the forced password change through the API, so the account has `person.password`. */
+async function createPerson(admin: APIRequestContext, person: Person): Promise<{ id: string }> {
+  const response = await admin.post('/api/admin/users', { data: { ...person, password: INITIAL_PASSWORD, role: 'user' } })
+  expect(response.ok(), `creating ${person.username} answered ${response.status()}`).toBe(true)
+  const created = (await response.json()) as { id: string }
+  const api = await apiContext()
+  try {
+    const login = await api.post('/api/auth/login', { data: { username: person.username, password: INITIAL_PASSWORD } })
+    expect(login.ok(), `first sign-in of ${person.username} answered ${login.status()}`).toBe(true)
+    const change = await api.post('/api/account/password', { data: { currentPassword: INITIAL_PASSWORD, newPassword: person.password } })
+    expect(change.ok(), `password change of ${person.username} answered ${change.status()}`).toBe(true)
+  } finally {
+    await api.dispose()
+  }
+  return created
+}
+
 /**
  * What the live helper has seen in a window: everything ("seen", the default: no introduction and no hints in the screenshots), only the
  * introduction ("intro-done": the hints of every page still come by themselves) or nothing ("fresh": a browser that was never here).
@@ -788,11 +808,7 @@ test('demo data: the administrator, three person accounts, backups, schedule, so
   }
   await backup()
 
-  const create = async (person: Person) => {
-    const response = await admin.post('/api/admin/users', { data: { ...person, role: 'user' } })
-    expect(response.ok(), `creating ${person.username} answered ${response.status()}`).toBe(true)
-    return (await response.json()) as { id: string }
-  }
+  const create = (person: Person) => createPerson(admin, person)
   await create(MIRA)
   await create(JONAS)
   await backup()
@@ -1324,9 +1340,7 @@ for (const lang of LANGS) {
     const text = TEXT[lang]
     const guide = GUIDE[lang]
     const admin = await signInApi(ADMIN_DEMO)
-    const created = await admin.post('/api/admin/users', { data: { ...NINA, role: 'user' } })
-    await expectOk(created, 'creating the new person')
-    const nina = (await created.json()) as { id: string }
+    const nina = await createPerson(admin, NINA)
     const ninaApi = await signInApi(NINA)
     const miraApi = await signInApi(MIRA)
     try {

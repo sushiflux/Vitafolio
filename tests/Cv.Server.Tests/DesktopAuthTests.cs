@@ -98,6 +98,33 @@ public sealed class DesktopAuthTests
         new { adminPassword = AdminPassword, username, displayName, password = PersonPassword };
 
     [Fact]
+    public async Task Setup_takes_own_passwords_of_eight_characters_and_flags_no_account()
+    {
+        await using var desktop = await DesktopInstance.StartAsync();
+        var tooShort = await desktop.Client().PostAsync("/api/setup/desktop",
+            new { adminPassword = "sieben7", username = "kurz", displayName = "Kurz", password = "sieben7" });
+        Assert.Equal(HttpStatusCode.BadRequest, tooShort.StatusCode);
+        var errors = (await tooShort.JsonAsync()).GetProperty("errors");
+        foreach (var field in new[] { "adminPassword", "password" })
+        {
+            Assert.Equal("validation.min_length", errors.GetProperty(field)[0].GetProperty("code").GetString());
+            Assert.Equal(8, errors.GetProperty(field)[0].GetProperty("params").GetProperty("min").GetInt32());
+            Assert.Equal(7, errors.GetProperty(field)[0].GetProperty("params").GetProperty("actual").GetInt32());
+        }
+
+        var client = desktop.Client();
+        var setup = await client.PostAsync("/api/setup/desktop", new { adminPassword = "acht-ad8", username = "kurz", displayName = "Kurz", password = "acht-pe8" });
+        Assert.Equal(HttpStatusCode.OK, setup.StatusCode);
+        Assert.False((await setup.JsonAsync()).GetProperty("user").GetProperty("mustChangePassword").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/profile")).StatusCode);
+        var admin = desktop.Client();
+        var login = await admin.PostAsync("/api/auth/login", new { username = "Administrator", password = "acht-ad8" });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.False((await login.JsonAsync()).GetProperty("user").GetProperty("mustChangePassword").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/admin/users")).StatusCode);
+    }
+
+    [Fact]
     public async Task Every_api_request_needs_the_program_cookie_and_the_exact_host()
     {
         await using var desktop = await DesktopInstance.StartAsync();
@@ -174,6 +201,8 @@ public sealed class DesktopAuthTests
         var user = (await setup.JsonAsync()).GetProperty("user");
         Assert.Equal("anna", user.GetProperty("username").GetString());
         Assert.Equal("user", user.GetProperty("role").GetString());
+        // The person chose the password at the setup: no forced change
+        Assert.False(user.GetProperty("mustChangePassword").GetBoolean());
         // The sign-in cookies work over plain http on 127.0.0.1: no Secure flag
         var setCookies = setup.Headers.GetValues("Set-Cookie").ToList();
         Assert.Contains(setCookies, c => c.StartsWith("cv_access=", StringComparison.Ordinal));
@@ -197,9 +226,12 @@ public sealed class DesktopAuthTests
         var login = await admin.PostAsync("/api/auth/login", new { username = "Administrator", password = AdminPassword });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         Assert.Equal("admin", (await login.JsonAsync()).GetProperty("user").GetProperty("role").GetString());
+        Assert.False((await login.JsonAsync()).GetProperty("user").GetProperty("mustChangePassword").GetBoolean());
         Assert.Equal("auth.admin_no_content", await (await admin.GetAsync("/api/profile")).CodeAsync());
-        var users = (await (await admin.GetAsync("/api/admin/users")).JsonAsync()).EnumerateArray().Select(u => u.GetProperty("username").GetString()!).ToList();
+        var listed = (await (await admin.GetAsync("/api/admin/users")).JsonAsync()).EnumerateArray().ToList();
+        var users = listed.Select(u => u.GetProperty("username").GetString()!).ToList();
         Assert.Equal(new[] { "Administrator", "anna" }, users.Order(StringComparer.Ordinal).ToArray());
+        Assert.All(listed, u => Assert.False(u.GetProperty("mustChangePassword").GetBoolean()));
         var log = await (await admin.GetAsync("/api/admin/activity?action=setup.completed")).JsonAsync();
         Assert.Equal(1, log.GetProperty("total").GetInt32());
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/account/sessions")).StatusCode);

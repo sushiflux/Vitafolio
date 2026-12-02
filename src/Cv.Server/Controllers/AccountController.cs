@@ -25,6 +25,7 @@ public sealed class AccountController(
     TimeProvider time) : ControllerBase
 {
     [HttpPut("preferences")]
+    [AllowDuringPasswordChange]
     [AllowDuringTwoFactorSetup]
     public async Task<ActionResult<UserResponse>> Preferences([FromBody] PreferencesRequest body, CancellationToken ct)
     {
@@ -43,7 +44,13 @@ public sealed class AccountController(
         return new UserResponse(UserDto.From(user, (await instanceSettings.GetAsync(ct)).RequireTwoFactor));
     }
 
+    /// <summary>
+    /// The own password change; also the way out of an initial password set by an admin (clears <c>User.MustChangePassword</c>). Allowed
+    /// during the forced 2FA setup too, because with both demands the password comes first (see <see cref="PasswordChangeFilter"/>).
+    /// </summary>
     [HttpPost("password")]
+    [AllowDuringPasswordChange]
+    [AllowDuringTwoFactorSetup]
     [EnableRateLimiting(RateLimitPolicies.Password)]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest body, CancellationToken ct)
     {
@@ -53,11 +60,17 @@ public sealed class AccountController(
         errors.ThrowIfAny();
 
         var user = await CurrentUserAsync(ct);
-        accountLimiter.EnsureAllowed(HttpContext, user.NormalizedUsername);
+        accountLimiter.EnsureAllowed(HttpContext, user);
         if (!accounts.CheckPassword(user, body.CurrentPassword!))
         {
             await RecordFailedCheckAsync(user, "password_change", ct);
             throw ApiException.Field("currentPassword", "password.current_invalid", "The current password is wrong.");
+        }
+        // Checked only after the current password is confirmed, so the answer never says more than the person already knows. Without it
+        // an initial password from the admin could simply be "changed" to itself and stay known to the admin.
+        if (string.Equals(body.NewPassword, body.CurrentPassword, StringComparison.Ordinal))
+        {
+            throw ApiException.Field("newPassword", "account.password_unchanged", "The new password must differ from the current one.");
         }
         accounts.SetPassword(user, body.NewPassword!);
         activity.Record(HttpContext, "account.password_changed", user.Username);
@@ -92,7 +105,7 @@ public sealed class AccountController(
         errors.ThrowIfAny();
 
         var user = await CurrentUserAsync(ct);
-        accountLimiter.EnsureAllowed(HttpContext, user.NormalizedUsername);
+        accountLimiter.EnsureAllowed(HttpContext, user);
         if (passwordNeeded && !accounts.CheckPassword(user, body.CurrentPassword!))
         {
             await RecordFailedCheckAsync(user, "totp_enable", ct);
@@ -128,7 +141,7 @@ public sealed class AccountController(
         }
         var user = await CurrentUserAsync(ct);
         if (!user.TotpEnabled) throw ApiException.Conflict("twofactor.not_enabled", "Two-factor authentication is not on.");
-        accountLimiter.EnsureAllowed(HttpContext, user.NormalizedUsername);
+        accountLimiter.EnsureAllowed(HttpContext, user);
         if (!accounts.CheckPassword(user, body.Password!))
         {
             await RecordFailedCheckAsync(user, "totp_disable", ct);
@@ -173,7 +186,7 @@ public sealed class AccountController(
 
     private async Task RecordFailedCheckAsync(User user, string action, CancellationToken ct)
     {
-        accountLimiter.RecordFailure(HttpContext, user.NormalizedUsername);
+        accountLimiter.RecordFailure(HttpContext, user);
         await activity.RecordNowAsync(HttpContext, "auth.reauth_failed", user.Username, new { action }, ct: ct);
     }
 

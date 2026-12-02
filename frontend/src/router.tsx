@@ -1,10 +1,11 @@
 import { createBrowserRouter, useParams } from 'react-router'
-import { AppGate, GuestOnly, RegistrationOnly, RequireAdmin, RequirePerson, RequireTwoFactorSetup, RequireUser, RouteError, SetupOnly } from './auth/guards'
+import { AppGate, GuestOnly, RegistrationOnly, RequireAdmin, RequirePasswordChange, RequirePerson, RequireTwoFactorSetup, RequireUser, RouteError, SetupOnly } from './auth/guards'
 import { ErrorScreen } from './components/ErrorScreen'
 import type { ErrorKind } from './components/ErrorScreen'
 import { AppShell } from './components/layout/AppShell'
 import { AboutPage } from './pages/about/AboutPage'
 import { AdminPage } from './pages/admin/AdminPage'
+import { ChangePasswordPage } from './pages/auth/ChangePasswordPage'
 import { EmergencyResetPage } from './pages/auth/EmergencyResetPage'
 import { LoginPage } from './pages/auth/LoginPage'
 import { RegisterPage } from './pages/auth/RegisterPage'
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
           { element: <RegistrationOnly />, children: [{ path: '/register', element: <RegisterPage /> }] },
         ],
       },
+      { element: <RequirePasswordChange />, children: [{ path: '/change-password', element: <ChangePasswordPage /> }] },
       { element: <RequireTwoFactorSetup />, children: [{ path: '/two-factor-setup', element: <TwoFactorSetupPage /> }] },
       {
         element: <RequireUser />,

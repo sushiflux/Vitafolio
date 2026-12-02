@@ -17,7 +17,7 @@ public sealed class StepUp(AppDbContext db, Accounts accounts, TwoFactorService 
         var id = context.User.RequiredUserId();
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct)
             ?? throw new ApiException(StatusCodes.Status401Unauthorized, "auth.invalid", "The account no longer exists.");
-        accountLimiter.EnsureAllowed(context, user.NormalizedUsername);
+        accountLimiter.EnsureAllowed(context, user);
         var ok = !string.IsNullOrEmpty(password) && password.Length <= InputRules.LoginFieldMax && accounts.CheckPassword(user, password);
         if (ok && user.TotpEnabled)
         {
@@ -27,7 +27,7 @@ public sealed class StepUp(AppDbContext db, Accounts accounts, TwoFactorService 
         }
         if (!ok)
         {
-            accountLimiter.RecordFailure(context, user.NormalizedUsername);
+            accountLimiter.RecordFailure(context, user);
             await activity.RecordNowAsync(context, "auth.reauth_failed", user.Username, new { action }, ct: ct);
             throw new ApiException(StatusCodes.Status403Forbidden, "auth.reauth_failed",
                 user.TotpEnabled ? "Password or two-factor code is wrong." : "The password is wrong.",

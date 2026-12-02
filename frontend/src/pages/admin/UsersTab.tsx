@@ -145,7 +145,19 @@ export function UsersTab() {
                     <span className={`badge ${user.role === 'admin' ? 'badge-select' : 'badge-neutral'}`}>{t(`roles.${user.role}`)}</span>
                   </td>
                   <td>
-                    <span className={`badge ${user.disabled ? 'badge-danger' : 'badge-success'}`}>{user.disabled ? t('admin.users.disabled') : t('admin.users.active')}</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`badge ${user.disabled ? 'badge-danger' : 'badge-success'}`}>{user.disabled ? t('admin.users.disabled') : t('admin.users.active')}</span>
+                      {/* Still on the initial password the admin set: the person has not signed in with it and chosen their own yet. */}
+                      {user.mustChangePassword && (
+                        <span
+                          className={`badge ${user.initialPasswordExpired ? 'badge-danger' : 'badge-neutral'}`}
+                          data-testid={`initial-password-${user.username}`}
+                          data-state={user.initialPasswordExpired ? 'expired' : 'valid'}
+                        >
+                          {user.initialPasswordExpired ? t('admin.users.initialPasswordExpiredBadge') : t('admin.users.initialPasswordBadge')}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td>
                     <span className={`badge ${user.twoFactorEnabled ? 'badge-success' : 'badge-neutral'}`}>{user.twoFactorEnabled ? t('common.on') : t('common.off')}</span>
@@ -190,7 +202,7 @@ export function UsersTab() {
 
       {dialog?.kind === 'create' && <CreateUserDialog key={dialog.id} open={dialog.open} onClose={close} onCreated={() => void refresh()} />}
       {dialog?.kind === 'edit' && <EditUserDialog key={dialog.id} open={dialog.open} onClose={close} user={dialog.user} self={dialog.user.id === me.id} onSaved={() => void refresh()} />}
-      {dialog?.kind === 'password' && <SetPasswordDialog key={dialog.id} open={dialog.open} onClose={close} user={dialog.user} />}
+      {dialog?.kind === 'password' && <SetPasswordDialog key={dialog.id} open={dialog.open} onClose={close} onSaved={() => void refresh()} user={dialog.user} />}
       {tipNode}
       {stepUp.node}
     </div>

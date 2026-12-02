@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect } from '@playwright/test'
+import { expect, request as playwrightRequest } from '@playwright/test'
 import type { APIRequestContext, Browser, BrowserContext, Download, Locator, Page, Route } from '@playwright/test'
 
 /** An account of the shared E2E instance that the setup test signs in and saves a session for. */
@@ -350,6 +350,8 @@ export interface ListedUser {
   twoFactorEnabled: boolean
   /** The account has application data of its own (profile entries, applications, letters, attachments, own AI access): it cannot become an admin. */
   hasContent: boolean
+  /** The account still has the initial password an administrator set: its next sign-in leads to /change-password. */
+  mustChangePassword: boolean
 }
 
 /**
@@ -359,21 +361,65 @@ export interface ListedUser {
 export const ADMIN_REAUTH = { password: ADMIN.password }
 
 /**
+ * The initial password {@link createUser} gives an account before it changes it (made up; the admin's minimum is 6 characters, so
+ * this is the shortest kind of password an admin can hand out). It differs from every password the suite uses afterwards.
+ */
+export const INITIAL_PASSWORD = 'first1'
+
+/**
+ * Does the forced password change of an account an administrator created (or reset) through the API: signs in with the initial password
+ * in a request context of its own and sets `newPassword`, which clears `mustChangePassword`. Other windows of the account are not touched.
+ */
+export async function changeInitialPassword(username: string, initialPassword: string, newPassword: string): Promise<void> {
+  const api = await playwrightRequest.newContext({ baseURL: BASE_ORIGIN, extraHTTPHeaders: { 'X-Cv-Request': '1' } })
+  try {
+    const login = await api.post('/api/auth/login', { data: { username, password: initialPassword } })
+    if (!login.ok()) throw new Error(`sign-in of ${username} with the initial password answered ${login.status()}: ${await login.text()}`)
+    const change = await api.post('/api/account/password', { data: { currentPassword: initialPassword, newPassword } })
+    if (!change.ok()) throw new Error(`the password change of ${username} answered ${change.status()}: ${await change.text()}`)
+    // End this helper session again, otherwise it shows up as an extra device in the account's session list.
+    await api.post('/api/auth/logout')
+  } finally {
+    await api.dispose()
+  }
+}
+
+/**
  * Creates an account through the admin API (the caller is signed in as an administrator). A new administrator needs the caller's step-up:
- * `adminPassword` is the caller's password (the shared administrator's by default).
+ * `adminPassword` is the caller's password (the shared administrator's by default). An account made by an administrator starts with an
+ * initial password and must change it before anything else; by default this helper does that change through the API, so the account is
+ * ready to use with `password` (default {@link MEMBER_PASSWORD}, min 8 characters). `keepInitial: true` leaves the account as the
+ * server made it (initial password = `password`, `mustChangePassword: true`) for tests of the forced change itself.
  */
 export async function createUser(
   who: Requester,
   username: string,
-  options: { role?: 'admin' | 'user'; displayName?: string; password?: string; adminPassword?: string } = {},
+  options: { role?: 'admin' | 'user'; displayName?: string; password?: string; adminPassword?: string; keepInitial?: boolean } = {},
 ): Promise<ListedUser> {
-  return apiOk<ListedUser>(who, 'POST', '/api/admin/users', {
+  const finalPassword = options.password ?? MEMBER_PASSWORD
+  const created = await apiOk<ListedUser>(who, 'POST', '/api/admin/users', {
     username,
     displayName: options.displayName ?? username,
-    password: options.password ?? MEMBER_PASSWORD,
+    password: options.keepInitial ? finalPassword : INITIAL_PASSWORD,
     role: options.role ?? 'user',
     reauth: { password: options.adminPassword ?? ADMIN.password },
   })
+  if (options.keepInitial) return created
+  await changeInitialPassword(username, INITIAL_PASSWORD, finalPassword)
+  return { ...created, mustChangePassword: false }
+}
+
+/**
+ * The forced password change in the browser: on /change-password, types the initial password and a new one into the form and submits it.
+ * Resolves when the page has left /change-password (the landing page, or the forced two-factor setup).
+ */
+export async function completeForcedPasswordChange(page: Page, initial: string, newPassword: string): Promise<void> {
+  await expect(page).toHaveURL(/\/change-password$/)
+  await field(page, 'currentPassword').fill(initial)
+  await field(page, 'newPassword').fill(newPassword)
+  await field(page, 'repeatPassword').fill(newPassword)
+  await page.getByTestId('change-password-form').locator('button[type="submit"]').click()
+  await expect(page).not.toHaveURL(/\/change-password$/)
 }
 
 /** Deletes the named accounts when they exist (cleanup that must also work after a half-finished test). */

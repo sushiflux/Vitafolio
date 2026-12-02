@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { allowClipboard, apiCall, apiOk, clipboardText, createUser, enableTotp, field, findUser, MEMBER_PASSWORD, newBrowserContext, openApp, ADMIN, removeUsers, signIn } from './support'
+import { ADMIN_REAUTH, allowClipboard, apiCall, apiOk, clipboardText, completeForcedPasswordChange, createUser, enableTotp, field, findUser, MEMBER_PASSWORD, newBrowserContext, openApp, ADMIN, removeUsers, signIn } from './support'
 
 // App-Administration > Benutzer against the real server: every account action through the UI, the server's refusals as
 // specific, complete and copyable messages, and the list after a reload. Every test uses its own made-up accounts and
 // removes them again (the shared administrator is the instance's only administrator and stays untouched).
 test.describe.configure({ mode: 'serial' })
 
-const NAMES = ['e2e-anna', 'e2e-bernd', 'e2e-carla', 'e2e-dora', 'e2e-emil', 'e2e-frieda', 'e2e-gustav', 'e2e-admin2']
+const NAMES = ['e2e-anna', 'e2e-bernd', 'e2e-carla', 'e2e-dora', 'e2e-emil', 'e2e-frieda', 'e2e-gustav', 'e2e-hanna', 'e2e-ida', 'e2e-admin2']
 
 test.beforeEach(async ({ page }) => {
   await removeUsers(page, ...NAMES)
@@ -33,7 +33,7 @@ test('create a user: live hints while typing, the new account in the list, a tak
   await field(page, 'username').pressSequentially('ab')
   await expect(dialog.getByText('Zu kurz: 2 von mindestens 3 Zeichen.')).toBeVisible()
   await field(page, 'password').pressSequentially('short')
-  await expect(dialog.getByText('Zu kurz: 5 von mindestens 12 Zeichen.')).toBeVisible()
+  await expect(dialog.getByText('Zu kurz: 5 von mindestens 6 Zeichen.')).toBeVisible()
   await field(page, 'repeat').pressSequentially('shx')
   await expect(dialog.getByText('Die beiden Passwörter sind nicht gleich.')).toBeVisible()
 
@@ -235,7 +235,7 @@ test('set a new password: live hints in the dialog, the new password works and t
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Neues Passwort für Emil Test')
   await field(page, 'newPassword').pressSequentially('kurz')
-  await expect(dialog.getByText('Zu kurz: 4 von mindestens 12 Zeichen.')).toBeVisible()
+  await expect(dialog.getByText('Zu kurz: 4 von mindestens 6 Zeichen.')).toBeVisible()
   await field(page, 'repeatPassword').pressSequentially('kra')
   await expect(dialog.getByText('Die beiden Passwörter sind nicht gleich.')).toBeVisible()
 
@@ -250,6 +250,10 @@ test('set a new password: live hints in the dialog, the new password works and t
   await reauth.getByTestId('reauth-confirm').click()
   await expect(reauth).toBeHidden()
   await expect(dialog).toBeHidden()
+
+  // The password an administrator sets is an initial one: the list marks the account until the person has chosen an own password.
+  await expect(page.getByTestId('initial-password-e2e-emil')).toHaveText('Erstpasswort')
+  expect((await findUser(page, 'e2e-emil'))?.mustChangePassword).toBe(true)
 
   const guest = await newBrowserContext(browser)
   expect((await apiCall(guest, 'POST', '/api/auth/login', { username: 'e2e-emil', password: MEMBER_PASSWORD })).status).toBe(401)
@@ -372,4 +376,119 @@ test('a failed action opens a complete error dialog with a Copy button (an accou
 
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
+})
+
+test('an account created with an initial password: badge, forced change at the first sign-in, no way around it, then the list is clean', async ({ page, browser }) => {
+  await openUsers(page)
+  await page.getByTestId('create-user').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Erstpasswort, mindestens 6 Zeichen. Die Person legt bei der ersten Anmeldung ein eigenes fest.')
+  const initial = 'init1234'
+  await field(page, 'username').fill('e2e-hanna')
+  await field(page, 'displayName').fill('Hanna Test')
+  // An initial password needs only 6 characters (every createUser call uses a 6-character one); this one has 8 so that it is also
+  // a valid own password, which the "new == current" check below needs.
+  await field(page, 'password').pressSequentially(initial)
+  await field(page, 'repeat').pressSequentially(initial)
+  await expect(dialog.getByText(/Zu kurz/)).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Anlegen' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByTestId('initial-password-e2e-hanna')).toHaveText('Erstpasswort')
+  expect((await findUser(page, 'e2e-hanna'))?.mustChangePassword).toBe(true)
+
+  const guest = await newBrowserContext(browser)
+  const guestPage = await guest.newPage()
+  await signIn(guestPage, initial, 'e2e-hanna')
+  await expect(guestPage).toHaveURL(/\/change-password$/)
+  await expect(guestPage.getByRole('heading', { name: 'Eigenes Passwort festlegen' })).toBeVisible()
+
+  // Every other page leads back, and the server refuses everything but the way out.
+  for (const path of ['/', '/profile', '/applications']) {
+    await guestPage.goto(path)
+    await expect(guestPage, path).toHaveURL(/\/change-password$/)
+  }
+  const refused = await apiCall<{ code?: string }>(guestPage, 'GET', '/api/profile')
+  expect(refused.status).toBe(403)
+  expect(refused.body.code).toBe('auth.password_change_required')
+
+  // Live hints while typing, before any click: the new password needs 8 characters, the repeat must match.
+  await field(guestPage, 'newPassword').pressSequentially('kurz')
+  await expect(guestPage.getByText('Zu kurz: 4 von mindestens 8 Zeichen.')).toBeVisible()
+  await field(guestPage, 'repeatPassword').pressSequentially('kurx')
+  await expect(guestPage.getByText('Die beiden Passwörter sind nicht gleich.')).toBeVisible()
+
+  // A wrong initial password is refused at its field.
+  const form = guestPage.getByTestId('change-password-form')
+  await field(guestPage, 'currentPassword').fill('not the one')
+  await field(guestPage, 'newPassword').fill('a new own password')
+  await field(guestPage, 'repeatPassword').fill('a new own password')
+  await form.locator('button[type="submit"]').click()
+  await expect(guestPage.getByText('Das aktuelle Passwort ist falsch.')).toBeVisible()
+  await expect(guestPage).toHaveURL(/\/change-password$/)
+
+  // New == current: refused at its field with its own message.
+  await field(guestPage, 'currentPassword').fill(initial)
+  await field(guestPage, 'newPassword').fill(initial)
+  await field(guestPage, 'repeatPassword').fill(initial)
+  await form.locator('button[type="submit"]').click()
+  await expect(guestPage.getByText('Das neue Passwort muss sich vom aktuellen unterscheiden.')).toBeVisible()
+  await expect(guestPage).toHaveURL(/\/change-password$/)
+
+  // A different password works and leads to the landing page.
+  await completeForcedPasswordChange(guestPage, initial, 'a new own password')
+  await expect(guestPage).toHaveURL(/\/$/)
+  await expect(guestPage.getByTestId('current-user')).toContainText('Hanna Test')
+  expect((await apiCall(guestPage, 'GET', '/api/profile')).status).toBe(200)
+  // The page of the change is not available any more.
+  await guestPage.goto('/change-password')
+  await expect(guestPage).not.toHaveURL(/\/change-password$/)
+
+  await page.reload()
+  await expect(row(page, 'e2e-hanna')).toBeVisible()
+  await expect(page.getByTestId('initial-password-e2e-hanna')).toHaveCount(0)
+  expect((await findUser(page, 'e2e-hanna'))?.mustChangePassword).toBe(false)
+  await guest.close()
+})
+
+test('an own password needs 8 characters on the forced change: 7 are too short, 8 are fine', async ({ page, browser }) => {
+  await createUser(page, 'e2e-ida', { displayName: 'Ida Test', password: 'idapass1', keepInitial: true })
+  const guest = await newBrowserContext(browser)
+  const guestPage = await guest.newPage()
+  await signIn(guestPage, 'idapass1', 'e2e-ida')
+  await expect(guestPage).toHaveURL(/\/change-password$/)
+  await field(guestPage, 'newPassword').pressSequentially('abcdefg')
+  await expect(guestPage.getByText('Zu kurz: 7 von mindestens 8 Zeichen.')).toBeVisible()
+  await field(guestPage, 'newPassword').pressSequentially('h')
+  await expect(guestPage.getByText(/Zu kurz/)).toHaveCount(0)
+  await guest.close()
+})
+
+test('a password the administrator resets is an initial one again: the account must change it at its next sign-in', async ({ page, browser }) => {
+  const user = await createUser(page, 'e2e-ida', { displayName: 'Ida Test' })
+  expect(user.mustChangePassword).toBe(false)
+  // Ida has chosen her own password: no mark, and she is straight in.
+  const before = await newBrowserContext(browser)
+  const beforePage = await before.newPage()
+  await signIn(beforePage, MEMBER_PASSWORD, 'e2e-ida')
+  await expect(beforePage.getByTestId('current-user')).toContainText('Ida Test')
+  await openUsers(page)
+  await expect(page.getByTestId('initial-password-e2e-ida')).toHaveCount(0)
+
+  // The administrator sets a new password (6 characters are allowed here).
+  const reset = 'reset1'
+  await apiOk(page, 'POST', `/api/admin/users/${user.id}/password`, { newPassword: reset, reauth: ADMIN_REAUTH })
+  await page.reload()
+  await expect(page.getByTestId('initial-password-e2e-ida')).toHaveText('Erstpasswort')
+
+  const after = await newBrowserContext(browser)
+  const afterPage = await after.newPage()
+  await signIn(afterPage, reset, 'e2e-ida')
+  await expect(afterPage).toHaveURL(/\/change-password$/)
+  await completeForcedPasswordChange(afterPage, reset, 'ida own pass 2')
+  await expect(afterPage.getByTestId('current-user')).toContainText('Ida Test')
+  await page.reload()
+  await expect(row(page, 'e2e-ida')).toBeVisible()
+  await expect(page.getByTestId('initial-password-e2e-ida')).toHaveCount(0)
+  await before.close()
+  await after.close()
 })

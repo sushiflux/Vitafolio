@@ -69,8 +69,19 @@ export function onTwoFactorSetupRequired(callback: () => void): () => void {
   return () => authEvents.removeEventListener('twofactor-setup', callback)
 }
 
+/**
+ * Calls back when the server says every other request is refused until the person has replaced the initial password an
+ * administrator set. This is a safety net: an administrator's reset ends the person's sessions (they get a 401), so it fires
+ * only when an API call is made while the signed-in account still has to choose its own password (a stale tab, a call
+ * fired before the redirect). The app then reloads who is signed in and brings the user to /change-password.
+ */
+export function onPasswordChangeRequired(callback: () => void): () => void {
+  authEvents.addEventListener('password-change', callback)
+  return () => authEvents.removeEventListener('password-change', callback)
+}
+
 /** 401 codes that end the session for good: a refresh cannot help (revoked, signing key rotated, disabled, no cookie). */
-const SESSION_GONE_CODES = new Set(['auth.invalid', 'auth.disabled', 'auth.required'])
+const SESSION_GONE_CODES = new Set(['auth.invalid', 'auth.disabled', 'auth.initial_password_expired', 'auth.required'])
 
 async function readProblem(response: Response): Promise<ProblemDetails | undefined> {
   try {
@@ -163,6 +174,15 @@ export async function apiResponse(method: string, path: string, body?: unknown, 
     const failure = await toError(response.clone())
     if (failure.code === 'auth.twofactor_setup_required') {
       authEvents.dispatchEvent(new Event('twofactor-setup'))
+      throw failure
+    }
+    // An initial password that ran out ends the session like a disabled account: back to the sign-in page.
+    if (failure.code === 'auth.initial_password_expired') {
+      authEvents.dispatchEvent(new Event('lost'))
+      throw failure
+    }
+    if (failure.code === 'auth.password_change_required') {
+      authEvents.dispatchEvent(new Event('password-change'))
       throw failure
     }
   }

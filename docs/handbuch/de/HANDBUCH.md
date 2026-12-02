@@ -318,6 +318,7 @@ Für besondere Fälle gibt es weitere Einstellungen. Die doppelten Unterstriche 
 | `Backups__MaxFiles` | höchste Zahl an Dateien in einer Sicherung | 200000 |
 | `Attachments__QuotaMegabytes` | Speicherplatz für Anlagen je Konto in Megabyte | 250 |
 | `RateLimits__AiServerKeyPerDay` | Anfragen je Konto und Tag mit dem KI-Schlüssel des Servers | 50 |
+| `Logging__LogLevel__Microsoft.AspNetCore`, `Logging__LogLevel__System.Net.Http.HttpClient` | Wie ausführlich das Protokoll des Containers ist. Standard: nur Warnungen und Fehler, damit der Einrichtungscode nicht wegscrollt. Mit `Information` erscheint jede einzelne Anfrage im Protokoll. | `Warning` |
 
 > [!TIPP]
 > Legen Sie die Sicherungen auf einen **anderen Datenträger** als die Daten. Die Compose-Vorlage (Abschnitt 4.2) trennt beides
@@ -407,7 +408,7 @@ Konto keine eigenen Bewerbungsdaten hat. Für Ihre eigenen Bewerbungen legen Sie
 5. Geben Sie einen **Benutzernamen** ein. Er hat 3 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Unterstrich oder
    Bindestrich. Beispiel: `mira`.
 6. Geben Sie Ihren **Anzeigenamen** ein, so wie er in der App erscheinen soll. Er hat 1 bis 64 Zeichen.
-7. Geben Sie ein **Passwort** mit mindestens 12 und höchstens 128 Zeichen ein. Weitere Regeln gibt es nicht. Ein langer
+7. Geben Sie ein **Passwort** mit mindestens 8 und höchstens 128 Zeichen ein. Weitere Regeln gibt es nicht. Ein langer
    Satz ist besser als ein kurzes Wort mit Sonderzeichen.
 8. Geben Sie das Passwort unter „Passwort wiederholen“ noch einmal ein.
 9. Klicken Sie auf **Konto anlegen**.
@@ -417,7 +418,7 @@ Sie sind danach gleich angemeldet und sehen die App-Administration (Kapitel 14).
 ![Das erste Konto anlegen](bilder/setup.png)
 
 Vitafolio prüft Ihre Eingaben schon beim Tippen. Ein Problem erscheint sofort unter dem Feld, zum Beispiel „Zu kurz:
-5 von mindestens 12 Zeichen.“ Der Knopf sendet nichts ab, solange etwas rot markiert ist.
+5 von mindestens 8 Zeichen.“ Der Knopf sendet nichts ab, solange etwas rot markiert ist.
 
 > [!HINWEIS]
 > Der Einrichtungscode schützt Sie davor, dass ein Fremder, der die Seite zufällig vor Ihnen erreicht, das erste Konto
@@ -438,7 +439,7 @@ Die Seite hat zwei Abschnitte: **Admin-Konto** und **Ihr Konto**.
 
 1. Starten Sie Vitafolio. Sie sehen die Seite „Willkommen bei Vitafolio“ (siehe Abbildung 2).
 2. Im Abschnitt **Admin-Konto** steht der Benutzername **Administrator**. Er ist fest vorgegeben und lässt sich nicht ändern.
-   Geben Sie ein **Passwort** mit 12 bis 128 Zeichen ein und wiederholen Sie es. Mit diesem Konto verwalten Sie später die App.
+   Geben Sie ein **Passwort** mit 8 bis 128 Zeichen ein und wiederholen Sie es. Mit diesem Konto verwalten Sie später die App.
 3. Im Abschnitt **Ihr Konto** geben Sie Ihren **Anzeigenamen** ein (1 bis 64 Zeichen).
 4. Geben Sie einen **Benutzernamen** ein (3 bis 32 Zeichen). Der Name „Administrator“ ist schon vergeben. Wählen Sie ihn nicht.
 5. Geben Sie ein **Passwort** für Ihr eigenes Konto ein und wiederholen Sie es.
@@ -516,6 +517,8 @@ Konto an. Die Anmeldeseite zeigt **keine Liste der vorhandenen Konten**: Welche 
 2. Geben Sie Ihren **Benutzernamen** und Ihr **Passwort** ein.
 3. Klicken Sie auf **Anmelden**.
 
+Hat der Administrator Ihr Konto angelegt oder Ihr Passwort neu gesetzt, ist das ein **Erstpasswort**. Dann folgt noch der Schritt „Eigenes Passwort festlegen“ (siehe unten in diesem Abschnitt). Ein Erstpasswort gilt **7 Tage**. Danach lehnt Vitafolio die Anmeldung damit ab und zeigt: „Ihr Erstpasswort ist abgelaufen. Bitten Sie den Administrator um ein neues.“ Wer zu diesem Zeitpunkt schon angemeldet ist, wird abgemeldet. Bitten Sie dann den Administrator, Ihnen ein neues Passwort zu setzen.
+
 Ist bei Ihrem Konto die Zwei-Faktor-Anmeldung eingeschaltet, folgt ein zweiter Schritt (Abschnitt 6.2).
 
 Danach sehen Sie je nach Konto etwas anderes: Mit einem **Personenkonto** landen Sie auf der Übersicht. Mit einem
@@ -527,6 +530,17 @@ Gibt es auf einem Server schon Konten, aber keinen Administrator (Abschnitt 5.4)
 ![Anmeldung mit Benutzername und Passwort](bilder/anmeldung.png)
 
 Die Sprache wählen Sie in der Karte, rechts neben der Überschrift: **Deutsch** oder **English**.
+
+**Nach einem Erstpasswort: Eigenes Passwort festlegen.** Hat Ihnen der Administrator ein Konto angelegt oder Ihr Passwort neu gesetzt, kennt er Ihr Passwort. Deshalb legen Sie bei der nächsten Anmeldung ein eigenes fest. Bis dahin lässt sich in Vitafolio nichts anderes benutzen.
+
+1. Melden Sie sich mit Ihrem Benutzernamen und dem Erstpasswort an.
+2. Es erscheint die Seite „Eigenes Passwort festlegen“.
+3. Geben Sie das **Erstpasswort** noch einmal ein.
+4. Geben Sie unter **Neues Passwort** Ihr eigenes Passwort ein. Es hat mindestens 8 und höchstens 128 Zeichen und muss sich vom Erstpasswort unterscheiden.
+5. Geben Sie es unter **Neues Passwort wiederholen** noch einmal ein.
+6. Klicken Sie auf **Passwort festlegen**.
+
+Mit **Abmelden** verlassen Sie die Seite, ohne etwas zu ändern. Verlangt der Administrator die Zwei-Faktor-Anmeldung für alle, kommt nach dem neuen Passwort die Einrichtung der Zwei-Faktor-Anmeldung (Abschnitt 12.2). Danach verschwindet der Status „Erstpasswort“ aus der Konten-Liste des Administrators.
 
 ## 6.2 Der zweite Schritt: der Code
 
@@ -1550,7 +1564,7 @@ Dieses Kapitel gilt für jedes Konto, in der Docker-Version und im Windows-Progr
 ## 12.1 Das Passwort ändern
 
 1. Geben Sie unter **Aktuelles Passwort** Ihr heutiges Passwort ein.
-2. Geben Sie unter **Neues Passwort** das neue Passwort ein (12 bis 128 Zeichen).
+2. Geben Sie unter **Neues Passwort** das neue Passwort ein (8 bis 128 Zeichen).
 3. Geben Sie es unter **Neues Passwort wiederholen** noch einmal ein.
 4. Klicken Sie auf **Passwort ändern**.
 
@@ -1716,13 +1730,13 @@ Bewerbungsdaten** anderer Konten: weder Stammprofil noch Anschreiben, Bewerbunge
 ## 14.1 Benutzer
 
 Der Reiter „Benutzer“ zeigt alle Konten (siehe Abbildung 36) mit Name, Rolle („Administrator“ oder „Benutzer“), Status
-(„Aktiv“ oder „Gesperrt“), Zwei-Faktor („Ein“ oder „Aus“) und der letzten Anmeldung.
+(„Aktiv“ oder „Gesperrt“, dazu „Erstpasswort“, solange die Person noch kein eigenes Passwort festgelegt hat, oder „Erstpasswort abgelaufen“, wenn sie es nicht innerhalb von 7 Tagen getan hat), Zwei-Faktor („Ein“ oder „Aus“) und der letzten Anmeldung.
 
 Am Ende jeder Zeile stehen vier Symbole. Sie zeigen beim Daraufzeigen ihren Namen. Die Zahlen in der Abbildung gehören zu diesen Punkten:
 
 1. **Bearbeiten**: Anzeigename, Rolle und „Konto aktiv“ ändern. Die Rolle „Administrator“ ist bei Konten mit eigenen
    Bewerbungsdaten gesperrt (Abschnitt 14.7).
-2. **Neues Passwort setzen**: ein neues Passwort für diese Person vergeben.
+2. **Neues Passwort setzen**: ein neues Erstpasswort für diese Person vergeben (Abschnitt 14.2).
 3. **Zwei-Faktor zurücksetzen**: die Zwei-Faktor-Anmeldung dieser Person ausschalten (nur wählbar, wenn sie an ist).
 4. **Löschen**: das Konto entfernen.
 
@@ -1735,7 +1749,11 @@ Am Ende jeder Zeile stehen vier Symbole. Sie zeigen beim Daraufzeigen ihren Name
 3. Wählen Sie die **Rolle**: „Benutzer“ arbeitet mit den eigenen Bewerbungsdaten. „Administrator“ verwaltet Konten und die
    App, hat keine eigenen Bewerbungsdaten und sieht keine fremden.
 4. Klicken Sie auf **Anlegen**. Bei der Rolle „Administrator“ fragt Vitafolio danach Ihr eigenes Passwort ab (Abschnitt 14.3).
-5. Geben Sie der Person das Passwort auf einem sicheren Weg weiter. Sie kann es danach selbst ändern (Abschnitt 12.1).
+5. Geben Sie der Person das Passwort auf einem sicheren Weg weiter.
+
+Das Passwort, das Sie hier vergeben, ist ein **Erstpasswort**. Es braucht nur mindestens 6 Zeichen (höchstens 128). Das Konto trägt in der Liste so lange den Status **Erstpasswort**, bis die Person ein eigenes Passwort festgelegt hat. Das Gleiche gilt, wenn Sie später „Neues Passwort setzen“ wählen. Die Person muss bei der nächsten Anmeldung ein eigenes Passwort festlegen (Abschnitt 6.1).
+
+Ein Erstpasswort ist **7 Tage** gültig. Danach kann sich die Person damit nicht mehr anmelden, und die Liste zeigt „Erstpasswort abgelaufen“. Setzen Sie in diesem Fall mit „Neues Passwort setzen“ ein neues Erstpasswort; die sieben Tage beginnen dann von vorn. Wird für ein Konto mit Erstpasswort mehrmals ein falsches Passwort eingegeben (20 Versuche in 15 Minuten), ist es für eine Weile von allen Adressen aus gesperrt. Auch das hebt ein neues Erstpasswort auf.
 
 ![Einen neuen Benutzer anlegen](bilder/benutzer-anlegen.png)
 
@@ -1743,7 +1761,7 @@ Am Ende jeder Zeile stehen vier Symbole. Sie zeigen beim Daraufzeigen ihren Name
 
 - **Sperren:** Öffnen Sie „Bearbeiten“ und schalten Sie „Konto aktiv“ aus. Ein gesperrtes Konto kann sich nicht mehr
   anmelden und ist sofort überall abgemeldet.
-- **Neues Passwort setzen:** Sie sehen das alte Passwort nie. Auch hier werden alle Geräte der Person abgemeldet.
+- **Neues Passwort setzen:** Sie sehen das alte Passwort nie. Das neue ist wieder ein Erstpasswort (mindestens 6 Zeichen, Status „Erstpasswort“, gültig 7 Tage). Auch hier werden alle Geräte der Person abgemeldet. Das neue Erstpasswort hebt außerdem einen abgelaufenen Zustand und eine Sperre wegen zu vieler Fehlversuche auf.
 - **Zwei-Faktor zurücksetzen:** Das hilft, wenn jemand Handy und Wiederherstellungscodes verloren hat. Die Person kann die
   Zwei-Faktor-Anmeldung danach neu einrichten.
 - **Löschen:** Das Konto wird mit allen Daten gelöscht, auch mit seinen Fotos, Unterschriften, Anlagen und gespeicherten Mappen.
@@ -2373,7 +2391,7 @@ Englisch, auch bei deutscher Oberfläche. Sie müssen auch dann funktionieren, w
 | „Eingaben vom … übernehmen?“ | Auf Ihrem Rechner liegt eine Kopie ungespeicherter Eingaben, aber der Stand auf dem Server wurde inzwischen geändert. | Wählen Sie **Meine Eingaben übernehmen** oder **Serverstand behalten**. Mit Esc wird später erneut gefragt (Abschnitt 8.2). |
 | „Benutzername oder Passwort ist falsch.“ | Eingabe falsch. Vitafolio verrät absichtlich nicht, was davon. | Prüfen Sie beides. Achten Sie auf Tastaturbelegung und Feststelltaste. |
 | „Zu viele Versuche. Bitte in … Sekunden noch einmal probieren.“ | Zu viele Anmeldungen oder Codes in kurzer Zeit von derselben Adresse. Das ist eine Schutzbremse. Standard: 10 Anmeldungen pro Minute. | Warten Sie die genannte Zeit. Hinter einem Reverse-Proxy: Prüfen Sie `TRUSTED_PROXIES` (Abschnitt 4.6), sonst zählen alle Besucher gemeinsam. |
-| „Zu viele Versuche für dieses Konto – bitte 15 Minuten warten.“ | Für dieses Konto gab es zu viele falsche Passwörter oder Codes. Gezählt werden nur Fehlversuche, getrennt nach Konto und Netz des Absenders. So kann ein Fremder Ihr Konto nicht sperren. | Warten Sie 15 Minuten. Prüfen Sie, ob jemand Ihr Passwort ausprobiert (Aktivitätsprotokoll, Abschnitt 14.6). |
+| „Zu viele Versuche für dieses Konto – bitte 15 Minuten warten.“ | Für dieses Konto gab es zu viele falsche Passwörter oder Codes. Gezählt werden nur Fehlversuche, getrennt nach Konto und Netz des Absenders. So kann ein Fremder Ihr Konto nicht sperren. Ausnahme: Solange ein Konto noch ein Erstpasswort hat, zählen die Fehlversuche je Konto von allen Adressen zusammen. Ein neues Erstpasswort vom Administrator hebt die Sperre auf. | Warten Sie 15 Minuten. Prüfen Sie, ob jemand Ihr Passwort ausprobiert (Aktivitätsprotokoll, Abschnitt 14.6). |
 | „Dieses Konto ist gesperrt. Wenden Sie sich an den Administrator.“ | Ein Administrator hat das Konto gesperrt. | Bitten Sie einen Administrator, es wieder zu aktivieren (Abschnitt 14.3). |
 | „Der Code ist falsch oder wurde schon verwendet.“ | Falscher Code, oder ein alter Code. | Prüfen Sie die Uhrzeit auf Ihrem Handy: Sie muss stimmen. Geben Sie den aktuellen Code ein. Oder benutzen Sie einen Wiederherstellungscode. |
 | „Dieser Code wurde schon verwendet. Warten Sie auf den nächsten Code der App oder nehmen Sie einen Wiederherstellungscode.“ | Der Code war richtig, aber Sie haben ihn gerade schon benutzt. Jeder Code gilt nur einmal. | Warten Sie bis zu 30 Sekunden auf den nächsten Code der App oder nehmen Sie einen Wiederherstellungscode. |
